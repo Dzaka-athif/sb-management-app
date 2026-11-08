@@ -1,0 +1,344 @@
+# SB Management App — Specification (v1 draft)
+
+Status: **APPROVED by owner on 2026-11-08** — open questions in §13 use their proposed defaults unless the owner says otherwise.
+Last updated: 2026-11-08
+Owner / sole admin: Dzaka Athif
+
+---
+
+## 0. Background & motivation (read this first)
+
+This section gives any developer or AI agent picking up the project the full human context.
+
+**The organisation.** The owner volunteers for an Indonesian Muslim community organisation in Sydney, Australia. The organisation owns two houses called **SB3** and **SB7**. "SB" stands for **Sabilillah** ("in the way of Allah"), because the houses were bought with **infaq** (charitable donations) from the jamaah (congregation). The houses rent rooms at well below market rate (**$60 / $80 / $100 AUD per week**, depending on the room) to people in need. All renters and the management are Indonesian.
+
+**How it works today (manual).**
+- The owner tracks payments by hand in a Google Sheet that has a slot for each week.
+- Renters pay by **bank transfer** and send a screenshot of the receipt, or pay **cash** to the owner.
+- For cash, the owner sends the renter a WhatsApp text as a receipt, e.g. "Person A has paid $120 for 2 weeks, from date A to date B".
+- The owner then fills in the paid weeks in the sheet.
+
+**The pain.**
+1. Tracking is manual and error-prone across ~10 renters.
+2. The owner **often forgets to remind renters** when they're past due.
+3. More importantly, **reminding feels bad on both sides.** Many renters are elderly or more senior than the owner, and in Indonesian culture a younger person chasing an elder for money is uncomfortable and can feel disrespectful or hurtful.
+
+**The core idea.** Hand reminders to a **neutral WhatsApp bot**, so the reminder comes from "the system" and not from a younger person. This takes the emotion out of it for both sides. So the bot's tone must always be **polite, respectful, and religiously appropriate** (Assalamu'alaikum, Bapak/Ibu (Mr/Mrs), Jazakumullahu khairan (may Allah reward you), clearly labelled as an automatic message). It must never sound harsh or accusatory.
+
+**Transparency.** The organisation is community-run and trust-based. For now **everyone may see everyone's payment status** on the website: renters can check their own status easily and management can see the overview. Phone numbers and receipt screenshots stay private (admin only).
+
+**Project stage.** This is a **proof of concept** that the owner will demo to the organisation's upper management. During the PoC it runs on Meta's free WhatsApp test number (max 5 recipients). If management approves, they'll provide a dedicated spare SIM for production. Keep running costs near **$0**.
+
+**Owner's working preferences.** Spec first, questions answered, then build after approval. The owner may continue the work from another device or with another agent, so keep this spec current as decisions change.
+
+---
+
+## 1. Goal
+
+v1 delivers:
+
+1. **A WhatsApp bot** that
+   - accepts transfer screenshots from renters, reads them with AI and asks the admin to approve;
+   - lets the admin record cash payments with a short command and sends the renter a receipt;
+   - sends polite, automatic reminders when a renter is late — so the reminder comes from "the system", not from a younger person.
+2. **Google Sheets as the database**, including an auto-generated weekly grid the admin already knows.
+3. **A website** (Bahasa Indonesia) showing every renter's status publicly, plus an admin area.
+
+### Language
+All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is in English for development.)
+
+### Out of scope for v1
+- English UI / multi-language
+- Online payment (card, PayID integration) — renters still transfer or pay cash
+- Bond / deposit, utilities, one-off charges
+- Rate history (see §4.6)
+- Multiple admins / roles (single admin; management only views the public site)
+
+---
+
+## 2. Houses, rooms, renters (current)
+
+| House | Rooms | Renters |
+|---|---|---|
+| SB3 | 3 | 3 |
+| SB7 | 6 | 7 |
+
+- Room weekly rates: **$60 / $80 / $100** (AUD) depending on the room position.
+- Billing is **per person**, not per room. If two people share an $80 room, **each pays $80/week**.
+- Currency: AUD. Timezone: **Australia/Sydney** (handles AEST/AEDT automatically).
+
+---
+
+## 3. WhatsApp setup
+
+### 3.1 Proof of concept (now)
+- **Meta WhatsApp Cloud API with Meta's free test number.**
+- Limit: the test number can message **at most 5 registered numbers**. Planned: admin (AU), admin (ID), and 2–3 willing renters.
+- No SIM needed; personal numbers stay untouched.
+
+### 3.2 Production (after management approval)
+- Register a **dedicated spare SIM** on the Cloud API (Meta Business account). Switching = changing environment variables only; no code change.
+- Business-initiated messages (reminders, receipts after >24h, approval requests after >24h) use **pre-approved message templates**. Meta charges a small per-message fee for "utility" templates.
+
+### 3.3 Why not a personal number
+- A number on the official API can't be used in the normal WhatsApp app anymore.
+- Unofficial libraries (whatsapp-web.js / Baileys) violate WhatsApp's ToS and risk banning the number.
+
+---
+
+## 4. Billing rules
+
+### 4.1 Weeks
+- A billing week is always **Monday 00:00 – Sunday 23:59** (Sydney time).
+- **Billing start** = the first Monday **on or after** the move-in date. Days before that are **free**.
+  - Example: move in Thu 5 Nov 2026 → free 5–8 Nov → first billed week Mon 9 – Sun 15 Nov.
+
+### 4.2 Pay later (in arrears)
+Rent for a period is due **the Monday after the period ends**.
+
+### 4.3 Payment frequencies
+Each renter chooses one:
+
+| Frequency | Period | Example (billing start Mon 9 Nov 2026) |
+|---|---|---|
+| `mingguan` (weekly) | 1 week | 9–15 Nov → due Mon 16 Nov |
+| `2-mingguan` (fortnightly) | 2 consecutive weeks, counted from billing start | 9–22 Nov → due Mon 23 Nov; 23 Nov–6 Dec → due Mon 7 Dec |
+| `bulanan` (monthly) | every week whose **Sunday** falls in that calendar month (4 or 5 weeks) | Nov: 9–15, 16–22, 23–29 (3 weeks, first month is partial) → due Mon 30 Nov. Dec: 30 Nov–27 Dec (4 weeks) → due Mon 28 Dec |
+
+Amount due for a period = number of weeks × renter's weekly rate.
+
+**Frequency change:** takes effect from the start of the next period, i.e. the current period finishes under the old frequency.
+
+### 4.4 Partial payments and credit
+- All approved payments go into one balance and are **applied to the oldest unpaid week first** (FIFO).
+- Example, $80/week:
+  - pays $40 → week 9–15 Nov is half paid ("kurang $40")
+  - later pays $120 → $40 completes 9–15 Nov, $80 pays 16–22 Nov
+- Overpaying creates **credit** that covers future weeks automatically.
+
+### 4.5 Move-out
+- Admin sets `tanggal_keluar` (move-out date). Billing stops after the week containing that date.
+- ❓ **Open question Q1:** charge the full last week if they leave mid-week, or only up to the previous Sunday?
+- After move-out, the renter stays in the sheet with status `keluar` (moved out). Any remaining balance is still shown but **no reminders are sent**.
+
+### 4.6 Room / rate changes
+v1 keeps it simple. A renter has a single weekly rate. If they change room or rate, the admin ends the current record (move-out) and creates a new record from the next Monday with the same phone number. History stays correct.
+
+### 4.7 Derived values (computed, never typed by hand)
+For each renter on any day:
+- **Tagihan jatuh tempo** (amount due so far) = sum of all periods that have ended
+- **Total dibayar** (total paid) = sum of approved payments + opening balance adjustment (§9)
+- **Tunggakan** (amount overdue) = max(0, due − paid)
+- **Kredit** (credit) = max(0, paid − due)
+- **Lunas s/d** (paid up to) = the Sunday of the last fully covered week
+- **Status**:
+  - `Lunas` (paid up) — nothing overdue
+  - `Terlambat` (late) — amount overdue > 0 (shows amount and number of weeks)
+  - `Menunggu verifikasi` (pending check) — a submitted payment is waiting for admin approval
+  - `Keluar` (moved out)
+
+---
+
+## 5. WhatsApp bot behaviour
+
+Renters are identified by their **WhatsApp number** (the `no_wa` column). The admin is identified by `ADMIN_PHONES` (the AU and ID numbers).
+
+### 5.1 Renter flows
+
+**A. Sending a transfer screenshot**
+1. Renter sends an image (optionally with a caption).
+2. Bot replies immediately: *"Terima kasih, bukti pembayaran sedang diperiksa."* (Thank you, your proof of payment is being checked.)
+3. AI (Claude vision) extracts: amount, transfer date, sender/recipient name, reference, plus "is this a payment receipt?" and a confidence score.
+   - If it's not a receipt or can't be read → bot asks the renter to resend or type the amount.
+   - If the same image or the same amount + date + reference was already submitted → flagged as a possible duplicate to the admin.
+4. The payment is saved with status `menunggu` (pending) and the screenshot is stored.
+5. Admin gets a WhatsApp message with the screenshot, renter name, AI-read amount and date, and buttons **[Setujui] [Ubah jumlah] [Tolak]** (Approve / Edit amount / Reject). The same queue is on the website admin page.
+6. On approval → the payment counts, the Sheet updates, and the renter receives a receipt (§5.3).
+   On reject → the renter is told politely to contact the admin.
+
+**B. Text commands** (case-insensitive, simple words):
+- `status` → current status: paid up to, amount overdue, credit, next due date
+- `bantuan` (help) → list of what the bot can do
+- anything else → short help message
+
+**C. Unknown number** → *"Nomor ini belum terdaftar. Silakan hubungi pengurus."* (This number isn't registered. Please contact the management.) The admin is notified.
+
+### 5.2 Admin commands
+| Command | Effect |
+|---|---|
+| `cash <nama> <jumlah>` | Records a cash payment, approved immediately, dated today. Example: `cash Ahmad 120` |
+| `cash <nama> <jumlah> <tgl>` | Same, with a date, e.g. `cash Ahmad 120 3/11` |
+| `status` | Overview: every renter, overdue amounts first |
+| `status <nama>` | One renter's status |
+| `bantuan` | Command list |
+
+- Name matching is fuzzy. If several renters match, the bot replies with a numbered list and the admin replies with the number.
+- Before saving cash the bot confirms: *"Catat tunai $120 dari Ahmad Fauzi (SB7 – Kamar 2)? Balas YA."* (Record $120 cash from Ahmad Fauzi (SB7 – Room 2)? Reply YES.) Then it saves and sends the renter's receipt.
+
+### 5.3 Receipt message to renter (example)
+> Assalamu'alaikum Bapak Ahmad,
+> Alhamdulillah, pembayaran sewa sebesar **$120** (tunai) telah diterima pada 8 Nov 2026.
+> Pembayaran ini menutupi: 9 Nov – 15 Nov (lunas), 16 Nov – 22 Nov (kurang $40).
+> Status: lunas s/d 15 Nov 2026.
+> Jazakumullahu khairan.
+> — Sistem Rumah Sabilillah (pesan otomatis)
+
+(English: payment of $120 cash received on 8 Nov 2026; it covers 9–15 Nov (paid) and 16–22 Nov ($40 short); status paid up to 15 Nov 2026. Final wording to be agreed; `sapaan` (Bapak/Ibu, Mr/Mrs) is a per-renter field.)
+
+### 5.4 Technical notes
+- Webhook replies 200 immediately; AI/Sheet work continues in the background (`after()` / `waitUntil`).
+- Webhook signature is verified (`X-Hub-Signature-256`). Message IDs are logged so Meta retries aren't processed twice.
+- Screenshots: WhatsApp media URLs expire, so images are copied to **Vercel Blob** and the link is stored in the Sheet. Screenshots are visible **only in admin pages**.
+
+---
+
+## 6. Reminders
+
+- A scheduled job runs **daily at 09:00 Australia/Sydney**.
+- A renter is reminded when **amount overdue > 0** for a period whose due date (the Monday after it ended) has arrived.
+- Cadence, counted from the due date of the **oldest unpaid period**:
+  - **Day 0, 1, 2** (three days in a row: Mon, Tue, Wed)
+  - then **weekly**: day 7, 14, 21, … (Mondays) until paid
+- If a new period becomes due while they are still overdue, it's included in the same message (total amount); the 3-day burst doesn't restart.
+- After a payment brings them to zero, the next overdue period starts a fresh cadence.
+- **Paused** while the renter has a payment `menunggu` (pending) approval.
+- **Never sent** to moved-out renters.
+- Every reminder is logged (`LogPengingat` tab), which also stops duplicates if the job runs twice.
+
+Example message (template, Indonesian):
+> Assalamu'alaikum Bapak Ahmad,
+> Ini adalah pengingat otomatis dari sistem Rumah Sabilillah.
+> Pembayaran sewa untuk periode **9 Nov – 22 Nov 2026** sebesar **$160** belum tercatat.
+> Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.
+> Jazakumullahu khairan.
+
+(English: an automatic reminder that rent for 9–22 Nov 2026, $160, hasn't been recorded yet; if already paid, please send the transfer proof to this number, or ignore this message if you paid cash to the management.)
+
+**Admin digest (proposed, Q2):** every Monday 09:00 the admin gets a summary of all late renters and pending approvals.
+
+**Timing note:** the Vercel Hobby plan runs cron jobs "within the hour" and only on UTC times. Two jobs (22:00 and 23:00 UTC) both check whether it's 09:xx in Sydney, which covers daylight saving. If exact 09:00 matters, a free external scheduler (e.g. cron-job.org) can call the same secured endpoint.
+
+---
+
+## 7. Website (Bahasa Indonesia)
+
+Hosted on **Vercel**, custom domain from **Namecheap** (subdomain TBD, Q4 — e.g. `sewa.<domain>`).
+
+### 7.1 Public pages (no login)
+Visible to everyone, including renters and upper management. **Phone numbers and screenshots are never shown.**
+
+- **`/` Ringkasan (overview)**
+  - Summary cards: active renters, number late, total overdue, collected this month (per house and overall). This is the view for upper management.
+  - Renter table: name, house, room, weekly rate, frequency, paid up to, overdue amount, status badge (green Lunas / red Terlambat / yellow Menunggu).
+  - Filter by house (SB3 / SB7), status; search by name.
+- **`/penyewa/[id]` renter detail**
+  - Status block (same as the bot's `status` reply)
+  - Weekly grid: each Monday–Sunday week coloured paid / partly paid / unpaid / free
+  - Payment history (date, amount, method)
+- The bot's `status` reply includes this renter's personal link.
+
+### 7.2 Admin pages (password login)
+- **Antrian verifikasi (approval queue):** screenshot, AI-read values, approve / edit / reject
+- **Penyewa (renters):** add / edit / move out. Fields in §8.
+- **Kamar (rooms):** add / edit, house, rate
+- **Catat pembayaran (record payment):** manual entry (cash or transfer) — same as the WhatsApp `cash` command
+- **Log:** reminders sent, messages received
+- Login: one admin password (env var), signed cookie session.
+
+### 7.3 Design
+Mobile-first (most people will open it from WhatsApp on a phone), large readable text for older users, simple colours.
+
+---
+
+## 8. Google Sheet structure (database)
+
+One spreadsheet, accessed through a Google **service account** (the sheet is shared with it as Editor).
+
+| Tab | Purpose | Edited by |
+|---|---|---|
+| `Kamar` | rooms | app / admin |
+| `Penyewa` | renters | app / admin |
+| `Pembayaran` | one row per payment | app (admin may correct) |
+| `LogPengingat` | reminder log | app only |
+| `LogWA` | processed WhatsApp message IDs, errors | app only |
+| `Rekap Mingguan` | human-friendly weekly grid, **regenerated** by the app after every change | app only (manual edits get overwritten) |
+
+### `Kamar`
+`id` · `rumah` (SB3/SB7) · `nama_kamar` · `tarif_mingguan` · `catatan`
+
+### `Penyewa`
+`id` · `nama` · `sapaan` (Bapak/Ibu/…) · `no_wa` (international format, e.g. 61412345678) · `kamar_id` · `tarif_mingguan` (copied from room, can be overridden) · `frekuensi` (mingguan/2-mingguan/bulanan) · `tanggal_masuk` · `mulai_tagih` (computed: next Monday) · `tanggal_keluar` · `saldo_awal` (§9) · `status` (aktif/keluar) · `catatan`
+
+### `Pembayaran`
+`id` · `penyewa_id` · `tanggal_bayar` · `jumlah` · `metode` (transfer/tunai) · `status` (menunggu/disetujui/ditolak) · `bukti_url` · `ai_jumlah` · `ai_tanggal` · `ai_keyakinan` (AI confidence) · `sumber` (wa/web) · `dibuat_pada` · `disetujui_pada` · `catatan`
+
+### `Rekap Mingguan`
+Rows = renters (grouped by house), columns = weeks (Monday dates), cells = amount paid that week, coloured green / yellow / red / grey (free or not yet started). Final layout will follow the admin's current sheet (screenshot pending, Q5).
+
+**Robustness:** every read is validated. A malformed row (e.g. `80 dollar` in an amount column) is skipped and listed as a warning on the admin page instead of crashing the app. Website reads are cached for ~60 s and refreshed right after any write.
+
+---
+
+## 9. Go-live / existing data
+
+Existing renters are entered once with:
+- `tanggal_masuk` = real move-in date
+- `mulai_tagih` = the go-live Monday (or earlier, if history is imported)
+- `saldo_awal` = opening balance at go-live: **negative = already owes** (e.g. −160), **positive = credit**
+
+Importing full past payment history is optional (Q3); opening balances are enough to start.
+
+---
+
+## 10. Architecture
+
+| Part | Choice |
+|---|---|
+| Framework | Next.js (App Router, TypeScript), Tailwind CSS |
+| Hosting | Vercel (Hobby) + Vercel Cron + Vercel Blob |
+| Database | Google Sheets API (`googleapis`, service account) |
+| WhatsApp | Meta WhatsApp Cloud API (webhook `/api/whatsapp`) |
+| AI receipt reading | Claude API, vision, small model (`claude-haiku-5-5`) — ~a fraction of a cent per screenshot |
+| Dates | `date-fns` + `date-fns-tz` (Australia/Sydney) |
+| Validation | `zod` |
+| Tests | `vitest` — the billing engine (§4) is fully unit-tested: free days, monthly 4/5-week months, partial payments, credit, move-out, DST |
+
+**Core module:** a pure billing engine `computeStatus(renter, payments, today)` with no I/O. The website, bot and reminder job all use it, so they always agree.
+
+### Environment variables
+`GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `ADMIN_PHONES`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `PUBLIC_BASE_URL`
+
+### Expected running cost
+- Vercel Hobby, Google Sheets, Vercel Blob (small): **$0**
+- Claude API: **< $1/month**
+- WhatsApp: **$0** on the test number; production = small per-template fee for reminders and receipts sent outside the 24-hour window
+
+---
+
+## 11. Setup the admin must do (guided step by step during the build)
+1. Google Cloud: create a project, enable the Sheets API, create a service account, share the sheet with it.
+2. Meta for Developers: create an app → add WhatsApp → get the test number, register up to 5 recipient numbers, create the message templates (reminder, receipt, admin approval).
+3. Anthropic Console: create an API key (with a low spending limit).
+4. Vercel: import the repo, set environment variables.
+5. Namecheap: add a CNAME for the chosen subdomain pointing to Vercel.
+
+---
+
+## 12. Milestones
+1. **Billing engine + Sheet schema** — create the spreadsheet tabs, engine with tests
+2. **Website** — public overview and renter pages, then the admin area
+3. **WhatsApp bot** — webhook, `status`, screenshot → AI → approval, `cash` command, receipts
+4. **Reminders** — daily job, cadence, logs, admin digest
+5. **Deploy** — Vercel, domain, Meta test number, run with 2–3 renters as the proof of concept
+
+---
+
+## 13. Open questions
+| # | Question | Proposed default |
+|---|---|---|
+| Q1 | Moving out mid-week: charge the full last week? | Charge the full week containing the move-out date |
+| Q2 | Weekly Monday admin digest (late renters + pending approvals)? | Yes |
+| Q3 | Import past payment history or only opening balances? | Opening balances only |
+| Q4 | Website subdomain | `sewa.<your-domain>` |
+| Q5 | Current sheet screenshot for the `Rekap Mingguan` layout | Pending from admin |
+| Q6 | Final Indonesian wording of reminder and receipt templates | Drafts in §5.3 and §6, to review |
