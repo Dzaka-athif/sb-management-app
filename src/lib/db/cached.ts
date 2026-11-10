@@ -1,0 +1,27 @@
+import "server-only";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
+import { readSnapshot } from "./store";
+
+export const DATA_TAG = "sheet-data";
+
+/** Snapshot for website pages: cached ~60 s (spec §8), refreshed right after writes. */
+export async function getSnapshotCached() {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  return readSnapshot();
+}
+
+/** Call from Server Actions after a write (read-your-own-writes). */
+export function invalidateFromAction() {
+  updateTag(DATA_TAG);
+}
+
+/** Call from Route Handlers (webhook, cron) after a write. */
+export function invalidateFromRoute() {
+  try {
+    revalidateTag(DATA_TAG, { expire: 0 });
+  } catch (err) {
+    console.error("revalidateTag failed", err);
+  }
+}

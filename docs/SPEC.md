@@ -1,7 +1,7 @@
 # SB Management App — Specification (v1 draft)
 
 Status: **APPROVED by owner on 2026-11-08** — open questions in §13 use their proposed defaults unless the owner says otherwise.
-Last updated: 2026-11-08
+Last updated: 2026-11-10
 Owner / sole admin: Dzaka Athif
 
 ---
@@ -60,11 +60,12 @@ All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is i
 
 | House | Rooms | Renters |
 |---|---|---|
-| SB3 | 3 | 3 |
-| SB7 | 6 | 7 |
+| SB3 | 3 | 1 (as of Nov 2026) |
+| SB7 | 6 | 7 (as of Nov 2026; includes one couple) |
 
 - Room weekly rates: **$60 / $80 / $100** (AUD) depending on the room position.
 - Billing is **per person**, not per room. If two people share an $80 room, **each pays $80/week**.
+- A couple who pay together as one household is entered as **one renter record** (e.g. "Bu X & Pak Y") with `tarif_mingguan` = the per-person rate × 2 and the WhatsApp number of whoever pays. No special handling in code.
 - Currency: AUD. Timezone: **Australia/Sydney** (handles AEST/AEDT automatically).
 
 ---
@@ -75,6 +76,7 @@ All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is i
 - **Meta WhatsApp Cloud API with Meta's free test number.**
 - Limit: the test number can message **at most 5 registered numbers**. Planned: admin (AU), admin (ID), and 2–3 willing renters.
 - No SIM needed; personal numbers stay untouched.
+- **Finding (2026-11-11):** the test account cannot message Indonesian (+62) numbers — Meta returns error 130497 "Business account is restricted from messaging users in this country". So the PoC uses **Australian numbers only** (admin AU number; renters are in Sydney). Recheck +62 after business verification / production number.
 
 ### 3.2 Production (after management approval)
 - Register a **dedicated spare SIM** on the Cloud API (Meta Business account). Switching = changing environment variables only; no code change.
@@ -261,13 +263,14 @@ One spreadsheet, accessed through a Google **service account** (the sheet is sha
 | `Pembayaran` | one row per payment | app (admin may correct) |
 | `LogPengingat` | reminder log | app only |
 | `LogWA` | processed WhatsApp message IDs, errors | app only |
+| `SesiBot` | short-lived bot conversation state (e.g. waiting for "YA") | app only |
 | `Rekap Mingguan` | human-friendly weekly grid, **regenerated** by the app after every change | app only (manual edits get overwritten) |
 
 ### `Kamar`
 `id` · `rumah` (SB3/SB7) · `nama_kamar` · `tarif_mingguan` · `catatan`
 
 ### `Penyewa`
-`id` · `nama` · `sapaan` (Bapak/Ibu/…) · `no_wa` (international format, e.g. 61412345678) · `kamar_id` · `tarif_mingguan` (copied from room, can be overridden) · `frekuensi` (mingguan/2-mingguan/bulanan) · `tanggal_masuk` · `mulai_tagih` (computed: next Monday) · `tanggal_keluar` · `saldo_awal` (§9) · `status` (aktif/keluar) · `catatan`
+`id` · `nama` · `sapaan` (Bapak/Ibu/…) · `no_wa` (international format, e.g. 61412345678) · `kamar_id` · `tarif_mingguan` (copied from room, can be overridden) · `frekuensi` (mingguan/2-mingguan/bulanan) · `tanggal_masuk` · `mulai_tagih` (computed: next Monday) · `tanggal_keluar` · `saldo_awal` (§9) · `status` (aktif/keluar) · `catatan` · `frekuensi_sebelumnya` · `frekuensi_berlaku_mulai` (the last two are set by the app when the frequency changes, so the current period finishes under the old frequency, §4.3)
 
 ### `Pembayaran`
 `id` · `penyewa_id` · `tanggal_bayar` · `jumlah` · `metode` (transfer/tunai) · `status` (menunggu/disetujui/ditolak) · `bukti_url` · `ai_jumlah` · `ai_tanggal` · `ai_keyakinan` (AI confidence) · `sumber` (wa/web) · `dibuat_pada` · `disetujui_pada` · `catatan`
@@ -299,7 +302,7 @@ Importing full past payment history is optional (Q3); opening balances are enoug
 | Database | Google Sheets API (`googleapis`, service account) |
 | WhatsApp | Meta WhatsApp Cloud API (webhook `/api/whatsapp`) |
 | AI receipt reading | Claude API, vision, small model (`claude-haiku-5-5`) — ~a fraction of a cent per screenshot |
-| Dates | `date-fns` + `date-fns-tz` (Australia/Sydney) |
+| Dates | Plain `YYYY-MM-DD` date strings + small helpers; `Intl` for Sydney "today" (no date library needed) |
 | Validation | `zod` |
 | Tests | `vitest` — the billing engine (§4) is fully unit-tested: free days, monthly 4/5-week months, partial payments, credit, move-out, DST |
 
@@ -307,6 +310,8 @@ Importing full past payment history is optional (Q3); opening balances are enoug
 
 ### Environment variables
 `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `ADMIN_PHONES`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `PUBLIC_BASE_URL`
+
+Optional: `WA_TEMPLATE_PENGINGAT`, `WA_TEMPLATE_PEMBERITAHUAN`, `WA_TEMPLATE_LANG` (approved template names for messages outside the 24-hour window). See `.env.example`.
 
 ### Expected running cost
 - Vercel Hobby, Google Sheets, Vercel Blob (small): **$0**
@@ -342,3 +347,21 @@ Importing full past payment history is optional (Q3); opening balances are enoug
 | Q4 | Website subdomain | `sewa.<your-domain>` |
 | Q5 | Current sheet screenshot for the `Rekap Mingguan` layout | Pending from admin |
 | Q6 | Final Indonesian wording of reminder and receipt templates | Drafts in §5.3 and §6, to review |
+
+---
+
+## 14. Implementation status & decisions (2026-11-10)
+
+Milestones 1–4 are implemented on branch `feat/v1-implementation`. Milestone 5 (deploy) is not started. See README for the code map.
+
+Decisions made during the build (change them here if the owner disagrees):
+- **Local demo mode.** With no Google credentials, the app uses a local JSON file seeded with fictional renters, and WhatsApp sends are only logged. The admin password is `admin` in dev.
+- **Opening debt** (negative `saldo_awal`) is paid first in FIFO order and counts as due from `mulai_tagih`.
+- **Reminder cadence anchor** = the first day of the current unbroken overdue streak, computed from payment dates. A new period falling due while still overdue doesn't restart the burst. Paying down to zero does.
+- **Status precedence:** Keluar > Menunggu verifikasi > Terlambat > Lunas.
+- **Move-out with a future date** keeps the renter `aktif` until that date. After it, they are treated as moved out automatically.
+- **Screenshots** are stored in a *private* Vercel Blob store. Admins see them through an authenticated route, and the bot re-uploads them to WhatsApp for the admin approval message. No public links.
+- **Messages outside the 24-hour window:** the bot first tries a normal text. If Meta refuses it and a template is configured, it sends the template with the text as its single parameter.
+- **Duplicate detection** stores `hash:` / `ref:` markers in the payment's `catatan` column. Don't remove them when editing.
+- **`status <nama>` with several matches** returns up to 3 status blocks. Numbered pick-lists are only used for `cash`.
+- **Cancelling a mistaken payment** in the admin area sets it to `ditolak` with a note, instead of deleting the row.

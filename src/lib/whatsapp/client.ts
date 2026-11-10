@@ -1,0 +1,170 @@
+import "server-only";
+import { env } from "../env";
+import { addWaLog } from "../db/store";
+
+const GRAPH = "https://graph.facebook.com/v23.0";
+
+export interface SendResult {
+  ok: boolean;
+  id?: string;
+  error?: string;
+  /** Meta error code, e.g. 131047 = outside the 24-hour window. */
+  code?: number;
+}
+
+async function post(payload: Record<string, unknown>): Promise<SendResult> {
+  if (!env.waEnabled) {
+    console.log("[whatsapp:demo] would send", JSON.stringify(payload));
+    return { ok: true, id: `demo-${Date.now()}` };
+  }
+  const res = await fetch(`${GRAPH}/${env.waPhoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.waAccessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string; code?: number };
+  };
+  if (!res.ok) return { ok: false, error: data.error?.message ?? `HTTP ${res.status}`, code: data.error?.code };
+  return { ok: true, id: data.messages?.[0]?.id };
+}
+
+async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
+  try {
+    await addWaLog({
+      wa_message_id: r.id ?? "",
+      arah: "keluar",
+      no_wa: to,
+      jenis,
+      isi,
+      status: r.ok ? "ok" : "error",
+      catatan: r.error ?? "",
+    });
+  } catch (err) {
+    console.error("failed to log outgoing WA message", err);
+  }
+}
+
+/** Free-form text (works inside the 24-hour customer service window). */
+export async function sendText(to: string, body: string): Promise<SendResult> {
+  const r = await post({ to, type: "text", text: { body, preview_url: false } });
+  await logOut(to, "text", body, r);
+  return r;
+}
+
+/** Approved template message (needed outside the 24-hour window). */
+export async function sendTemplate(to: string, name: string, params: string[]): Promise<SendResult> {
+  const r = await post({
+    to,
+    type: "template",
+    template: {
+      name,
+      language: { code: env.waTemplates.language },
+      components: params.length
+        ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text: text.replace(/\n+/g, " ").slice(0, 1000) })) }]
+        : [],
+    },
+  });
+  await logOut(to, `template:${name}`, params.join(" | "), r);
+  return r;
+}
+
+const OUTSIDE_WINDOW_CODES = new Set([131047, 131026]);
+
+/**
+ * Business-initiated message: try free-form text first; if Meta refuses it
+ * because the 24-hour window is closed and a template is configured, send the
+ * template with the full text as its single body parameter.
+ */
+export async function sendNotice(to: string, body: string, template = env.waTemplates.notice): Promise<SendResult> {
+  const r = await sendText(to, body);
+  if (r.ok || !template || (r.code !== undefined && !OUTSIDE_WINDOW_CODES.has(r.code))) return r;
+  return sendTemplate(to, template, [body]);
+}
+
+// ---------- Media & interactive messages ----------
+
+export interface ReplyButton {
+  /** Up to 256 chars, e.g. "approve:B-123". */
+  id: string;
+  /** Up to 20 chars. */
+  title: string;
+}
+
+/**
+ * Message with up to 3 reply buttons, optionally with an image header
+ * (a WhatsApp media id from `uploadMedia`). Body max 1024 chars.
+ */
+export async function sendButtons(
+  to: string,
+  body: string,
+  buttons: ReplyButton[],
+  imageMediaId?: string,
+): Promise<SendResult> {
+  const interactive: Record<string, unknown> = {
+    type: "button",
+    body: { text: body.slice(0, 1024) },
+    action: {
+      buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id.slice(0, 256), title: b.title.slice(0, 20) } })),
+    },
+  };
+  if (imageMediaId) interactive.header = { type: "image", image: { id: imageMediaId } };
+  const r = await post({ to, type: "interactive", interactive });
+  await logOut(to, "buttons", `${body} [${buttons.map((b) => b.title).join(" | ")}]`, r);
+  return r;
+}
+
+/** Upload bytes to WhatsApp and return a media id usable for sending (keeps blobs private). */
+export async function uploadMedia(bytes: Uint8Array, mime: string): Promise<string | null> {
+  if (!env.waEnabled) {
+    console.log(`[whatsapp:demo] would upload ${bytes.byteLength} bytes (${mime})`);
+    return `demo-media-${Date.now()}`;
+  }
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", mime);
+  form.append("file", new Blob([new Uint8Array(bytes)], { type: mime }), `bukti.${mime.split("/")[1] ?? "jpg"}`);
+  const res = await fetch(`${GRAPH}/${env.waPhoneNumberId}/media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.waAccessToken}` },
+    body: form,
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+  if (!res.ok || !data.id) {
+    console.error("WhatsApp media upload failed", data.error?.message ?? res.status);
+    return null;
+  }
+  return data.id;
+}
+
+export async function sendImage(to: string, mediaId: string, caption?: string): Promise<SendResult> {
+  const r = await post({ to, type: "image", image: { id: mediaId, ...(caption ? { caption: caption.slice(0, 1024) } : {}) } });
+  await logOut(to, "image", caption ?? "", r);
+  return r;
+}
+
+/** Download an incoming media file (WhatsApp media URLs expire, so copy it right away). */
+export async function downloadMedia(mediaId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  if (!env.waEnabled) {
+    console.log(`[whatsapp:demo] cannot download media ${mediaId} without WA credentials`);
+    return null;
+  }
+  const meta = await fetch(`${GRAPH}/${mediaId}`, { headers: { Authorization: `Bearer ${env.waAccessToken}` } });
+  const info = (await meta.json().catch(() => ({}))) as { url?: string; mime_type?: string };
+  if (!meta.ok || !info.url) return null;
+  const file = await fetch(info.url, { headers: { Authorization: `Bearer ${env.waAccessToken}` } });
+  if (!file.ok) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { bytes, mime: (info.mime_type ?? file.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim() };
+}
+
+/** Mark an incoming message as read (blue ticks). Best effort. */
+export async function markRead(messageId: string): Promise<void> {
+  if (!env.waEnabled || !messageId) return;
+  try {
+    await post({ status: "read", message_id: messageId });
+  } catch {
+    // ignore
+  }
+}

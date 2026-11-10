@@ -1,0 +1,76 @@
+/**
+ * Pure parsing of WhatsApp text commands (spec §5.1 B, §5.2). Case-insensitive.
+ */
+import { parseLooseDate, type DateStr } from "../dates";
+
+export type Command =
+  | { type: "cash"; name: string; amount: number; date: DateStr | null }
+  | { type: "cash_invalid"; reason: string }
+  | { type: "status"; name: string | null }
+  | { type: "help" }
+  | { type: "yes" }
+  | { type: "no" }
+  /** A bare number: a list selection or an amount, depending on context. */
+  | { type: "number"; value: number }
+  /** An amount with a "$" or decimals, e.g. "$120" / "120.50". */
+  | { type: "amount"; value: number }
+  | { type: "unknown"; text: string };
+
+const AMOUNT_RE = /^\$?(\d{1,6}(?:[.,]\d{1,2})?)$/;
+
+/** Parse a money amount: "120", "$120", "120.50", "120,50". Returns null if invalid or ≤ 0. */
+export function parseAmount(token: string): number | null {
+  const m = token.trim().match(AMOUNT_RE);
+  if (!m) return null;
+  const n = Number(m[1].replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+const YES = new Set(["ya", "y", "yes", "iya", "ok", "oke", "betul", "benar"]);
+const NO = new Set(["tidak", "tdk", "no", "n", "batal", "cancel", "gak", "nggak", "ga"]);
+const HELP = new Set(["bantuan", "help", "menu", "?", "info"]);
+
+export function parseCommand(input: string, today: DateStr): Command {
+  const text = input.trim().replace(/\s+/g, " ");
+  const lower = text.toLowerCase().replace(/[.!]+$/, "");
+  if (!lower) return { type: "unknown", text };
+
+  if (YES.has(lower)) return { type: "yes" };
+  if (NO.has(lower)) return { type: "no" };
+  if (HELP.has(lower)) return { type: "help" };
+
+  if (/^\d{1,3}$/.test(lower)) return { type: "number", value: Number(lower) };
+  const amt = parseAmount(lower);
+  if (amt !== null) return /^\d+$/.test(lower) ? { type: "number", value: amt } : { type: "amount", value: amt };
+
+  const [head, ...rest] = text.split(" ");
+  const verb = head.toLowerCase();
+
+  if (verb === "status" || verb === "cek") {
+    const name = rest.join(" ").trim();
+    return { type: "status", name: name || null };
+  }
+
+  if (verb === "cash" || verb === "tunai") {
+    const tokens = [...rest];
+    if (tokens.length < 2) return { type: "cash_invalid", reason: "format" };
+    let date: DateStr | null = null;
+    const last = tokens[tokens.length - 1];
+    // Optional trailing date (must not itself look like an amount)
+    if (parseAmount(last) === null) {
+      const d = parseLooseDate(last, today);
+      if (!d) return { type: "cash_invalid", reason: "date" };
+      date = d;
+      tokens.pop();
+    }
+    if (tokens.length < 2) return { type: "cash_invalid", reason: "format" };
+    const amount = parseAmount(tokens[tokens.length - 1]);
+    if (amount === null) return { type: "cash_invalid", reason: "amount" };
+    tokens.pop();
+    const name = tokens.join(" ").trim();
+    if (!name) return { type: "cash_invalid", reason: "format" };
+    return { type: "cash", name, amount, date };
+  }
+
+  return { type: "unknown", text };
+}

@@ -1,0 +1,93 @@
+import { computeStatus, type DisplayStatus, type StatusResult } from "./billing/engine";
+import { monthKey, type DateStr } from "./dates";
+import { HOUSES, type Frequency, type House, type Renter, type Room, type Snapshot } from "./types";
+
+/**
+ * Public view models. These are passed to Client Components and rendered on
+ * public pages, so they must NEVER contain phone numbers or receipt links.
+ */
+export interface PublicRenterRow {
+  id: string;
+  nama: string;
+  rumah: House | "-";
+  kamar: string;
+  tarif: number;
+  frekuensi: Frequency;
+  paidUntil: DateStr | null;
+  overdue: number;
+  overdueWeeks: number;
+  credit: number;
+  status: DisplayStatus;
+}
+
+export interface HouseSummary {
+  key: House | "Semua";
+  activeRenters: number;
+  lateCount: number;
+  totalOverdue: number;
+  collectedThisMonth: number;
+  pendingCount: number;
+}
+
+export function roomOf(renter: Renter, rooms: Room[]): Room | undefined {
+  return rooms.find((r) => r.id === renter.kamar_id);
+}
+
+export function roomLabel(renter: Renter, rooms: Room[]): string {
+  const room = roomOf(renter, rooms);
+  return room ? `${room.rumah} – ${room.nama_kamar}` : "-";
+}
+
+export function buildOverview(snap: Snapshot, today: DateStr) {
+  const statuses = new Map<string, StatusResult>();
+  const rows: PublicRenterRow[] = snap.renters.map((r) => {
+    const s = computeStatus(r, snap.payments, today);
+    statuses.set(r.id, s);
+    const room = roomOf(r, snap.rooms);
+    return {
+      id: r.id,
+      nama: r.nama,
+      rumah: room?.rumah ?? "-",
+      kamar: room?.nama_kamar ?? "-",
+      tarif: r.tarif_mingguan,
+      frekuensi: r.frekuensi,
+      paidUntil: s.paidUntil,
+      overdue: s.overdue,
+      overdueWeeks: s.overdueWeeks,
+      credit: s.credit,
+      status: s.status,
+    };
+  });
+
+  const order: Record<DisplayStatus, number> = { terlambat: 0, menunggu: 1, lunas: 2, keluar: 3 };
+  rows.sort(
+    (a, b) =>
+      order[a.status] - order[b.status] ||
+      b.overdue - a.overdue ||
+      a.rumah.localeCompare(b.rumah) ||
+      a.nama.localeCompare(b.nama),
+  );
+
+  const month = monthKey(today);
+  const summarise = (key: HouseSummary["key"]): HouseSummary => {
+    const inHouse = rows.filter((r) => key === "Semua" || r.rumah === key);
+    const ids = new Set(inHouse.map((r) => r.id));
+    const active = inHouse.filter((r) => r.status !== "keluar");
+    return {
+      key,
+      activeRenters: active.length,
+      lateCount: active.filter((r) => r.overdue > 0).length,
+      totalOverdue: inHouse.reduce((s, r) => s + r.overdue, 0),
+      collectedThisMonth: snap.payments
+        .filter((p) => ids.has(p.penyewa_id) && p.status === "disetujui" && monthKey(p.tanggal_bayar) === month)
+        .reduce((s, p) => s + p.jumlah, 0),
+      pendingCount: snap.payments.filter((p) => ids.has(p.penyewa_id) && p.status === "menunggu").length,
+    };
+  };
+
+  return {
+    rows,
+    statuses,
+    summaries: [summarise("Semua"), ...HOUSES.map((h) => summarise(h))],
+  };
+}

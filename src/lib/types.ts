@@ -1,0 +1,109 @@
+import type { DateStr } from "./dates";
+
+export const HOUSES = ["SB3", "SB7"] as const;
+export type House = (typeof HOUSES)[number];
+
+export const FREQUENCIES = ["mingguan", "2-mingguan", "bulanan"] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
+
+export const FREQUENCY_LABEL: Record<Frequency, string> = {
+  mingguan: "Mingguan",
+  "2-mingguan": "2 Mingguan",
+  bulanan: "Bulanan",
+};
+
+export interface Room {
+  id: string;
+  rumah: House;
+  nama_kamar: string;
+  tarif_mingguan: number;
+  catatan: string;
+}
+
+export type RenterStatus = "aktif" | "keluar";
+
+export interface Renter {
+  id: string;
+  nama: string;
+  sapaan: string;
+  no_wa: string;
+  kamar_id: string;
+  tarif_mingguan: number;
+  frekuensi: Frequency;
+  /** Previous frequency, used for weeks before `frekuensi_berlaku_mulai`. */
+  frekuensi_sebelumnya: Frequency | null;
+  /** Monday from which `frekuensi` applies (empty = since billing start). */
+  frekuensi_berlaku_mulai: DateStr | null;
+  tanggal_masuk: DateStr;
+  mulai_tagih: DateStr;
+  tanggal_keluar: DateStr | null;
+  /** Opening balance at go-live: negative = owes, positive = credit. */
+  saldo_awal: number;
+  status: RenterStatus;
+  catatan: string;
+}
+
+export type PaymentMethod = "transfer" | "tunai";
+export type PaymentStatus = "menunggu" | "disetujui" | "ditolak";
+export type PaymentSource = "wa" | "web";
+
+export interface Payment {
+  id: string;
+  penyewa_id: string;
+  tanggal_bayar: DateStr;
+  jumlah: number;
+  metode: PaymentMethod;
+  status: PaymentStatus;
+  bukti_url: string;
+  ai_jumlah: number | null;
+  ai_tanggal: DateStr | null;
+  ai_keyakinan: number | null;
+  sumber: PaymentSource;
+  dibuat_pada: string;
+  disetujui_pada: string;
+  catatan: string;
+}
+
+export interface ReminderLog {
+  id: string;
+  penyewa_id: string;
+  tanggal: DateStr;
+  jenis: "pengingat" | "ringkasan_admin";
+  jumlah: number;
+  periode: string;
+  status: "terkirim" | "gagal";
+  catatan: string;
+  dibuat_pada: string;
+}
+
+export interface WaLog {
+  id: string;
+  wa_message_id: string;
+  arah: "masuk" | "keluar";
+  no_wa: string;
+  jenis: string;
+  isi: string;
+  status: "ok" | "error";
+  catatan: string;
+  dibuat_pada: string;
+}
+
+/** Short-lived conversational state for the bot (e.g. "awaiting YA"). */
+export interface BotSession {
+  no_wa: string;
+  state: string; // JSON
+  kedaluwarsa: string; // ISO timestamp
+}
+
+export interface SheetWarning {
+  tab: string;
+  row: number;
+  message: string;
+}
+
+export interface Snapshot {
+  rooms: Room[];
+  renters: Renter[];
+  payments: Payment[];
+  warnings: SheetWarning[];
+}

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { parseAmount, parseCommand } from "./commands";
+
+const today = "2026-11-10";
+
+describe("parseAmount", () => {
+  it("accepts common formats", () => {
+    expect(parseAmount("120")).toBe(120);
+    expect(parseAmount("$120")).toBe(120);
+    expect(parseAmount("120.50")).toBe(120.5);
+    expect(parseAmount("120,50")).toBe(120.5);
+  });
+  it("rejects junk and zero", () => {
+    expect(parseAmount("80 dollar")).toBeNull();
+    expect(parseAmount("0")).toBeNull();
+    expect(parseAmount("abc")).toBeNull();
+  });
+});
+
+describe("parseCommand", () => {
+  it("parses cash with and without date", () => {
+    expect(parseCommand("cash Ahmad 120", today)).toEqual({ type: "cash", name: "Ahmad", amount: 120, date: null });
+    expect(parseCommand("CASH Ahmad Fauzi $120 3/11", today)).toEqual({
+      type: "cash",
+      name: "Ahmad Fauzi",
+      amount: 120,
+      date: "2026-11-03",
+    });
+    expect(parseCommand("tunai siti 400", today)).toMatchObject({ type: "cash", name: "siti", amount: 400 });
+  });
+
+  it("reports invalid cash commands", () => {
+    expect(parseCommand("cash Ahmad", today)).toEqual({ type: "cash_invalid", reason: "format" });
+    expect(parseCommand("cash Ahmad seratus", today)).toEqual({ type: "cash_invalid", reason: "date" });
+    expect(parseCommand("cash Ahmad 120 31/2", today)).toEqual({ type: "cash_invalid", reason: "date" });
+    expect(parseCommand("cash 120", today)).toEqual({ type: "cash_invalid", reason: "format" });
+  });
+
+  it("parses status, help, yes/no", () => {
+    expect(parseCommand("Status", today)).toEqual({ type: "status", name: null });
+    expect(parseCommand("status ahmad", today)).toEqual({ type: "status", name: "ahmad" });
+    expect(parseCommand("bantuan", today)).toEqual({ type: "help" });
+    expect(parseCommand("YA", today)).toEqual({ type: "yes" });
+    expect(parseCommand("Ya.", today)).toEqual({ type: "yes" });
+    expect(parseCommand("batal", today)).toEqual({ type: "no" });
+  });
+
+  it("parses bare numbers and amounts", () => {
+    expect(parseCommand("2", today)).toEqual({ type: "number", value: 2 });
+    expect(parseCommand("120", today)).toEqual({ type: "number", value: 120 });
+    expect(parseCommand("$120", today)).toEqual({ type: "amount", value: 120 });
+    expect(parseCommand("120.50", today)).toEqual({ type: "amount", value: 120.5 });
+  });
+
+  it("falls back to unknown", () => {
+    expect(parseCommand("halo pak", today)).toEqual({ type: "unknown", text: "halo pak" });
+  });
+});

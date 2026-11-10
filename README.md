@@ -1,0 +1,62 @@
+# SB Management App — Rumah Sabilillah
+
+Rent tracking for the SB3 and SB7 houses: a public status website (Bahasa Indonesia), an admin area, a WhatsApp bot that reads transfer screenshots with Claude, and polite automatic reminders. Google Sheets is the database.
+
+The full specification lives in [docs/SPEC.md](docs/SPEC.md). Read it first.
+
+## Quick start (local demo, no credentials)
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open http://localhost:3000. With no `GOOGLE_*` variables set, the app runs in **demo mode**:
+
+- Data is stored in `.data/demo-db.json`, seeded with fictional renters. Delete the file to reset.
+- WhatsApp messages are printed to the server log instead of being sent.
+- The admin password is `admin` (dev only).
+
+You can simulate an incoming WhatsApp message:
+
+```bash
+curl -X POST localhost:3000/api/whatsapp -H 'content-type: application/json' \
+  -d '{"entry":[{"changes":[{"value":{"messages":[{"id":"wamid.1","from":"61400000003","type":"text","text":{"body":"status"}}]}}]}]}'
+```
+
+You can also run the reminder job now:
+
+```bash
+curl "localhost:3000/api/cron/reminders?force=1"
+```
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Dev server |
+| `pnpm test` | Unit tests (billing engine, reminders, Rekap, bot parsing) |
+| `pnpm typecheck` | TypeScript |
+| `pnpm lint` | ESLint |
+| `pnpm build` | Production build |
+
+## Going live
+
+Copy `.env.example` to `.env.local` (or set the same values in Vercel) and follow spec §11. After the Google Sheet is connected, open **Admin → Pengaturan → Siapkan tab Sheet** to create the tabs and headers.
+
+## Code map
+
+| Path | Purpose |
+|---|---|
+| `src/lib/billing/engine.ts` | Pure billing engine: periods, FIFO allocation, status, reminder streaks |
+| `src/lib/dates.ts` | Date-only helpers; Sydney "today" |
+| `src/lib/db/` | Sheet schema + tolerant parsing, Google Sheets and demo backends, cached snapshot |
+| `src/lib/payments.ts` | Approve / reject / record payment + receipts (used by web and bot) |
+| `src/lib/messages.ts` | All Indonesian message texts |
+| `src/lib/whatsapp/` | Cloud API client, webhook signature, message handler, command parser |
+| `src/lib/ai/receipt.ts` | Claude vision receipt reader |
+| `src/lib/reminders*.ts` | Reminder cadence, job, Monday admin digest |
+| `src/lib/rekap*.ts` | `Rekap Mingguan` weekly grid |
+| `src/app/` | Pages (public `/`, `/penyewa/[id]`; admin `/admin/*`) and API routes |
+
+This is Next.js 16.4 with Cache Components. Pages that depend on "today" read data inside `<Suspense>` after `connection()`. See `node_modules/next/dist/docs/` for the current APIs.
