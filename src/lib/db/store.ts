@@ -30,17 +30,30 @@ import {
  * backend (no caching) — use `getSnapshotCached()` from `./cached` in pages.
  */
 
-let backend: Backend | null = null;
+let backend: Promise<Backend> | null = null;
 
-export async function getBackend(): Promise<Backend> {
-  if (backend) return backend;
-  if (env.demoMode) {
-    backend = new MemoryBackend();
-  } else {
-    const { SheetsBackend } = await import("./sheets-backend");
-    backend = new SheetsBackend(env.sheetId, env.serviceAccountJson);
-  }
+export function getBackend(): Promise<Backend> {
+  backend ??= createBackend().catch((err) => {
+    backend = null; // allow a retry on the next request
+    throw err;
+  });
   return backend;
+}
+
+async function createBackend(): Promise<Backend> {
+  if (env.demoMode) return new MemoryBackend();
+  const { SheetsBackend } = await import("./sheets-backend");
+  const b = new SheetsBackend(env.sheetId, env.serviceAccountJson);
+  // First connection on this server instance: make sure the app's tabs and
+  // headers exist, so a fresh Sheet works without pressing "Siapkan tab Sheet".
+  // Only adds missing tabs/headers; never rewrites a mismatched header.
+  try {
+    const done = await b.ensureSchema(COLUMNS, [TABS.rekap]);
+    if (done.length) console.log("Sheet schema:", done.join("; "));
+  } catch (err) {
+    console.error("Sheet schema check failed", err);
+  }
+  return b;
 }
 
 export function newId(prefix: string): string {

@@ -33,14 +33,20 @@ export class SheetsBackend implements Backend {
   }
 
   async readTabs(tabs: string[]): Promise<Record<string, Cell[][]>> {
+    const out: Record<string, Cell[][]> = Object.fromEntries(tabs.map((t) => [t, [] as Cell[][]]));
+    // A missing tab makes the whole batchGet fail ("Unable to parse range"),
+    // so only ask for tabs that exist; missing ones read as empty.
+    let existing = await this.getSheetIds();
+    if (tabs.some((t) => !existing.has(t))) existing = await this.getSheetIds(true);
+    const present = tabs.filter((t) => existing.has(t));
+    if (!present.length) return out;
     const res = await this.api.spreadsheets.values.batchGet({
       spreadsheetId: this.spreadsheetId,
-      ranges: tabs.map((t) => `${q(t)}!A2:Z`),
+      ranges: present.map((t) => `${q(t)}!A2:Z`),
       valueRenderOption: "UNFORMATTED_VALUE",
       dateTimeRenderOption: "FORMATTED_STRING",
     });
-    const out: Record<string, Cell[][]> = {};
-    tabs.forEach((t, i) => {
+    present.forEach((t, i) => {
       out[t] = (res.data.valueRanges?.[i]?.values as Cell[][] | undefined) ?? [];
     });
     return out;
