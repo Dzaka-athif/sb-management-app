@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 
 export interface NavItem {
   href: string;
@@ -32,8 +32,16 @@ function SiteNavActive() {
 
 function SiteNavLinks({ pathname }: { pathname: string }) {
   const items = [
-    { href: "/", label: "Ringkasan", active: pathname === "/" || pathname.startsWith("/penyewa") },
-    { href: "/admin", label: "Admin", active: pathname.startsWith("/admin") || pathname.startsWith("/login") },
+    {
+      href: "/",
+      label: "Ringkasan",
+      active: pathname === "/" || pathname.startsWith("/penyewa"),
+    },
+    {
+      href: "/admin",
+      label: "Admin",
+      active: pathname.startsWith("/admin") || pathname.startsWith("/login"),
+    },
   ];
   return (
     <nav className="flex items-center gap-1" aria-label="Utama">
@@ -43,7 +51,9 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
           href={n.href}
           aria-current={n.active ? "page" : undefined}
           className={`rounded-lg px-3 py-2 font-medium transition-colors ${
-            n.active ? "bg-paper text-ink" : "text-muted hover:bg-paper hover:text-ink"
+            n.active
+              ? "bg-paper text-ink"
+              : "text-muted hover:bg-paper hover:text-ink"
           }`}
         >
           {n.label}
@@ -53,52 +63,134 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
   );
 }
 
-/** Admin section tabs with an underline on the current page. Scrolls sideways on small phones. */
-export function TabNav({ items, label }: { items: NavItem[]; label: string }) {
+/**
+ * Admin section navigation. Wide screens: tabs with an underline on the current
+ * page. Phones: a GOV.UK-style "Menu" button that opens a vertical list with a
+ * bar beside the current page, so nothing scrolls sideways.
+ */
+interface TabNavProps {
+  items: NavItem[];
+  label: string;
+  /** Extra control (e.g. log out): right of the tabs on wide screens, last in the phone menu. */
+  trailing?: ReactNode;
+}
+
+export function TabNav(props: TabNavProps) {
   return (
-    <Suspense fallback={<TabNavLinks items={items} label={label} pathname="" />}>
-      <TabNavActive items={items} label={label} />
+    <Suspense fallback={<TabNavLinks {...props} pathname="" />}>
+      <TabNavActive {...props} />
     </Suspense>
   );
 }
 
-function TabNavActive({ items, label }: { items: NavItem[]; label: string }) {
-  return <TabNavLinks items={items} label={label} pathname={usePathname()} />;
+function TabNavActive(props: TabNavProps) {
+  return <TabNavLinks {...props} pathname={usePathname()} />;
 }
 
-function TabNavLinks({ items, label, pathname }: { items: NavItem[]; label: string; pathname: string }) {
-  const activeRef = useRef<HTMLAnchorElement>(null);
-  // On narrow phones the tabs scroll sideways; keep the current one visible.
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [pathname]);
+function TabNavLinks({
+  items,
+  label,
+  trailing,
+  pathname,
+}: TabNavProps & { pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(pathname);
+  // Close the phone menu after navigating (adjust state during render, no effect needed).
+  if (open && openedAt !== pathname) {
+    setOpen(false);
+    setOpenedAt(pathname);
+  }
+  const activeIndex = items.findIndex((n, i) =>
+    isActive(pathname, n.href, i === 0),
+  );
+  const current = activeIndex >= 0 ? items[activeIndex] : null;
+
   return (
-    // overflow-x-auto silently makes overflow-y auto as well, so pin the vertical axis
-    // and keep the active underline inside the box; the sideways scrollbar stays hidden.
-    <nav
-      aria-label={label}
-      className="-mx-4 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-    >
-      <ul className="flex min-w-max gap-6">
-        {items.map((n, i) => {
-          const active = isActive(pathname, n.href, i === 0);
-          return (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                ref={active ? activeRef : undefined}
-                aria-current={active ? "page" : undefined}
-                className={`relative block py-3 font-medium transition-colors ${
-                  active ? "text-ink" : "text-muted hover:text-ink"
-                }`}
-              >
-                {n.label}
-                {active ? <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-ink" /> : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label={label}>
+      {/* Phones */}
+      <div className="sm:hidden">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((o) => !o);
+            setOpenedAt(pathname);
+          }}
+          aria-expanded={open}
+          aria-controls="admin-menu"
+          className="flex w-full items-center justify-between gap-3 py-3 text-left"
+        >
+          <span className="font-semibold">{current?.label ?? "Admin"}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 py-1.5 font-medium">
+            Menu
+            <svg
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              aria-hidden="true"
+              className={`size-4 transition-transform ${open ? "rotate-180" : ""}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </span>
+        </button>
+        {open ? (
+          <ul
+            id="admin-menu"
+            className="mb-3 overflow-hidden rounded-xl border border-line bg-white"
+          >
+            {items.map((n, i) => {
+              const active = i === activeIndex;
+              return (
+                <li
+                  key={n.href}
+                  className="border-b border-line last:border-b-0"
+                >
+                  <Link
+                    href={n.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                    className={`flex items-center border-l-4 px-4 py-3.5 text-lg ${
+                      active
+                        ? "border-brand bg-brand-soft font-semibold text-ink"
+                        : "border-transparent text-ink-2 active:bg-paper"
+                    }`}
+                  >
+                    {n.label}
+                  </Link>
+                </li>
+              );
+            })}
+            {trailing ? <li className="px-4 py-2">{trailing}</li> : null}
+          </ul>
+        ) : null}
+      </div>
+
+      {/* Wider screens */}
+      <div className="hidden items-center gap-4 sm:flex">
+        <ul className="flex flex-1 gap-6">
+          {items.map((n, i) => {
+            const active = i === activeIndex;
+            return (
+              <li key={n.href}>
+                <Link
+                  href={n.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative block py-3 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+                >
+                  {n.label}
+                  {active ? (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-ink" />
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {trailing}
+      </div>
     </nav>
   );
 }

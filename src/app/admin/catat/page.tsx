@@ -32,7 +32,7 @@ async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/ca
   );
 
   return (
-    <Card className="max-w-xl border-t-0 pt-0">
+    <Card className="max-w-xl">
       <ActionForm action={recordPaymentAction} submitLabel="Simpan pembayaran" resetOnSuccess>
         <div className="space-y-3">
           <Field label="Penyewa">

@@ -58,7 +58,7 @@ async function Rooms() {
       {HOUSES.map((h) => (
         <Card key={h}>
           <h2 className="mb-3 text-lg font-semibold">{h}</h2>
-          <div className="divide-y divide-line border-t border-line">
+          <div className="divide-y divide-line">
             {rooms
               .filter((r) => r.rumah === h)
               .map((room) => (

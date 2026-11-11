@@ -3,23 +3,32 @@ import { addDays, nextMondayOnOrAfter, type DateStr } from "@/lib/dates";
 import { formatDate, formatMoney, formatRange, monthName } from "@/lib/format";
 import { FREQUENCY_LABEL, type Payment, type Renter } from "@/lib/types";
 import type { ReactNode } from "react";
-import { Card, DescriptionItem, DescriptionList, SectionTitle, StatusBadge } from "./ui";
+import { Banner, Card, DescriptionItem, DescriptionList, SectionTitle, StatusBadge } from "./ui";
+import { WeekStrip } from "./WeekStrip";
 
 export function StatusBlock({ renter, status, room }: { renter: Renter; status: StatusResult; room: string }) {
   const s = status;
   return (
-    <section>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <section className="space-y-4">
+      <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{renter.nama}</h1>
-        <StatusBadge status={s.status} detail={s.status === "terlambat" ? `${s.overdueWeeks} minggu` : undefined} />
+        <div className="mt-2">
+          <StatusBadge status={s.status} detail={s.status === "terlambat" ? `${s.overdueWeeks} minggu` : undefined} />
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-ink-2">
+          <Fact icon="home">{room}</Fact>
+          <Fact icon="money">{formatMoney(renter.tarif_mingguan)}/minggu</Fact>
+          <Fact icon="calendar">{FREQUENCY_LABEL[renter.frekuensi]}</Fact>
+        </ul>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-ink-2">
-        <Fact icon="home">{room}</Fact>
-        <Fact icon="money">{formatMoney(renter.tarif_mingguan)}/minggu</Fact>
-        <Fact icon="calendar">{FREQUENCY_LABEL[renter.frekuensi]}</Fact>
-      </ul>
 
-      <div className="mt-8">
+      {s.overdue > 0 ? (
+        <Banner tone="late" title={`Belum dibayar: ${formatMoney(s.overdue)}`}>
+          {s.overdueRange ? `Untuk ${formatRange(s.overdueRange.start, s.overdueRange.end, true)}` : null}
+        </Banner>
+      ) : null}
+
+      <Card>
         <SectionTitle>Status pembayaran</SectionTitle>
         <DescriptionList>
           <DescriptionItem label="Lunas s/d">{s.paidUntil ? formatDate(s.paidUntil) : "Belum ada"}</DescriptionItem>
@@ -52,7 +61,7 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
             <DescriptionItem label="Tanggal keluar">{formatDate(renter.tanggal_keluar)}</DescriptionItem>
           ) : null}
         </DescriptionList>
-      </div>
+      </Card>
     </section>
   );
 }
@@ -113,10 +122,20 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
   }
   const months = [...byMonth.entries()].reverse(); // newest first
 
+  const today = mondayToday(status);
+  const strip = weeks.filter((w) => w.start <= today).slice(-26);
+
   return (
     <Card>
-      <SectionTitle sub="Senin – Minggu. Terbaru di atas.">Pembayaran per minggu</SectionTitle>
-      <Legend />
+      <SectionTitle sub="Satu kotak = satu minggu (Senin – Minggu). Ketuk kotak untuk melihat detail.">
+        Pembayaran per minggu
+      </SectionTitle>
+      <WeekStrip weeks={strip} />
+      <details className="group mt-5 border-t border-line pt-4">
+        <summary className="cursor-pointer list-none font-medium text-ink-2 hover:text-ink">
+          <span className="group-open:hidden">Lihat semua minggu ▾</span>
+          <span className="hidden group-open:inline">Sembunyikan ▴</span>
+        </summary>
       <div className="mt-5 space-y-6">
         {months.map(([key, ws]) => {
           const [y, m] = key.split("-").map(Number);
@@ -148,22 +167,17 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
         })}
         {months.length === 0 ? <p className="text-muted">Belum ada minggu yang ditagih.</p> : null}
       </div>
+      </details>
     </Card>
   );
 }
 
-function Legend() {
-  const items: (keyof typeof WEEK_STYLE)[] = ["lunas", "sebagian", "belum", "berjalan", "gratis"];
-  return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
-      {items.map((k) => (
-        <li key={k} className="flex items-center gap-2">
-          <span className={`size-2.5 rounded-sm ${WEEK_STYLE[k].dot}`} aria-hidden="true" />
-          {WEEK_STYLE[k].label}
-        </li>
-      ))}
-    </ul>
-  );
+/** Monday of the current week, derived from the engine's weeks (the "berjalan" one, else the last past one). */
+function mondayToday(status: StatusResult): DateStr {
+  const running = status.weeks.find((w) => w.state === "berjalan");
+  if (running) return running.start;
+  const past = status.weeks.filter((w) => w.state !== "mendatang");
+  return past.length ? past[past.length - 1].start : (status.weeks[0]?.start ?? "9999-12-31");
 }
 
 export function PaymentHistory({ payments, showStatus = true }: { payments: Payment[]; showStatus?: boolean }) {
@@ -176,7 +190,7 @@ export function PaymentHistory({ payments, showStatus = true }: { payments: Paym
       {list.length === 0 ? (
         <p className="text-muted">Belum ada pembayaran.</p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line">
           {list.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div>

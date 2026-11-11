@@ -32,20 +32,22 @@ async function Renters() {
   return (
     <div className="space-y-10">
       <section>
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
           {rows.map((r) => (
             <li key={r.id}>
               <Link
                 href={`/admin/penyewa/${r.id}`}
-                className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3.5 hover:bg-paper"
+                className="flex flex-col gap-2 px-4 py-3.5 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="font-semibold">{r.nama}</div>
                   <div className="text-sm text-muted">
                     {r.rumah} – {r.kamar} · {formatMoney(r.tarif)}/mgg · {phone.get(r.id) ? `+${phone.get(r.id)}` : "tanpa nomor WA"}
                   </div>
                 </div>
-                <StatusBadge status={r.status} detail={r.overdue > 0 ? formatMoney(r.overdue) : undefined} />
+                <div className="shrink-0">
+                  <StatusBadge status={r.status} detail={r.overdue > 0 ? formatMoney(r.overdue) : undefined} />
+                </div>
               </Link>
             </li>
           ))}

@@ -13,13 +13,16 @@ const NAV = [
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div>
-      <div className="-mt-4 mb-8 flex items-center gap-4 border-b border-line sm:-mt-6">
-        <div className="min-w-0 flex-1">
-          <TabNav items={NAV} label="Menu admin" />
-        </div>
-        <form action={logout} className="shrink-0">
-          <button className="rounded-lg px-3 py-2 font-medium text-muted hover:bg-paper hover:text-ink">Keluar</button>
-        </form>
+      <div className="-mt-4 mb-8 border-b border-line sm:-mt-6">
+        <TabNav
+          items={NAV}
+          label="Menu admin"
+          trailing={
+            <form action={logout}>
+              <button className="rounded-lg px-3 py-2 font-medium text-muted hover:bg-paper hover:text-ink">Keluar</button>
+            </form>
+          }
+        />
       </div>
       {children}
     </div>

@@ -1,5 +1,5 @@
 import { computeStatus, type DisplayStatus, type StatusResult } from "./billing/engine";
-import { monthKey, type DateStr } from "./dates";
+import { mondayOf, monthKey, type DateStr } from "./dates";
 import { HOUSES, type Frequency, type House, type Renter, type Room, type Snapshot } from "./types";
 
 /**
@@ -18,7 +18,11 @@ export interface PublicRenterRow {
   overdueWeeks: number;
   credit: number;
   status: DisplayStatus;
+  /** Last few billed weeks up to the current one, oldest first (for the row's week strip). */
+  recentWeeks: { start: DateStr; end: DateStr; state: StatusResult["weeks"][number]["state"]; amount: number; paid: number }[];
 }
+
+const RECENT_WEEKS = 8;
 
 export interface HouseSummary {
   key: House | "Semua";
@@ -56,6 +60,10 @@ export function buildOverview(snap: Snapshot, today: DateStr) {
       overdueWeeks: s.overdueWeeks,
       credit: s.credit,
       status: s.status,
+      recentWeeks: s.weeks
+        .filter((w) => w.start <= mondayOf(today))
+        .slice(-RECENT_WEEKS)
+        .map(({ start, end, state, amount, paid }) => ({ start, end, state, amount, paid })),
     };
   });
 

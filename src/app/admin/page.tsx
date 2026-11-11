@@ -59,7 +59,7 @@ async function Queue() {
       ) : null}
 
       {pending.length === 0 ? (
-        <div className="border-t border-line py-12 text-center">
+        <div className="rounded-xl border border-line bg-white px-4 py-12 text-center">
           <p className="text-lg font-medium">Tidak ada pembayaran yang menunggu verifikasi.</p>
           <p className="mt-1 text-muted">Alhamdulillah, semua sudah diperiksa.</p>
         </div>

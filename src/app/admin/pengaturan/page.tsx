@@ -42,7 +42,7 @@ async function Settings() {
     <div className="space-y-10">
       <Card>
         <h2 className="mb-3 text-lg font-semibold">Integrasi</h2>
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line">
           <Row
             label="Google Sheet"
             ok={!env.demoMode}

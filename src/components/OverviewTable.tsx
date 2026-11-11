@@ -7,7 +7,15 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
 import type { PublicRenterRow } from "@/lib/view";
 import { inputCls } from "./ActionForm";
-import { StatusBadge } from "./ui";
+import { StatusIcon, statusLabel } from "./ui";
+import { MiniStrip } from "./WeekStrip";
+
+const ICON_BG: Record<DisplayStatus, string> = {
+  lunas: "bg-ok-soft text-ok-ink",
+  terlambat: "bg-late-soft text-late-ink",
+  menunggu: "bg-wait-soft text-wait-ink",
+  keluar: "bg-out-soft text-out-ink",
+};
 
 type HouseFilter = "Semua" | "SB3" | "SB7";
 type StatusFilter = "semua" | DisplayStatus;
@@ -38,7 +46,7 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
   return (
     <div>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex rounded-lg bg-paper p-1" role="group" aria-label="Pilih rumah">
+        <div className="flex rounded-lg border border-line bg-white p-1" role="group" aria-label="Pilih rumah">
           {(["Semua", "SB3", "SB7"] as const).map((h) => (
             <button
               key={h}
@@ -46,7 +54,7 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
               onClick={() => setHouse(h)}
               aria-pressed={house === h}
               className={`flex-1 rounded-md px-4 py-2 font-medium transition sm:flex-none ${
-                house === h ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"
+                house === h ? "bg-ink text-white" : "text-muted hover:text-ink"
               }`}
             >
               {h}
@@ -76,89 +84,64 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
       </div>
 
       {filtered.length === 0 ? (
-        <p className="border-y border-line py-10 text-center text-muted">Tidak ada penyewa yang cocok.</p>
+        <p className="rounded-xl border border-line bg-white py-10 text-center text-muted">Tidak ada penyewa yang cocok.</p>
       ) : (
-        <>
-          {/* Mobile: divided list */}
-          <ul className="divide-y divide-line border-y border-line md:hidden">
-            {filtered.map((r) => (
-              <li key={r.id}>
-                <Link href={`${basePath}/${r.id}`} className="-mx-2 flex flex-col gap-2 rounded-lg px-2 py-4 active:bg-paper">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-lg font-semibold">{r.nama}</div>
-                      <div className="text-muted">
-                        {r.rumah} · {r.kamar} · {formatMoney(r.tarif)}/minggu
-                      </div>
-                    </div>
-                    {r.overdue > 0 ? (
-                      <div className="shrink-0 text-right">
-                        <div className="tabular text-lg font-semibold text-late">{formatMoney(r.overdue)}</div>
-                        <div className="text-sm text-late">{r.overdueWeeks} minggu</div>
-                      </div>
-                    ) : null}
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+          {filtered.map((r) => (
+            <li key={r.id}>
+              <Link
+                href={`${basePath}/${r.id}`}
+                className="flex items-center gap-3 px-3.5 py-3.5 transition-colors hover:bg-paper active:bg-paper sm:gap-4 sm:px-4 sm:py-4"
+              >
+                <span className={`grid size-8 shrink-0 place-items-center self-start rounded-full sm:size-9 sm:self-center ${ICON_BG[r.status]}`}>
+                  <StatusIcon status={r.status} className="size-[1.1rem] sm:size-5" />
+                  <span className="sr-only">{statusLabel(r.status)}</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-lg leading-snug font-semibold">{r.nama}</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                    <StatusBadge status={r.status} />
-                    <span>
-                      Lunas s/d <span className="font-medium text-ink-2">{r.paidUntil ? formatDate(r.paidUntil) : "belum ada"}</span>
-                      {r.credit > 0 ? <span className="text-ok"> · kredit {formatMoney(r.credit)}</span> : null}
+                  <div className="text-[0.95rem] text-muted">
+                    {r.rumah} · {r.kamar}
+                    <span className="hidden sm:inline">
+                      {" "}
+                      · {formatMoney(r.tarif)}/minggu · {FREQUENCY_LABEL[r.frekuensi]}
                     </span>
                   </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {/* Desktop: table */}
-          <div className="hidden md:block">
-            <table className="w-full text-left">
-              <thead className="text-muted">
-                <tr className="border-b border-line-strong">
-                  <th className="py-3 pr-4 font-medium">Nama</th>
-                  <th className="px-4 py-3 font-medium">Rumah / Kamar</th>
-                  <th className="px-4 py-3 font-medium">Tarif</th>
-                  <th className="px-4 py-3 font-medium">Frekuensi</th>
-                  <th className="px-4 py-3 font-medium">Lunas s/d</th>
-                  <th className="px-4 py-3 text-right font-medium">Tunggakan</th>
-                  <th className="py-3 pl-4 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filtered.map((r) => (
-                  <tr key={r.id} className="group">
-                    <td className="py-4 pr-4">
-                      <Link href={`${basePath}/${r.id}`} className="font-semibold group-hover:underline underline-offset-4">
-                        {r.nama}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-4 text-ink-2">
-                      {r.rumah} · {r.kamar}
-                    </td>
-                    <td className="tabular px-4 py-4 text-ink-2">{formatMoney(r.tarif)}</td>
-                    <td className="px-4 py-4 text-ink-2">{FREQUENCY_LABEL[r.frekuensi]}</td>
-                    <td className="px-4 py-4 text-ink-2">{r.paidUntil ? formatDate(r.paidUntil) : "Belum ada"}</td>
-                    <td className={`tabular px-4 py-4 text-right font-semibold ${r.overdue > 0 ? "text-late" : "text-muted"}`}>
-                      {r.overdue > 0 ? (
-                        <>
-                          {formatMoney(r.overdue)}
-                          <span className="block text-sm font-normal">{r.overdueWeeks} minggu</span>
-                        </>
-                      ) : r.credit > 0 ? (
-                        <span className="font-normal text-ok">kredit {formatMoney(r.credit)}</span>
-                      ) : (
-                        "–"
-                      )}
-                    </td>
-                    <td className="py-4 pl-4">
-                      <StatusBadge status={r.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+                  <div className="mt-2 md:hidden">
+                    <MiniStrip weeks={r.recentWeeks} />
+                  </div>
+                </div>
+                <div className="hidden shrink-0 md:block">
+                  <MiniStrip weeks={r.recentWeeks} />
+                </div>
+                <div className="shrink-0 self-start text-right sm:w-32 sm:self-center">
+                  {r.overdue > 0 ? (
+                    <>
+                      <div className="tabular text-lg font-semibold text-late">{formatMoney(r.overdue)}</div>
+                      <div className="text-sm text-late-ink">{r.overdueWeeks} minggu</div>
+                    </>
+                  ) : r.status === "keluar" ? (
+                    <div className="text-[0.95rem] text-muted">Keluar</div>
+                  ) : (
+                    <>
+                      <div className="text-sm text-muted">Lunas s/d</div>
+                      <div className="font-medium">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
+                    </>
+                  )}
+                  {r.status === "menunggu" ? <div className="text-sm text-wait-ink">menunggu cek</div> : null}
+                </div>
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="hidden size-5 shrink-0 text-muted sm:block">
+                  <path
+                    fillRule="evenodd"
+                    d="M6.22 4.22a.75.75 0 0 1 1.06 0l3.25 3.25a.75.75 0 0 1 0 1.06l-3.25 3.25a.75.75 0 0 1-1.06-1.06L8.94 8 6.22 5.28a.75.75 0 0 1 0-1.06Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
       <p className="mt-3 text-sm text-muted">
         {status === "semua" && !query ? "Penyewa yang sudah keluar disembunyikan. Pilih status “Keluar” untuk melihatnya." : null}

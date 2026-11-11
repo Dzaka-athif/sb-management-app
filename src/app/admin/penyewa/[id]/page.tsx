@@ -95,7 +95,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
         {payments.length === 0 ? (
           <p className="text-muted">Belum ada pembayaran.</p>
         ) : (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line">
             {payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>

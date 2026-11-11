@@ -42,7 +42,7 @@ async function Logs() {
         {recentReminders.length === 0 ? (
           <p className="text-muted">Belum ada pengingat.</p>
         ) : (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line">
             {recentReminders.map((l) => (
               <li key={l.id} className="py-2">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -67,7 +67,7 @@ async function Logs() {
         {recentWa.length === 0 ? (
           <p className="text-muted">Belum ada pesan.</p>
         ) : (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line">
             {recentWa.map((l) => (
               <li key={l.id} className="py-2">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
