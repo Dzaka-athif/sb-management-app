@@ -1,7 +1,7 @@
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { OverviewTable } from "@/components/OverviewTable";
-import { Card, PageTitle, Skeleton, Stat } from "@/components/ui";
+import { PageTitle, SectionTitle, Skeleton, Stat } from "@/components/ui";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { formatDateLong, formatMoney } from "@/lib/format";
@@ -26,40 +26,49 @@ async function Overview() {
   const [all, ...houses] = summaries;
 
   return (
-    <div className="space-y-5">
-      <p className="text-muted">Per {formatDateLong(today)}</p>
-      <Card>
-        <h2 className="mb-3 text-lg font-bold">Semua rumah</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="space-y-12">
+      <section>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Semua rumah</h2>
+          <p className="text-muted">Per {formatDateLong(today)}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
           <Stat label="Penyewa aktif" value={all.activeRenters} />
           <Stat label="Terlambat" value={all.lateCount} tone={all.lateCount ? "late" : "ok"} />
           <Stat label="Total tunggakan" value={formatMoney(all.totalOverdue)} tone={all.totalOverdue ? "late" : "ok"} />
           <Stat label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} />
         </div>
-      </Card>
-      <div className="grid gap-3 sm:grid-cols-2">
+      </section>
+
+      <section className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
         {houses.map((h) => (
-          <Card key={h.key}>
-            <h2 className="mb-2 text-lg font-bold">{h.key}</h2>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-base">
-              <dt className="text-muted">Penyewa aktif</dt>
-              <dd className="tabular text-right font-semibold">{h.activeRenters}</dd>
-              <dt className="text-muted">Terlambat</dt>
-              <dd className={`tabular text-right font-semibold ${h.lateCount ? "text-late" : ""}`}>{h.lateCount}</dd>
-              <dt className="text-muted">Tunggakan</dt>
-              <dd className={`tabular text-right font-semibold ${h.totalOverdue ? "text-late" : ""}`}>
-                {formatMoney(h.totalOverdue)}
-              </dd>
-              <dt className="text-muted">Terkumpul bulan ini</dt>
-              <dd className="tabular text-right font-semibold">{formatMoney(h.collectedThisMonth)}</dd>
+          <div key={h.key}>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">{h.key}</h2>
+              <span className="text-sm text-muted">{h.activeRenters} penyewa aktif</span>
+            </div>
+            <dl className="divide-y divide-line border-y border-line">
+              <Row label="Terlambat" value={h.lateCount} late={h.lateCount > 0} />
+              <Row label="Tunggakan" value={formatMoney(h.totalOverdue)} late={h.totalOverdue > 0} />
+              <Row label="Terkumpul bulan ini" value={formatMoney(h.collectedThisMonth)} />
             </dl>
-          </Card>
+          </div>
         ))}
-      </div>
-      <div>
-        <h2 className="mb-3 text-xl font-bold">Daftar penyewa</h2>
+      </section>
+
+      <section>
+        <SectionTitle>Daftar penyewa</SectionTitle>
         <OverviewTable rows={rows} />
-      </div>
+      </section>
+    </div>
+  );
+}
+
+function Row({ label, value, late = false }: { label: string; value: ReactNode; late?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className={`tabular font-semibold ${late ? "text-late" : ""}`}>{value}</dd>
     </div>
   );
 }

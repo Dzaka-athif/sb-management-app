@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { TabNav } from "@/components/NavLinks";
 import { logout } from "../login/actions";
 
 const NAV = [
@@ -13,16 +13,12 @@ const NAV = [
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-2 shadow-sm">
-        <nav className="flex flex-1 flex-wrap gap-1" aria-label="Menu admin">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 font-semibold text-brand hover:bg-brand-soft">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <form action={logout}>
-          <button className="rounded-lg px-3 py-2 text-muted hover:bg-paper">Keluar</button>
+      <div className="-mt-4 mb-8 flex items-center gap-4 border-b border-line sm:-mt-6">
+        <div className="min-w-0 flex-1">
+          <TabNav items={NAV} label="Menu admin" />
+        </div>
+        <form action={logout} className="shrink-0">
+          <button className="rounded-lg px-3 py-2 font-medium text-muted hover:bg-paper hover:text-ink">Keluar</button>
         </form>
       </div>
       {children}

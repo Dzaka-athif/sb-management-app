@@ -21,12 +21,16 @@ export default function SettingsPage() {
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail?: string }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2">
+    <li className="flex items-start justify-between gap-3 py-3">
       <div>
         <div className="font-semibold">{label}</div>
         {detail ? <div className="text-sm text-muted">{detail}</div> : null}
       </div>
-      <span className={`shrink-0 font-semibold ${ok ? "text-ok" : "text-late"}`}>{ok ? "✓ Siap" : "✗ Belum"}</span>
+      <span
+        className={`shrink-0 rounded-md px-2 py-0.5 text-sm font-medium ${ok ? "bg-ok-soft text-ok" : "bg-late-soft text-late"}`}
+      >
+        {ok ? "Siap" : "Belum"}
+      </span>
     </li>
   );
 }
@@ -35,10 +39,10 @@ async function Settings() {
   await requireAdmin();
   await connection();
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       <Card>
-        <h2 className="mb-2 text-lg font-bold">Integrasi</h2>
-        <ul className="divide-y divide-line">
+        <h2 className="mb-3 text-lg font-semibold">Integrasi</h2>
+        <ul className="divide-y divide-line border-t border-line">
           <Row
             label="Google Sheet"
             ok={!env.demoMode}
@@ -64,19 +68,19 @@ async function Settings() {
       </Card>
 
       <Card>
-        <h2 className="mb-1 text-lg font-bold">Siapkan Google Sheet</h2>
+        <h2 className="mb-1 text-lg font-semibold">Siapkan Google Sheet</h2>
         <p className="text-muted">Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.</p>
         <ActionForm action={setupSchemaAction} submitLabel="Siapkan tab Sheet" pendingLabel="Menyiapkan…" />
       </Card>
 
       <Card>
-        <h2 className="mb-1 text-lg font-bold">Rekap Mingguan</h2>
+        <h2 className="mb-1 text-lg font-semibold">Rekap Mingguan</h2>
         <p className="text-muted">Tab ini dibuat ulang otomatis setiap ada perubahan. Tombol ini memaksa pembaruan.</p>
         <ActionForm action={regenerateRekapAction} submitLabel="Perbarui Rekap" pendingLabel="Memperbarui…" variant="secondary" />
       </Card>
 
       <Card>
-        <h2 className="mb-1 text-lg font-bold">Kirim pengingat sekarang</h2>
+        <h2 className="mb-1 text-lg font-semibold">Kirim pengingat sekarang</h2>
         <p className="text-muted">
           Menjalankan pengingat harian sekarang (biasanya otomatis pukul 09:00). Pengingat tidak akan terkirim dua kali di
           hari yang sama.

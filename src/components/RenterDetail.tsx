@@ -2,83 +2,85 @@ import type { StatusResult, Week } from "@/lib/billing/engine";
 import { addDays, nextMondayOnOrAfter, type DateStr } from "@/lib/dates";
 import { formatDate, formatMoney, formatRange, monthName } from "@/lib/format";
 import { FREQUENCY_LABEL, type Payment, type Renter } from "@/lib/types";
-import { Card, StatusBadge } from "./ui";
+import type { ReactNode } from "react";
+import { Card, DescriptionItem, DescriptionList, SectionTitle, StatusBadge } from "./ui";
 
 export function StatusBlock({ renter, status, room }: { renter: Renter; status: StatusResult; room: string }) {
   const s = status;
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{renter.nama}</h1>
-          <p className="text-muted">
-            {room} · {formatMoney(renter.tarif_mingguan)}/minggu · {FREQUENCY_LABEL[renter.frekuensi]}
-          </p>
-        </div>
-        <StatusBadge
-          status={s.status}
-          detail={s.status === "terlambat" ? `${formatMoney(s.overdue)}, ${s.overdueWeeks} minggu` : undefined}
-        />
+    <section>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{renter.nama}</h1>
+        <StatusBadge status={s.status} detail={s.status === "terlambat" ? `${s.overdueWeeks} minggu` : undefined} />
       </div>
-      <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Item label="Lunas s/d" value={s.paidUntil ? formatDate(s.paidUntil) : "Belum ada"} />
-        <Item
-          label="Tunggakan"
-          value={s.overdue > 0 ? `${formatMoney(s.overdue)} (${s.overdueWeeks} minggu)` : "Tidak ada"}
-          tone={s.overdue > 0 ? "late" : "ok"}
-        />
-        {s.credit > 0 ? <Item label="Kredit" value={formatMoney(s.credit)} tone="ok" /> : null}
-        {s.nextDue ? (
-          <Item
-            label="Tagihan berikutnya"
-            value={
-              s.nextDue.remaining > 0
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-ink-2">
+        <Fact icon="home">{room}</Fact>
+        <Fact icon="money">{formatMoney(renter.tarif_mingguan)}/minggu</Fact>
+        <Fact icon="calendar">{FREQUENCY_LABEL[renter.frekuensi]}</Fact>
+      </ul>
+
+      <div className="mt-8">
+        <SectionTitle>Status pembayaran</SectionTitle>
+        <DescriptionList>
+          <DescriptionItem label="Lunas s/d">{s.paidUntil ? formatDate(s.paidUntil) : "Belum ada"}</DescriptionItem>
+          <DescriptionItem label="Tunggakan" tone={s.overdue > 0 ? "late" : "ok"}>
+            {s.overdue > 0 ? `${formatMoney(s.overdue)} (${s.overdueWeeks} minggu)` : "Tidak ada"}
+          </DescriptionItem>
+          {s.credit > 0 ? (
+            <DescriptionItem label="Kredit" tone="ok">
+              {formatMoney(s.credit)}
+            </DescriptionItem>
+          ) : null}
+          {s.nextDue ? (
+            <DescriptionItem label="Tagihan berikutnya" hint={`Periode ${formatRange(s.nextDue.start, s.nextDue.end, true)}`}>
+              {s.nextDue.remaining > 0
                 ? `${formatMoney(s.nextDue.remaining)} · jatuh tempo ${formatDate(s.nextDue.dueDate)}`
-                : `Sudah dibayar (periode s/d ${formatDate(s.nextDue.end)})`
-            }
-            hint={`Periode ${formatRange(s.nextDue.start, s.nextDue.end, true)}`}
-          />
-        ) : null}
-        {s.pendingCount > 0 ? (
-          <Item label="Menunggu verifikasi" value={formatMoney(s.pendingAmount)} tone="wait" />
-        ) : null}
-        {s.openingOutstanding > 0 ? (
-          <Item label="Tunggakan sebelumnya (saldo awal)" value={formatMoney(s.openingOutstanding)} tone="late" />
-        ) : null}
-        {renter.tanggal_keluar ? <Item label="Tanggal keluar" value={formatDate(renter.tanggal_keluar)} /> : null}
-      </dl>
-    </Card>
+                : `Sudah dibayar (periode s/d ${formatDate(s.nextDue.end)})`}
+            </DescriptionItem>
+          ) : null}
+          {s.pendingCount > 0 ? (
+            <DescriptionItem label="Menunggu verifikasi" tone="wait">
+              {formatMoney(s.pendingAmount)}
+            </DescriptionItem>
+          ) : null}
+          {s.openingOutstanding > 0 ? (
+            <DescriptionItem label="Tunggakan sebelumnya (saldo awal)" tone="late">
+              {formatMoney(s.openingOutstanding)}
+            </DescriptionItem>
+          ) : null}
+          {renter.tanggal_keluar ? (
+            <DescriptionItem label="Tanggal keluar">{formatDate(renter.tanggal_keluar)}</DescriptionItem>
+          ) : null}
+        </DescriptionList>
+      </div>
+    </section>
   );
 }
 
-function Item({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: "late" | "ok" | "wait";
-}) {
-  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "";
+const ICONS = {
+  home: "M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5M6.75 13V9.75h2.5V13",
+  money: "M2 4.5h12v7H2zM8 9.75a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5ZM4.25 6.5v3M11.75 6.5v3",
+  calendar: "M2.5 4h11v9.5h-11zM2.5 6.75h11M5.25 2.5V5M10.75 2.5V5",
+} as const;
+
+function Fact({ icon, children }: { icon: keyof typeof ICONS; children: ReactNode }) {
   return (
-    <div className="rounded-xl bg-paper p-3">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`tabular text-lg font-semibold ${color}`}>{value}</dd>
-      {hint ? <dd className="text-sm text-muted">{hint}</dd> : null}
-    </div>
+    <li className="flex items-center gap-2">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" className="size-4 text-muted" aria-hidden="true">
+        <path d={ICONS[icon]} />
+      </svg>
+      {children}
+    </li>
   );
 }
 
-const WEEK_STYLE: Record<Week["state"] | "gratis", { cls: string; label: string }> = {
-  lunas: { cls: "bg-ok-soft border-ok/30 text-ok", label: "Lunas" },
-  sebagian: { cls: "bg-wait-soft border-wait/30 text-wait", label: "Sebagian" },
-  belum: { cls: "bg-late-soft border-late/30 text-late", label: "Belum dibayar" },
-  berjalan: { cls: "bg-white border-line text-ink", label: "Minggu berjalan" },
-  mendatang: { cls: "bg-white border-dashed border-line text-muted", label: "Mendatang" },
-  gratis: { cls: "bg-out-soft border-line text-out", label: "Gratis" },
+const WEEK_STYLE: Record<Week["state"] | "gratis", { cls: string; dot: string; label: string }> = {
+  lunas: { cls: "bg-ok-soft text-ok", dot: "bg-ok", label: "Lunas" },
+  sebagian: { cls: "bg-wait-soft text-wait", dot: "bg-wait", label: "Sebagian" },
+  belum: { cls: "bg-late-soft text-late", dot: "bg-late", label: "Belum dibayar" },
+  berjalan: { cls: "bg-white text-ink ring-1 ring-inset ring-line-strong", dot: "bg-white ring-1 ring-line-strong", label: "Minggu berjalan" },
+  mendatang: { cls: "bg-white text-muted ring-1 ring-inset ring-line", dot: "bg-white ring-1 ring-line", label: "Mendatang" },
+  gratis: { cls: "bg-out-soft text-out", dot: "bg-out/40", label: "Gratis" },
 };
 
 interface GridWeek {
@@ -113,24 +115,23 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
 
   return (
     <Card>
-      <h2 className="mb-1 text-lg font-bold">Pembayaran per minggu</h2>
-      <p className="mb-3 text-sm text-muted">Senin – Minggu. Terbaru di atas.</p>
+      <SectionTitle sub="Senin – Minggu. Terbaru di atas.">Pembayaran per minggu</SectionTitle>
       <Legend />
-      <div className="mt-3 space-y-4">
+      <div className="mt-5 space-y-6">
         {months.map(([key, ws]) => {
           const [y, m] = key.split("-").map(Number);
           return (
             <div key={key}>
-              <h3 className="mb-2 font-semibold">
+              <h3 className="mb-2 text-sm font-medium tracking-wide text-muted uppercase">
                 {monthName(m - 1)} {y}
               </h3>
               <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {[...ws].reverse().map((w) => {
                   const st = WEEK_STYLE[w.state];
                   return (
-                    <li key={w.start} className={`rounded-xl border p-2 ${st.cls}`}>
+                    <li key={w.start} className={`rounded-lg px-3 py-2.5 ${st.cls}`}>
                       <div className="text-sm font-semibold text-ink">{formatRange(w.start, w.end)}</div>
-                      <div className="text-sm">{st.label}</div>
+                      <div className="text-sm font-medium">{st.label}</div>
                       {w.state === "sebagian" ? (
                         <div className="tabular text-sm">
                           {formatMoney(w.paid)} dari {formatMoney(w.amount)}
@@ -154,9 +155,10 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
 function Legend() {
   const items: (keyof typeof WEEK_STYLE)[] = ["lunas", "sebagian", "belum", "berjalan", "gratis"];
   return (
-    <ul className="flex flex-wrap gap-2 text-sm">
+    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
       {items.map((k) => (
-        <li key={k} className={`rounded-full border px-2 py-0.5 ${WEEK_STYLE[k].cls}`}>
+        <li key={k} className="flex items-center gap-2">
+          <span className={`size-2.5 rounded-sm ${WEEK_STYLE[k].dot}`} aria-hidden="true" />
           {WEEK_STYLE[k].label}
         </li>
       ))}
@@ -170,21 +172,23 @@ export function PaymentHistory({ payments, showStatus = true }: { payments: Paym
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar) || b.dibuat_pada.localeCompare(a.dibuat_pada));
   return (
     <Card>
-      <h2 className="mb-3 text-lg font-bold">Riwayat pembayaran</h2>
+      <SectionTitle>Riwayat pembayaran</SectionTitle>
       {list.length === 0 ? (
         <p className="text-muted">Belum ada pembayaran.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-line border-t border-line">
           {list.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+            <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div>
-                <div className="font-semibold">{formatDate(p.tanggal_bayar)}</div>
+                <div className="font-medium">{formatDate(p.tanggal_bayar)}</div>
                 <div className="text-sm text-muted">{p.metode === "tunai" ? "Tunai" : "Transfer"}</div>
               </div>
               <div className="text-right">
                 <div className="tabular text-lg font-semibold">{formatMoney(p.jumlah)}</div>
                 {showStatus && p.status === "menunggu" ? (
-                  <div className="text-sm font-semibold text-wait">Menunggu verifikasi</div>
+                  <div className="mt-1">
+                    <StatusBadge status="menunggu" />
+                  </div>
                 ) : null}
               </div>
             </li>

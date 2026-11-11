@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card, PageTitle, Skeleton, StatusBadge } from "@/components/ui";
+import { Card, PageTitle, SectionTitle, Skeleton, StatusBadge } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
@@ -30,12 +30,15 @@ async function Renters() {
   const phone = new Map(snap.renters.map((r) => [r.id, r.no_wa]));
 
   return (
-    <div className="space-y-5">
-      <Card>
-        <ul className="divide-y divide-line">
+    <div className="space-y-10">
+      <section>
+        <ul className="divide-y divide-line border-t border-line">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={`/admin/penyewa/${r.id}`} className="flex items-center justify-between gap-3 py-3 hover:bg-paper">
+              <Link
+                href={`/admin/penyewa/${r.id}`}
+                className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3.5 hover:bg-paper"
+              >
                 <div>
                   <div className="font-semibold">{r.nama}</div>
                   <div className="text-sm text-muted">
@@ -47,9 +50,9 @@ async function Renters() {
             </li>
           ))}
         </ul>
-      </Card>
+      </section>
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Tambah penyewa</h2>
+        <SectionTitle>Tambah penyewa</SectionTitle>
         <RenterForm rooms={snap.rooms} />
       </Card>
     </div>

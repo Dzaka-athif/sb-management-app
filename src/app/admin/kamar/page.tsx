@@ -54,11 +54,11 @@ async function Rooms() {
   const rooms = [...snap.rooms].sort((a, b) => `${a.rumah}${a.nama_kamar}`.localeCompare(`${b.rumah}${b.nama_kamar}`));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       {HOUSES.map((h) => (
         <Card key={h}>
-          <h2 className="mb-2 text-lg font-bold">{h}</h2>
-          <div className="divide-y divide-line">
+          <h2 className="mb-3 text-lg font-semibold">{h}</h2>
+          <div className="divide-y divide-line border-t border-line">
             {rooms
               .filter((r) => r.rumah === h)
               .map((room) => (
@@ -76,7 +76,7 @@ async function Rooms() {
         </Card>
       ))}
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Tambah kamar</h2>
+        <h2 className="mb-3 text-lg font-semibold">Tambah kamar</h2>
         <ActionForm action={saveRoomAction} submitLabel="Tambah kamar" resetOnSuccess>
           <RoomFields />
         </ActionForm>

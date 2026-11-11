@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field, inputCls } from "@/components/ActionForm";
 import { StatusBlock, WeekGrid } from "@/components/RenterDetail";
-import { Card, Skeleton } from "@/components/ui";
+import { BackLink, buttonCls, Card, SectionTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { computeStatus } from "@/lib/billing/engine";
 import { readSnapshot } from "@/lib/db/store";
@@ -19,9 +19,7 @@ export const metadata = { title: "Ubah penyewa" };
 export default function AdminRenterPage({ params }: PageProps<"/admin/penyewa/[id]">) {
   return (
     <>
-      <Link href="/admin/penyewa" className="mb-3 inline-block text-brand underline-offset-2 hover:underline">
-        ← Semua penyewa
-      </Link>
+      <BackLink href="/admin/penyewa">Semua penyewa</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Detail params={params} />
       </Suspense>
@@ -43,22 +41,20 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
-      <div className="flex flex-wrap gap-2">
-        <Link href={`/admin/catat?penyewa=${renter.id}`} className="rounded-xl bg-brand px-4 py-3 font-semibold text-white">
+      <div className="-mt-4 flex flex-wrap items-center gap-2">
+        <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
           Catat pembayaran
         </Link>
-        <Link href={`/penyewa/${renter.id}`} className="rounded-xl border border-line bg-white px-4 py-3 font-semibold">
+        <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
           Lihat halaman publik
         </Link>
-        {renter.no_wa ? (
-          <span className="rounded-xl bg-paper px-4 py-3 text-muted">WA: +{renter.no_wa}</span>
-        ) : null}
+        {renter.no_wa ? <span className="tabular px-2 text-muted">WA +{renter.no_wa}</span> : null}
       </div>
 
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Data penyewa</h2>
+        <SectionTitle>Data penyewa</SectionTitle>
         {renter.frekuensi_berlaku_mulai && renter.frekuensi_sebelumnya ? (
           <p className="mb-3 text-sm text-muted">
             Frekuensi {renter.frekuensi_sebelumnya} → {renter.frekuensi} berlaku mulai {formatDate(renter.frekuensi_berlaku_mulai)}.
@@ -68,8 +64,8 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
       </Card>
 
       <Card>
-        <h2 className="mb-1 text-lg font-bold">Keluar / pindah kamar</h2>
-        <p className="mb-3 text-sm text-muted">
+        <h2 className="text-lg font-semibold">Keluar / pindah kamar</h2>
+        <p className="mb-4 max-w-2xl text-sm text-muted">
           Tagihan berhenti setelah minggu yang memuat tanggal keluar (minggu itu ditagih penuh). Untuk pindah kamar/tarif:
           catat keluar di sini, lalu tambah data baru mulai Senin berikutnya dengan nomor WA yang sama.
         </p>
@@ -95,15 +91,15 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Semua pembayaran</h2>
+        <SectionTitle>Semua pembayaran</SectionTitle>
         {payments.length === 0 ? (
           <p className="text-muted">Belum ada pembayaran.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line border-t border-line">
             {payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <div className="font-semibold">
+                  <div className="tabular font-medium">
                     {formatDate(p.tanggal_bayar)} · {formatMoney(p.jumlah)} · {p.metode}
                   </div>
                   <div className="text-sm text-muted">

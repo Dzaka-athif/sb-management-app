@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
-import { Skeleton } from "@/components/ui";
+import { BackLink, Skeleton } from "@/components/ui";
 import { computeStatus } from "@/lib/billing/engine";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
@@ -14,9 +13,7 @@ export const metadata = { title: "Detail penyewa" };
 export default function RenterPage({ params }: PageProps<"/penyewa/[id]">) {
   return (
     <>
-      <Link href="/" className="mb-3 inline-block text-brand underline-offset-2 hover:underline">
-        ← Kembali ke ringkasan
-      </Link>
+      <BackLink href="/">Ringkasan</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <RenterDetail params={params} />
       </Suspense>
@@ -35,7 +32,7 @@ async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["pa
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
       <WeekGrid renter={renter} status={status} />
       <PaymentHistory payments={payments} />

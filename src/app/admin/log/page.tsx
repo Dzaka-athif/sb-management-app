@@ -36,13 +36,13 @@ async function Logs() {
   const recentWa = [...wa].reverse().slice(0, LIMIT);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Pengingat terkirim</h2>
+        <h2 className="mb-3 text-lg font-semibold">Pengingat terkirim</h2>
         {recentReminders.length === 0 ? (
           <p className="text-muted">Belum ada pengingat.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line border-t border-line">
             {recentReminders.map((l) => (
               <li key={l.id} className="py-2">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -63,11 +63,11 @@ async function Logs() {
         )}
       </Card>
       <Card>
-        <h2 className="mb-3 text-lg font-bold">Pesan WhatsApp</h2>
+        <h2 className="mb-3 text-lg font-semibold">Pesan WhatsApp</h2>
         {recentWa.length === 0 ? (
           <p className="text-muted">Belum ada pesan.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line border-t border-line">
             {recentWa.map((l) => (
               <li key={l.id} className="py-2">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">

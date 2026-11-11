@@ -1,20 +1,22 @@
 "use client";
 
 import { useActionState } from "react";
+import { inputCls } from "@/components/ActionForm";
+import { buttonCls } from "@/components/ui";
 import { login } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, { message: "" });
   return (
-    <form action={action} className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-sm">
+    <form action={action} className="space-y-4">
       <label className="block">
-        <span className="mb-1 block font-semibold">Kata sandi</span>
+        <span className="mb-1.5 block font-medium">Kata sandi</span>
         <input
           type="password"
           name="password"
           required
           autoComplete="current-password"
-          className="w-full rounded-xl border border-line px-3 py-3"
+          className={inputCls}
         />
       </label>
       {state.message ? (
@@ -22,10 +24,7 @@ export function LoginForm() {
           {state.message}
         </p>
       ) : null}
-      <button
-        disabled={pending}
-        className="w-full rounded-xl bg-brand px-4 py-3 text-lg font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
-      >
+      <button disabled={pending} className={`w-full ${buttonCls("primary")}`}>
         {pending ? "Memeriksa…" : "Masuk"}
       </button>
     </form>

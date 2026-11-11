@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
+import { buttonCls } from "./ui";
 
 export interface ActionState {
   ok: boolean;
@@ -33,12 +34,6 @@ export function ActionForm({
   resetOnSuccess?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: true, message: "" });
-  const btn =
-    variant === "danger"
-      ? "bg-late text-white hover:opacity-90"
-      : variant === "secondary"
-        ? "border border-line bg-white text-ink hover:bg-paper"
-        : "bg-brand text-white hover:bg-brand-dark";
   return (
     <form
       action={formAction}
@@ -52,14 +47,14 @@ export function ActionForm({
       <button
         type="submit"
         disabled={pending}
-        className={`mt-3 rounded-xl px-4 py-3 font-semibold disabled:opacity-60 ${btn}`}
+        className={`mt-4 ${buttonCls(variant)}`}
       >
         {pending ? pendingLabel : submitLabel}
       </button>
       {state.message ? (
         <p
           role="status"
-          className={`mt-2 whitespace-pre-line rounded-lg px-3 py-2 ${state.ok ? "bg-ok-soft text-ok" : "bg-late-soft text-late"}`}
+          className={`mt-3 whitespace-pre-line rounded-lg px-3 py-2 ${state.ok ? "bg-ok-soft text-ok" : "bg-late-soft text-late"}`}
         >
           {state.message}
         </p>
@@ -79,11 +74,12 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block font-semibold">{label}</span>
+      <span className="mb-1.5 block font-medium">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-sm text-muted">{hint}</span> : null}
     </label>
   );
 }
 
-export const inputCls = "w-full rounded-xl border border-line bg-white px-3 py-3";
+export const inputCls =
+  "w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 shadow-xs placeholder:text-muted/70 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10";
