@@ -73,7 +73,12 @@ function TabNavLinks({ items, label, pathname }: { items: NavItem[]; label: stri
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [pathname]);
   return (
-    <nav aria-label={label} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    // overflow-x-auto silently makes overflow-y auto as well, so pin the vertical axis
+    // and keep the active underline inside the box; the sideways scrollbar stays hidden.
+    <nav
+      aria-label={label}
+      className="-mx-4 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
       <ul className="flex min-w-max gap-6">
         {items.map((n, i) => {
           const active = isActive(pathname, n.href, i === 0);
@@ -88,7 +93,7 @@ function TabNavLinks({ items, label, pathname }: { items: NavItem[]; label: stri
                 }`}
               >
                 {n.label}
-                {active ? <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-ink" /> : null}
+                {active ? <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-ink" /> : null}
               </Link>
             </li>
           );
