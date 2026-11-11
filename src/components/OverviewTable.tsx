@@ -6,7 +6,7 @@ import type { DisplayStatus } from "@/lib/billing/engine";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
 import type { PublicRenterRow } from "@/lib/view";
-import { inputCls } from "./ActionForm";
+import { inputCls, selectCls } from "./styles";
 import { StatusIcon, statusLabel } from "./ui";
 import { MiniStrip } from "./WeekStrip";
 
@@ -64,7 +64,7 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as StatusFilter)}
-          className={`${inputCls} sm:w-auto`}
+          className={`${selectCls} sm:w-auto`}
           aria-label="Filter status"
         >
           {STATUS_OPTIONS.map((o) => (

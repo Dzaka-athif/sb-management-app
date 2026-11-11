@@ -44,12 +44,12 @@ async function Logs() {
         ) : (
           <ul className="divide-y divide-line">
             {recentReminders.map((l) => (
-              <li key={l.id} className="py-2">
+              <li key={l.id} className="py-3">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-semibold">
                     {l.jenis === "ringkasan_admin" ? "Ringkasan admin" : (name.get(l.penyewa_id) ?? l.penyewa_id)}
                   </span>
-                  <span className={l.status === "gagal" ? "text-late" : "text-ok"}>{l.status}</span>
+                  <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status}</span>
                 </div>
                 <div className="text-sm text-muted">
                   {formatDate(l.tanggal)}
@@ -69,7 +69,7 @@ async function Logs() {
         ) : (
           <ul className="divide-y divide-line">
             {recentWa.map((l) => (
-              <li key={l.id} className="py-2">
+              <li key={l.id} className="py-3">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <span className="font-semibold">
                     {l.arah === "masuk" ? "← dari" : "→ ke"} +{l.no_wa} · {l.jenis}

@@ -52,8 +52,8 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
           aria-current={n.active ? "page" : undefined}
           className={`rounded-lg px-3 py-2 font-medium transition-colors ${
             n.active
-              ? "bg-paper text-ink"
-              : "text-muted hover:bg-paper hover:text-ink"
+              ? "bg-white/15 text-white"
+              : "text-white/75 hover:bg-white/10 hover:text-white"
           }`}
         >
           {n.label}
@@ -139,7 +139,7 @@ function TabNavLinks({
         {open ? (
           <ul
             id="admin-menu"
-            className="mb-3 overflow-hidden rounded-xl border border-line bg-white"
+            className="-mx-4 border-t border-line"
           >
             {items.map((n, i) => {
               const active = i === activeIndex;

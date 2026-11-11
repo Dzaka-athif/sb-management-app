@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { Card, PageTitle, Skeleton } from "@/components/ui";
+import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
@@ -21,17 +21,28 @@ export default function SettingsPage() {
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail?: string }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-3">
-      <div>
+    <li className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div className="min-w-0">
         <div className="font-semibold">{label}</div>
-        {detail ? <div className="text-sm text-muted">{detail}</div> : null}
+        {detail ? <div className="text-sm break-words text-muted [overflow-wrap:anywhere]">{detail}</div> : null}
       </div>
       <span
-        className={`shrink-0 rounded-md px-2 py-0.5 text-sm font-medium ${ok ? "bg-ok-soft text-ok" : "bg-late-soft text-late"}`}
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm ${ok ? "bg-ok-soft text-ok-ink" : "bg-out-soft text-out-ink"}`}
       >
+        <span className={`size-2 rounded-full ${ok ? "bg-ok-block" : "bg-out-block"}`} aria-hidden="true" />
         {ok ? "Siap" : "Belum"}
       </span>
     </li>
+  );
+}
+
+function ToolCard({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  return (
+    <Card className="flex flex-col">
+      <h3 className="font-semibold">{title}</h3>
+      <p className="mt-1 flex-1 text-[0.95rem] text-muted">{text}</p>
+      <div className="mt-2">{children}</div>
+    </Card>
   );
 }
 
@@ -40,8 +51,11 @@ async function Settings() {
   await connection();
   return (
     <div className="space-y-10">
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Integrasi</h2>
+      <Panel className="overflow-hidden">
+        <div className="border-b border-line px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold">Integrasi</h2>
+          <p className="mt-0.5 text-[0.95rem] text-muted">Diatur lewat environment variable di Vercel.</p>
+        </div>
         <ul className="divide-y divide-line">
           <Row
             label="Google Sheet"
@@ -65,34 +79,31 @@ async function Settings() {
           />
           <Row label="Alamat website" ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
-      </Card>
+      </Panel>
 
-      <Card>
-        <h2 className="mb-1 text-lg font-semibold">Siapkan Google Sheet</h2>
-        <p className="text-muted">Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.</p>
-        <ActionForm action={setupSchemaAction} submitLabel="Siapkan tab Sheet" pendingLabel="Menyiapkan…" />
-      </Card>
-
-      <Card>
-        <h2 className="mb-1 text-lg font-semibold">Rekap Mingguan</h2>
-        <p className="text-muted">Tab ini dibuat ulang otomatis setiap ada perubahan. Tombol ini memaksa pembaruan.</p>
-        <ActionForm action={regenerateRekapAction} submitLabel="Perbarui Rekap" pendingLabel="Memperbarui…" variant="secondary" />
-      </Card>
-
-      <Card>
-        <h2 className="mb-1 text-lg font-semibold">Kirim pengingat sekarang</h2>
-        <p className="text-muted">
-          Menjalankan pengingat harian sekarang (biasanya otomatis pukul 09:00). Pengingat tidak akan terkirim dua kali di
-          hari yang sama.
-        </p>
-        <ActionForm
-          action={runRemindersAction}
-          submitLabel="Jalankan pengingat"
-          pendingLabel="Mengirim…"
-          variant="secondary"
-          confirmText="Kirim pengingat ke penyewa yang terlambat sesuai jadwal hari ini?"
-        />
-      </Card>
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">Perawatan</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <ToolCard title="Siapkan Google Sheet" text="Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.">
+            <ActionForm action={setupSchemaAction} submitLabel="Siapkan tab Sheet" pendingLabel="Menyiapkan…" variant="secondary" />
+          </ToolCard>
+          <ToolCard title="Rekap Mingguan" text="Dibuat ulang otomatis setiap ada perubahan. Tombol ini memaksa pembaruan.">
+            <ActionForm action={regenerateRekapAction} submitLabel="Perbarui Rekap" pendingLabel="Memperbarui…" variant="secondary" />
+          </ToolCard>
+          <ToolCard
+            title="Kirim pengingat sekarang"
+            text="Biasanya otomatis pukul 09:00. Pengingat tidak terkirim dua kali di hari yang sama."
+          >
+            <ActionForm
+              action={runRemindersAction}
+              submitLabel="Jalankan pengingat"
+              pendingLabel="Mengirim…"
+              variant="secondary"
+              confirmText="Kirim pengingat ke penyewa yang terlambat sesuai jadwal hari ini?"
+            />
+          </ToolCard>
+        </div>
+      </section>
     </div>
   );
 }

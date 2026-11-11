@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ActionForm, Field, inputCls } from "@/components/ActionForm";
+import { ActionForm, Field } from "@/components/ActionForm";
+import { inputCls } from "@/components/styles";
 import { Card, Notice, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { computeStatus } from "@/lib/billing/engine";

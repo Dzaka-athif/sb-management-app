@@ -13,7 +13,7 @@ const NAV = [
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div>
-      <div className="-mt-4 mb-8 border-b border-line sm:-mt-6">
+      <div className="-mt-2 mb-8 rounded-xl border border-line bg-white px-4 shadow-xs sm:-mt-4 sm:px-5">
         <TabNav
           items={NAV}
           label="Menu admin"

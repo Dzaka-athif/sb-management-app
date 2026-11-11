@@ -12,7 +12,12 @@ type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 /**
  * A form bound to a Server Action that returns { ok, message }. Shows the
- * message under the form and disables the button while pending.
+ * message and disables the button while pending.
+ *
+ * layout="footer": a full form in a card. The fields come first, then a footer
+ *   bar (hairline on top) with the result message on the left and the button on
+ *   the right. Use inside <FormCard>.
+ * layout="inline" (default): a small form whose button sits right after the fields.
  */
 export function ActionForm({
   action,
@@ -23,6 +28,8 @@ export function ActionForm({
   confirmText,
   className = "",
   resetOnSuccess = false,
+  layout = "inline",
+  secondary,
 }: {
   action: Action;
   children?: ReactNode;
@@ -32,8 +39,25 @@ export function ActionForm({
   confirmText?: string;
   className?: string;
   resetOnSuccess?: boolean;
+  layout?: "inline" | "footer";
+  /** Extra control shown left of the submit button in the footer (e.g. a cancel link). */
+  secondary?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: true, message: "" });
+  const message = state.message ? (
+    <p
+      role="status"
+      className={`whitespace-pre-line rounded-lg px-3 py-2 text-[0.95rem] ${state.ok ? "bg-ok-soft text-ok-ink" : "bg-late-soft text-late-ink"}`}
+    >
+      {state.message}
+    </p>
+  ) : null;
+  const button = (
+    <button type="submit" disabled={pending} className={buttonCls(variant)}>
+      {pending ? pendingLabel : submitLabel}
+    </button>
+  );
+
   return (
     <form
       action={formAction}
@@ -43,22 +67,24 @@ export function ActionForm({
         if (confirmText && !window.confirm(confirmText)) e.preventDefault();
       }}
     >
-      {children}
-      <button
-        type="submit"
-        disabled={pending}
-        className={`mt-4 ${buttonCls(variant)}`}
-      >
-        {pending ? pendingLabel : submitLabel}
-      </button>
-      {state.message ? (
-        <p
-          role="status"
-          className={`mt-3 whitespace-pre-line rounded-lg px-3 py-2 ${state.ok ? "bg-ok-soft text-ok" : "bg-late-soft text-late"}`}
-        >
-          {state.message}
-        </p>
-      ) : null}
+      {layout === "footer" ? (
+        <>
+          <div className="p-4 sm:p-6">{children}</div>
+          <div className="flex flex-col-reverse gap-3 rounded-b-xl border-t border-line bg-paper/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="min-w-0 flex-1">{message}</div>
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {secondary}
+              {button}
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {children}
+          <div className={children ? "mt-4" : ""}>{button}</div>
+          {message ? <div className="mt-3">{message}</div> : null}
+        </>
+      )}
     </form>
   );
 }
@@ -67,19 +93,44 @@ export function Field({
   label,
   hint,
   children,
+  optional = false,
+  className = "",
 }: {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   children: ReactNode;
+  optional?: boolean;
+  className?: string;
 }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block font-medium">{label}</span>
+    <label className={`block ${className}`}>
+      <span className="mb-1.5 flex items-baseline justify-between gap-2">
+        <span className="font-medium text-ink">{label}</span>
+        {optional ? <span className="text-sm text-muted">opsional</span> : null}
+      </span>
       {children}
-      {hint ? <span className="mt-1 block text-sm text-muted">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-sm leading-snug text-muted">{hint}</span> : null}
     </label>
   );
 }
 
-export const inputCls =
-  "w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 shadow-xs placeholder:text-muted/70 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10";
+/** A labelled group of fields inside a form: heading + description on the left, fields on the right (wide screens). */
+export function FieldGroup({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="grid gap-4 border-t border-line py-6 first:border-t-0 first:pt-0 last:pb-0 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+      <div>
+        <legend className="font-semibold text-ink">{title}</legend>
+        {description ? <p className="mt-1 text-sm leading-snug text-muted">{description}</p> : null}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}

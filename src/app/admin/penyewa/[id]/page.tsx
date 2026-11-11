@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ActionForm, Field, inputCls } from "@/components/ActionForm";
+import { ActionForm, Field } from "@/components/ActionForm";
+import { inputCls } from "@/components/styles";
 import { StatusBlock, WeekGrid } from "@/components/RenterDetail";
-import { BackLink, buttonCls, Card, SectionTitle, Skeleton } from "@/components/ui";
+import { BackLink, buttonCls, FormCard, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { computeStatus } from "@/lib/billing/engine";
 import { readSnapshot } from "@/lib/db/store";
@@ -41,9 +42,9 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar));
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
-      <div className="-mt-4 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
           Catat pembayaran
         </Link>
@@ -53,62 +54,39 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
         {renter.no_wa ? <span className="tabular px-2 text-muted">WA +{renter.no_wa}</span> : null}
       </div>
 
-      <Card>
-        <SectionTitle>Data penyewa</SectionTitle>
-        {renter.frekuensi_berlaku_mulai && renter.frekuensi_sebelumnya ? (
-          <p className="mb-3 text-sm text-muted">
-            Frekuensi {renter.frekuensi_sebelumnya} → {renter.frekuensi} berlaku mulai {formatDate(renter.frekuensi_berlaku_mulai)}.
-          </p>
-        ) : null}
+      <FormCard
+        title="Data penyewa"
+        description={
+          renter.frekuensi_berlaku_mulai && renter.frekuensi_sebelumnya
+            ? `Frekuensi ${renter.frekuensi_sebelumnya} → ${renter.frekuensi} berlaku mulai ${formatDate(renter.frekuensi_berlaku_mulai)}.`
+            : undefined
+        }
+      >
         <RenterForm rooms={snap.rooms} renter={renter} />
-      </Card>
+      </FormCard>
 
-      <Card>
-        <h2 className="text-lg font-semibold">Keluar / pindah kamar</h2>
-        <p className="mb-4 max-w-2xl text-sm text-muted">
-          Tagihan berhenti setelah minggu yang memuat tanggal keluar (minggu itu ditagih penuh). Untuk pindah kamar/tarif:
-          catat keluar di sini, lalu tambah data baru mulai Senin berikutnya dengan nomor WA yang sama.
-        </p>
-        {renter.tanggal_keluar ? (
-          <ActionForm action={moveOutAction} submitLabel="Batalkan status keluar" variant="secondary">
-            <p>Tanggal keluar: {formatDate(renter.tanggal_keluar)}</p>
-            <input type="hidden" name="id" value={renter.id} />
-            <input type="hidden" name="batal" value="1" />
-          </ActionForm>
-        ) : (
-          <ActionForm
-            action={moveOutAction}
-            submitLabel="Simpan tanggal keluar"
-            variant="danger"
-            confirmText={`Catat ${renter.nama} keluar?`}
-          >
-            <input type="hidden" name="id" value={renter.id} />
-            <Field label="Tanggal keluar">
-              <input type="date" name="tanggal_keluar" required defaultValue={today} className={`${inputCls} max-w-xs`} />
-            </Field>
-          </ActionForm>
-        )}
-      </Card>
-
-      <Card>
-        <SectionTitle>Semua pembayaran</SectionTitle>
+      <Panel className="overflow-hidden">
+        <div className="border-b border-line px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold">Semua pembayaran</h2>
+        </div>
         {payments.length === 0 ? (
-          <p className="text-muted">Belum ada pembayaran.</p>
+          <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
         ) : (
           <ul className="divide-y divide-line">
             {payments.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <div className="tabular font-medium">
-                    {formatDate(p.tanggal_bayar)} · {formatMoney(p.jumlah)} · {p.metode}
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="tabular text-lg font-semibold">{formatMoney(p.jumlah)}</span>
+                    <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
                   </div>
                   <div className="text-sm text-muted">
-                    {p.status} · via {p.sumber} · {p.id}
+                    {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
                     {p.bukti_url ? (
                       <>
                         {" · "}
-                        <a href={`/api/admin/bukti/${p.id}`} target="_blank" rel="noreferrer" className="text-brand underline">
-                          bukti
+                        <a href={`/api/admin/bukti/${p.id}`} target="_blank" rel="noreferrer" className="font-medium text-brand underline underline-offset-2">
+                          lihat bukti
                         </a>
                       </>
                     ) : null}
@@ -128,9 +106,40 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
             ))}
           </ul>
         )}
-      </Card>
+      </Panel>
 
       <WeekGrid renter={renter} status={status} />
+
+      <FormCard
+        className="border-late/30"
+        title="Keluar / pindah kamar"
+        description="Tagihan berhenti setelah minggu yang memuat tanggal keluar (minggu itu ditagih penuh). Untuk pindah kamar atau tarif: catat keluar di sini, lalu tambah data baru dengan nomor WA yang sama."
+      >
+        {renter.tanggal_keluar ? (
+          <ActionForm action={moveOutAction} submitLabel="Batalkan status keluar" variant="secondary" layout="footer">
+            <p className="text-lg">
+              Tanggal keluar: <span className="font-semibold">{formatDate(renter.tanggal_keluar)}</span>
+            </p>
+            <input type="hidden" name="id" value={renter.id} />
+            <input type="hidden" name="batal" value="1" />
+          </ActionForm>
+        ) : (
+          <ActionForm
+            action={moveOutAction}
+            submitLabel="Catat keluar"
+            variant="danger"
+            confirmText={`Catat ${renter.nama} keluar?`}
+            layout="footer"
+          >
+            <input type="hidden" name="id" value={renter.id} />
+            <Field label="Tanggal keluar" className="max-w-xs">
+              <input type="date" name="tanggal_keluar" required defaultValue={today} className={inputCls} />
+            </Field>
+          </ActionForm>
+        )}
+      </FormCard>
     </div>
   );
 }
+
+const PAYMENT_STATUS = { menunggu: "menunggu verifikasi", disetujui: "disetujui", ditolak: "dibatalkan" } as const;

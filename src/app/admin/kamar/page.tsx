@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ActionForm, Field, inputCls } from "@/components/ActionForm";
-import { Card, PageTitle, Skeleton } from "@/components/ui";
+import { ActionForm, Field } from "@/components/ActionForm";
+import { inputCls, selectCls } from "@/components/styles";
+import { FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readSnapshot } from "@/lib/db/store";
 import { HOUSES, type Room } from "@/lib/types";
@@ -24,10 +25,10 @@ export default function RoomsPage() {
 
 function RoomFields({ room }: { room?: Room }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {room ? <input type="hidden" name="id" value={room.id} /> : null}
       <Field label="Rumah">
-        <select name="rumah" defaultValue={room?.rumah ?? "SB7"} className={inputCls}>
+        <select name="rumah" defaultValue={room?.rumah ?? "SB7"} className={selectCls}>
           {HOUSES.map((h) => (
             <option key={h}>{h}</option>
           ))}
@@ -39,7 +40,7 @@ function RoomFields({ room }: { room?: Room }) {
       <Field label="Tarif mingguan ($)">
         <input name="tarif_mingguan" required inputMode="decimal" defaultValue={room?.tarif_mingguan} className={inputCls} />
       </Field>
-      <Field label="Catatan">
+      <Field label="Catatan" optional>
         <input name="catatan" defaultValue={room?.catatan} className={inputCls} />
       </Field>
     </div>
@@ -54,33 +55,54 @@ async function Rooms() {
   const rooms = [...snap.rooms].sort((a, b) => `${a.rumah}${a.nama_kamar}`.localeCompare(`${b.rumah}${b.nama_kamar}`));
 
   return (
-    <div className="space-y-10">
-      {HOUSES.map((h) => (
-        <Card key={h}>
-          <h2 className="mb-3 text-lg font-semibold">{h}</h2>
-          <div className="divide-y divide-line">
-            {rooms
-              .filter((r) => r.rumah === h)
-              .map((room) => (
-                <details key={room.id} className="py-3">
-                  <summary className="cursor-pointer">
-                    <span className="font-semibold">{room.nama_kamar}</span> · ${room.tarif_mingguan}/minggu
-                    <span className="text-muted"> · {occupants(room.id).join(", ") || "kosong"}</span>
-                  </summary>
-                  <ActionForm action={saveRoomAction} submitLabel="Simpan kamar" className="mt-3">
-                    <RoomFields room={room} />
-                  </ActionForm>
-                </details>
-              ))}
-          </div>
-        </Card>
-      ))}
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Tambah kamar</h2>
-        <ActionForm action={saveRoomAction} submitLabel="Tambah kamar" resetOnSuccess>
+    <div className="space-y-8">
+      {HOUSES.map((h) => {
+        const list = rooms.filter((r) => r.rumah === h);
+        return (
+          <Panel key={h} className="overflow-hidden">
+            <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+              <h2 className="text-lg font-semibold">{h}</h2>
+              <span className="text-[0.95rem] text-muted">{list.length} kamar</span>
+            </div>
+            {list.length === 0 ? (
+              <p className="px-4 py-6 text-muted sm:px-6">Belum ada kamar.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {list.map((room) => {
+                  const who = occupants(room.id);
+                  return (
+                    <li key={room.id}>
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3.5 hover:bg-paper/70 sm:px-6">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold">{room.nama_kamar}</div>
+                            <div className="text-sm text-muted">{who.length ? who.join(", ") : "Kosong"}</div>
+                          </div>
+                          <span className="tabular shrink-0 text-ink-2">${room.tarif_mingguan}/mgg</span>
+                          <span className="shrink-0 rounded-lg border border-line-strong px-3 py-1 text-sm font-medium group-open:bg-paper">
+                            <span className="group-open:hidden">Ubah</span>
+                            <span className="hidden group-open:inline">Tutup</span>
+                          </span>
+                        </summary>
+                        <div className="border-t border-line bg-paper/40 px-4 py-4 sm:px-6">
+                          <ActionForm action={saveRoomAction} submitLabel="Simpan kamar">
+                            <RoomFields room={room} />
+                          </ActionForm>
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        );
+      })}
+      <FormCard title="Tambah kamar">
+        <ActionForm action={saveRoomAction} submitLabel="Tambah kamar" resetOnSuccess layout="footer">
           <RoomFields />
         </ActionForm>
-      </Card>
+      </FormCard>
     </div>
   );
 }
