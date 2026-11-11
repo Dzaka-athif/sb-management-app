@@ -109,7 +109,12 @@ Each renter chooses one:
 
 Amount due for a period = number of weeks × renter's weekly rate.
 
-**Frequency change:** takes effect from the start of the next period, i.e. the current period finishes under the old frequency.
+**Frequency change:** two ways.
+- **Default (admin form):** takes effect from the start of the next period, i.e. the current period finishes under the old frequency.
+- **Berlaku segera (immediately):** used when the renter changes it themselves over WhatsApp (§5.1 B), or when the admin ticks "Berlaku segera". The period that contains today is re-cut under the new frequency, starting from that period's first Monday. Every earlier period has already ended and stays due, so a late renter can't stop being late by switching to a longer frequency. Switching to a shorter one makes the already-finished weeks of the current period due right away.
+  - Example (weekly → fortnightly on Thu 26 Nov, billing from 9 Nov): 9–15 and 16–22 Nov stay due; the first fortnight is 23 Nov – 6 Dec, due 7 Dec.
+  - Example (monthly → weekly on 16 Dec): the December period began 30 Nov, so 30 Nov–6 Dec and 7–13 Dec become due now; 14–20 Dec is the running week.
+  - Only one change point is stored (`frekuensi_sebelumnya` / `frekuensi_berlaku_mulai`). After several changes, older periods are regrouped under the previous frequency on the renter page; amounts due are unaffected because they had all ended.
 
 ### 4.4 Partial payments and credit
 - All approved payments go into one balance and are **applied to the oldest unpaid week first** (FIFO).
@@ -160,6 +165,8 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 
 **B. Text commands** (case-insensitive, simple words):
 - `status` → current status: paid up to, amount overdue, credit, next due date
+- `frekuensi` → shows the current payment frequency and the options
+- `frekuensi mingguan` / `frekuensi 2 mingguan` / `frekuensi bulanan` (also "ganti frekuensi ke …", "per bulan", "dua mingguan") → the bot shows what the status will look like after the change and asks *"Balas YA"*. On YA the change applies immediately (§4.3 berlaku segera), the renter gets the new status, and the admin gets a short notice. Not available after move-out. Monthly is the longest option.
 - `bantuan` (help) → list of what the bot can do
 - anything else → short help message
 
@@ -365,3 +372,4 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Duplicate detection** stores `hash:` / `ref:` markers in the payment's `catatan` column. Don't remove them when editing.
 - **`status <nama>` with several matches** returns up to 3 status blocks. Numbered pick-lists are only used for `cash`.
 - **Cancelling a mistaken payment** in the admin area sets it to `ditolak` with a note, instead of deleting the row.
+- **Renters can change their own payment frequency** over WhatsApp (`frekuensi …`), with a YA confirmation; it applies immediately (§4.3). The admin form has a matching "Berlaku segera" checkbox (added 2026-11-12).

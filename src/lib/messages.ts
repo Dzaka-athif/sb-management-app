@@ -4,7 +4,7 @@
  */
 import type { Coverage, StatusResult } from "./billing/engine";
 import { formatDate, formatMoney, formatRange } from "./format";
-import type { PaymentMethod, Renter } from "./types";
+import type { Frequency, PaymentMethod, Renter } from "./types";
 
 export const SIGNATURE = "— Sistem Rumah Sabilillah (pesan otomatis)";
 
@@ -84,7 +84,52 @@ export function statusReplyText(renter: Renter, s: StatusResult, link: string): 
   ].join("\n");
 }
 
+const FREQ_WORD: Record<Frequency, string> = {
+  mingguan: "mingguan (setiap minggu)",
+  "2-mingguan": "2 mingguan (setiap 2 minggu)",
+  bulanan: "bulanan (setiap bulan)",
+};
+
+export function frequencyOptionsText(renter: Renter, current: Frequency): string {
+  return [
+    greeting(renter),
+    `Frekuensi bayar saat ini: ${FREQ_WORD[current]}.`,
+    "Untuk mengganti, ketik salah satu:",
+    "• *frekuensi mingguan*",
+    "• *frekuensi 2 mingguan*",
+    "• *frekuensi bulanan*",
+    "Perubahan berlaku segera, mulai dari periode yang sedang berjalan.",
+    SIGNATURE,
+  ].join("\n");
+}
+
+export function frequencyConfirmText(renter: Renter, from: Frequency, to: Frequency, after: StatusResult): string {
+  return [
+    greeting(renter),
+    `Frekuensi bayar akan diganti dari ${FREQ_WORD[from]} menjadi ${FREQ_WORD[to]}, berlaku segera.`,
+    "Setelah diganti:",
+    ...statusSummaryLines(after).filter((l) => !l.startsWith("Lunas s/d")),
+    "Balas *YA* untuk mengganti, atau *BATAL*.",
+    SIGNATURE,
+  ].join("\n");
+}
+
+export function frequencyChangedText(renter: Renter, to: Frequency, after: StatusResult, link: string): string {
+  return [
+    greeting(renter),
+    `Alhamdulillah, frekuensi bayar sudah diganti menjadi ${FREQ_WORD[to]}.`,
+    ...statusSummaryLines(after),
+    `Detail: ${link}`,
+    "Jazakumullahu khairan.",
+    SIGNATURE,
+  ].join("\n");
+}
+
 export const TEXT = {
+  frequencyUnknown: "Mohon maaf, pilihan frekuensi tidak dikenali. Pilihan yang tersedia: *mingguan*, *2 mingguan*, atau *bulanan* (contoh: frekuensi bulanan).",
+  frequencySame: (f: Frequency) => `Frekuensi bayar Anda sudah ${FREQ_WORD[f]}. Tidak ada yang diubah.`,
+  frequencyCancelled: "Baik, frekuensi bayar tidak diubah.",
+  frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
   receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
   unreadableProof:
     "Mohon maaf, gambar tersebut belum dapat dibaca sebagai bukti transfer. Mohon kirim ulang foto/screenshot yang lebih jelas, atau ketik jumlah yang ditransfer (contoh: 120).",
@@ -95,6 +140,7 @@ export const TEXT = {
     "Layanan otomatis Rumah Sabilillah:",
     "• Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
     "• Ketik *status* untuk melihat status pembayaran.",
+    "• Ketik *frekuensi* untuk melihat atau mengganti frekuensi bayar (mingguan, 2 mingguan, bulanan).",
     "• Ketik *bantuan* untuk melihat pesan ini.",
     "Untuk hal lain, silakan hubungi pengurus.",
   ].join("\n"),

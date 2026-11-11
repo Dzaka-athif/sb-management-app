@@ -52,6 +52,17 @@ describe("parseCommand", () => {
     expect(parseCommand("120.50", today)).toEqual({ type: "amount", value: 120.5 });
   });
 
+  it("parses frequency changes", () => {
+    expect(parseCommand("frekuensi", today)).toEqual({ type: "frequency", value: null, given: "" });
+    expect(parseCommand("Frekuensi bulanan", today)).toEqual({ type: "frequency", value: "bulanan", given: "bulanan" });
+    expect(parseCommand("ganti frekuensi ke 2 mingguan", today)).toMatchObject({ value: "2-mingguan" });
+    expect(parseCommand("frekuensi bayar jadi dua mingguan", today)).toMatchObject({ value: "2-mingguan" });
+    expect(parseCommand("ubah frekuensi 2-mingguan", today)).toMatchObject({ value: "2-mingguan" });
+    expect(parseCommand("frekuensi mingguan", today)).toMatchObject({ value: "mingguan" });
+    expect(parseCommand("frekuensi per bulan", today)).toMatchObject({ value: "bulanan" });
+    expect(parseCommand("frekuensi tahunan", today)).toEqual({ type: "frequency", value: null, given: "tahunan" });
+  });
+
   it("falls back to unknown", () => {
     expect(parseCommand("halo pak", today)).toEqual({ type: "unknown", text: "halo pak" });
   });

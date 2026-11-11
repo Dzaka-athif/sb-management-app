@@ -46,6 +46,15 @@ export function RenterForm({ rooms, renter }: { rooms: Room[]; renter?: Renter }
               </option>
             ))}
           </select>
+          {renter ? (
+            <label className="mt-2 flex items-start gap-2 text-sm">
+              <input type="checkbox" name="frekuensi_segera" value="1" className="mt-1" />
+              <span>
+                Berlaku segera — periode yang sedang berjalan dihitung ulang dengan frekuensi baru. Minggu yang sudah
+                lewat tetap jatuh tempo.
+              </span>
+            </label>
+          ) : null}
         </Field>
         <Field label="Tanggal masuk">
           <input type="date" name="tanggal_masuk" required defaultValue={renter?.tanggal_masuk} className={inputCls} />

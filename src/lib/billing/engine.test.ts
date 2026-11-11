@@ -3,6 +3,7 @@ import {
   computeStatus,
   describeCoverage,
   frequencyChangeEffectiveDate,
+  immediateFrequencyChange,
   overdueStreakStart,
 } from "./engine";
 import { nextMondayOnOrAfter, sydneyDate, parseLooseDate } from "../dates";
@@ -239,6 +240,78 @@ describe("frequency change (§4.3)", () => {
 
   it("before billing start, the change applies immediately", () => {
     expect(frequencyChangeEffectiveDate(renter(), "2026-11-06")).toBe("2026-11-09");
+  });
+});
+
+describe("immediate frequency change (§4.3, berlaku segera)", () => {
+  const apply = (r: Renter, patch: Partial<Renter> | null) => ({ ...r, ...(patch ?? {}) });
+
+  it("weekly → fortnightly mid-week starts the new period this week; past weeks stay due", () => {
+    const r = renter(); // weekly from 9 Nov
+    const patch = immediateFrequencyChange(r, "2-mingguan", "2026-11-26"); // Thu, week of 23 Nov
+    expect(patch).toEqual({ frekuensi: "2-mingguan", frekuensi_sebelumnya: "mingguan", frekuensi_berlaku_mulai: "2026-11-23" });
+    const s = computeStatus(apply(r, patch), [], "2026-11-26");
+    expect(s.overdue).toBe(160); // 9–15 and 16–22 Nov were already due
+    expect(s.nextDue).toMatchObject({ start: "2026-11-23", end: "2026-12-06", dueDate: "2026-12-07", amount: 160 });
+  });
+
+  it("fortnightly → monthly in the 2nd week re-cuts the whole current fortnight", () => {
+    const r = renter({ frekuensi: "2-mingguan" }); // fortnights 9–22 Nov, 23 Nov–6 Dec
+    const patch = immediateFrequencyChange(r, "bulanan", "2026-12-02");
+    expect(patch).toEqual({ frekuensi: "bulanan", frekuensi_sebelumnya: "2-mingguan", frekuensi_berlaku_mulai: "2026-11-23" });
+    const s = computeStatus(apply(r, patch), [], "2026-12-02");
+    expect(s.periods.map((p) => [p.start, p.end])).toEqual([
+      ["2026-11-09", "2026-11-22"],
+      ["2026-11-23", "2026-11-29"],
+      ["2026-11-30", "2026-12-27"],
+    ]);
+    expect(s.overdue).toBe(240); // 9–22 Nov fortnight + 23–29 Nov (end of November)
+  });
+
+  it("monthly → weekly makes the finished weeks of this month due now", () => {
+    const r = renter({ frekuensi: "bulanan" });
+    const patch = immediateFrequencyChange(r, "mingguan", "2026-12-16"); // December period began 30 Nov
+    expect(patch).toEqual({ frekuensi: "mingguan", frekuensi_sebelumnya: "bulanan", frekuensi_berlaku_mulai: "2026-11-30" });
+    const s = computeStatus(apply(r, patch), [], "2026-12-16");
+    // November (3 weeks) + 30 Nov–6 Dec + 7–13 Dec are due; 14–20 Dec is running.
+    expect(s.overdue).toBe(400);
+    expect(s.nextDue).toMatchObject({ start: "2026-12-14", end: "2026-12-20" });
+  });
+
+  it("when the current period started at billing start, the whole record switches", () => {
+    const r = renter({ frekuensi: "mingguan", mulai_tagih: "2026-11-02" });
+    expect(immediateFrequencyChange(r, "2-mingguan", "2026-11-04")).toEqual({
+      frekuensi: "2-mingguan",
+      frekuensi_sebelumnya: null,
+      frekuensi_berlaku_mulai: null,
+    });
+  });
+
+  it("returns null when nothing changes, and cancels a scheduled change back to today's frequency", () => {
+    expect(immediateFrequencyChange(renter(), "mingguan", "2026-11-20")).toBeNull();
+    const scheduled = renter({ frekuensi: "bulanan", frekuensi_sebelumnya: "mingguan", frekuensi_berlaku_mulai: "2026-12-07" });
+    expect(immediateFrequencyChange(scheduled, "mingguan", "2026-11-20")).toEqual({
+      frekuensi: "mingguan",
+      frekuensi_sebelumnya: null,
+      frekuensi_berlaku_mulai: null,
+    });
+  });
+
+  it("before billing start it just sets the frequency", () => {
+    expect(immediateFrequencyChange(renter(), "bulanan", "2026-11-06")).toEqual({
+      frekuensi: "bulanan",
+      frekuensi_sebelumnya: null,
+      frekuensi_berlaku_mulai: null,
+    });
+  });
+
+  it("a second change keeps everything before it as already due", () => {
+    let r = renter();
+    r = apply(r, immediateFrequencyChange(r, "bulanan", "2026-11-26")); // monthly from 23 Nov
+    r = apply(r, immediateFrequencyChange(r, "mingguan", "2026-12-16")); // weekly again from 30 Nov
+    expect(r).toMatchObject({ frekuensi: "mingguan", frekuensi_sebelumnya: "bulanan", frekuensi_berlaku_mulai: "2026-11-30" });
+    const s = computeStatus(r, [], "2026-12-16");
+    expect(s.overdue).toBe(80 * 5); // 9 Nov – 13 Dec
   });
 });
 

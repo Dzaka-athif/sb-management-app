@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { frequencyChangeEffectiveDate } from "@/lib/billing/engine";
+import { frequencyChangeEffectiveDate, immediateFrequencyChange } from "@/lib/billing/engine";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { parseMoney } from "@/lib/db/schema";
 import {
@@ -20,7 +20,7 @@ import { approvePayment, recordApprovedPayment, rejectPayment } from "@/lib/paym
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob } from "@/lib/reminders";
-import { FREQUENCIES, HOUSES, type Renter } from "@/lib/types";
+import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, type Renter } from "@/lib/types";
 
 export interface ActionState {
   ok: boolean;
@@ -183,6 +183,7 @@ const renterSchema = z.object({
   mulai_tagih: optDate,
   saldo_awal: z.string().optional(),
   catatan: z.string().optional().default(""),
+  frekuensi_segera: z.string().optional(),
 });
 
 export async function saveRenterAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -216,18 +217,28 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
       saldo_awal: saldo,
       catatan: v.catatan,
     };
-    if (v.frekuensi !== existing.frekuensi) {
+    let freqNote = "";
+    if (v.frekuensi_segera === "1") {
+      // §4.3 "berlaku segera": the current period is re-cut under the new frequency now.
+      // Use the edited billing start so both changes are applied together.
+      const change = immediateFrequencyChange({ ...existing, mulai_tagih: mulai }, v.frekuensi, todaySydney());
+      if (change) {
+        Object.assign(patch, change);
+        freqNote = ` Frekuensi ${FREQUENCY_LABEL[v.frekuensi]} berlaku segera${change.frekuensi_berlaku_mulai ? ` (mulai ${change.frekuensi_berlaku_mulai})` : ""}.`;
+      }
+    } else if (v.frekuensi !== existing.frekuensi) {
       // §4.3: the current period finishes under the old frequency.
       const effective = frequencyChangeEffectiveDate(existing, todaySydney());
       patch.frekuensi = v.frekuensi;
       patch.frekuensi_sebelumnya = existing.frekuensi;
       patch.frekuensi_berlaku_mulai = effective;
+      freqNote = ` Frekuensi baru berlaku mulai ${effective}.`;
     }
     await updateRenter(v.id, patch);
     await regenerateRekap().catch((e) => console.error(e));
     invalidateFromAction();
     return done(
-      `Data ${v.nama} diperbarui.${patch.frekuensi_berlaku_mulai ? ` Frekuensi baru berlaku mulai ${patch.frekuensi_berlaku_mulai}.` : ""}${dupPhone ? ` Perhatian: nomor WA sama dengan ${dupPhone.nama}.` : ""}`,
+      `Data ${v.nama} diperbarui.${freqNote}${dupPhone ? ` Perhatian: nomor WA sama dengan ${dupPhone.nama}.` : ""}`,
     );
   }
 

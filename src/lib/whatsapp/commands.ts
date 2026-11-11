@@ -2,9 +2,12 @@
  * Pure parsing of WhatsApp text commands (spec §5.1 B, §5.2). Case-insensitive.
  */
 import { parseLooseDate, type DateStr } from "../dates";
+import type { Frequency } from "../types";
 
 export type Command =
   | { type: "cash"; name: string; amount: number; date: DateStr | null }
+  /** `frekuensi` (show options) or `frekuensi <pilihan>`; value null = not recognised. */
+  | { type: "frequency"; value: Frequency | null; given: string }
   | { type: "cash_invalid"; reason: string }
   | { type: "status"; name: string | null }
   | { type: "help" }
@@ -30,6 +33,15 @@ const YES = new Set(["ya", "y", "yes", "iya", "ok", "oke", "betul", "benar"]);
 const NO = new Set(["tidak", "tdk", "no", "n", "batal", "cancel", "gak", "nggak", "ga"]);
 const HELP = new Set(["bantuan", "help", "menu", "?", "info"]);
 
+/** "mingguan", "2 mingguan", "dua mingguan", "bulanan", "per bulan", … → Frequency. */
+export function parseFrequency(text: string): Frequency | null {
+  const t = text.toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(per )?bulan(an)?$|^monthly$/.test(t)) return "bulanan";
+  if (/^(2|dua) ?(mingguan|minggu|minggu sekali)$|^(per )?2 minggu$|^fortnightly$|^dwimingguan$/.test(t)) return "2-mingguan";
+  if (/^(per )?minggu(an)?$|^weekly$/.test(t)) return "mingguan";
+  return null;
+}
+
 export function parseCommand(input: string, today: DateStr): Command {
   const text = input.trim().replace(/\s+/g, " ");
   const lower = text.toLowerCase().replace(/[.!]+$/, "");
@@ -42,6 +54,12 @@ export function parseCommand(input: string, today: DateStr): Command {
   if (/^\d{1,3}$/.test(lower)) return { type: "number", value: Number(lower) };
   const amt = parseAmount(lower);
   if (amt !== null) return /^\d+$/.test(lower) ? { type: "number", value: amt } : { type: "amount", value: amt };
+
+  const freq = lower.match(/^(?:ganti |ubah )?frekuensi(?: bayar)?(?: (?:ke|jadi|menjadi))?(?: (.+))?$/);
+  if (freq) {
+    const given = (freq[1] ?? "").trim();
+    return { type: "frequency", value: given ? parseFrequency(given) : null, given };
+  }
 
   const [head, ...rest] = text.split(" ");
   const verb = head.toLowerCase();

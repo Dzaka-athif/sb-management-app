@@ -415,3 +415,43 @@ export function frequencyChangeEffectiveDate(renter: Renter, today: DateStr): Da
   if (today < renter.mulai_tagih) return renter.mulai_tagih;
   return addDays(periodKeyFor(mondayOf(today), renter).naturalEnd, 1);
 }
+
+/** The frequency that applies to the week containing `today`. */
+export function currentFrequency(renter: Renter, today: DateStr): Frequency {
+  const change = renter.frekuensi_berlaku_mulai;
+  if (change && mondayOf(today) < change) return renter.frekuensi_sebelumnya ?? renter.frekuensi;
+  return renter.frekuensi;
+}
+
+/**
+ * Switch a renter's frequency right away (§4.3, "berlaku segera"). The period
+ * that contains today is re-cut under the new frequency, starting from its
+ * first Monday. Every earlier period has already ended, so the total due so far
+ * is unchanged by switching to a longer frequency; switching to a shorter one
+ * makes the already-finished weeks of the current period due now.
+ *
+ * Returns the fields to write, or null when nothing would change.
+ */
+export function immediateFrequencyChange(renter: Renter, next: Frequency, today: DateStr): Partial<Renter> | null {
+  const reset = { frekuensi: next, frekuensi_sebelumnya: null, frekuensi_berlaku_mulai: null };
+  const current = currentFrequency(renter, today);
+  const pendingLater = !!renter.frekuensi_berlaku_mulai && mondayOf(today) < renter.frekuensi_berlaku_mulai;
+
+  if (today < renter.mulai_tagih) return renter.frekuensi === next && !renter.frekuensi_berlaku_mulai ? null : reset;
+  // Same as today's frequency: only a scheduled (future) change needs cancelling.
+  // Before that change everything runs on `current`, so clearing it is exact.
+  if (current === next) return pendingLater ? reset : null;
+
+  // First Monday of the period that contains today.
+  const week = mondayOf(today);
+  const key = periodKeyFor(week, renter).key;
+  let start = week;
+  while (start > renter.mulai_tagih) {
+    const prev = addDays(start, -7);
+    if (prev < renter.mulai_tagih || periodKeyFor(prev, renter).key !== key) break;
+    start = prev;
+  }
+
+  if (start <= renter.mulai_tagih) return reset;
+  return { frekuensi: next, frekuensi_sebelumnya: current, frekuensi_berlaku_mulai: start };
+}

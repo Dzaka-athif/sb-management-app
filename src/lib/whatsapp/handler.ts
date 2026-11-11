@@ -1,17 +1,25 @@
 import "server-only";
 import crypto from "node:crypto";
 import { readReceipt, type ReceiptReading } from "../ai/receipt";
-import { computeStatus, type StatusResult } from "../billing/engine";
+import { computeStatus, currentFrequency, immediateFrequencyChange, type StatusResult } from "../billing/engine";
 import { storeProof } from "../blob";
 import { todaySydney, type DateStr } from "../dates";
-import { addPayment, clearBotSession, getBotSession, readSnapshot, setBotSession } from "../db/store";
+import { addPayment, clearBotSession, getBotSession, readSnapshot, setBotSession, updateRenter } from "../db/store";
 import { env, isAdminPhone } from "../env";
 import { formatDate, formatMoney } from "../format";
 import { matchRenters } from "../fuzzy";
-import { statusReplyText, statusSummaryLines, TEXT } from "../messages";
+import {
+  frequencyChangedText,
+  frequencyConfirmText,
+  frequencyOptionsText,
+  statusReplyText,
+  statusSummaryLines,
+  TEXT,
+} from "../messages";
 import { approvePayment, recordApprovedPayment, rejectPayment } from "../payments";
 import { samePhone } from "../phone";
-import type { Payment, Renter, Room, Snapshot } from "../types";
+import { regenerateRekap } from "../rekap";
+import { FREQUENCY_LABEL, type Frequency, type Payment, type Renter, type Room, type Snapshot } from "../types";
 import { parseAmount, parseCommand, type Command } from "./commands";
 import { downloadMedia, markRead, sendButtons, sendNotice, sendText, uploadMedia } from "./client";
 
@@ -37,7 +45,9 @@ type AdminSession =
   | { kind: "cash_confirm"; renterId: string; amount: number; date: DateStr | null }
   | { kind: "edit_amount"; paymentId: string };
 
-type RenterSession = { kind: "awaiting_amount"; buktiUrl: string; hash: string };
+type RenterSession =
+  | { kind: "awaiting_amount"; buktiUrl: string; hash: string }
+  | { kind: "frequency_confirm"; next: Frequency };
 
 type UnknownSession = { kind: "unknown_notified" };
 
@@ -150,6 +160,17 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
     return;
   }
 
+  if (session?.kind === "frequency_confirm" && (cmd.type === "yes" || cmd.type === "no")) {
+    await clearBotSession(msg.from);
+    if (cmd.type === "no") {
+      await sendText(msg.from, TEXT.frequencyCancelled);
+      return;
+    }
+    return applyRenterFrequency(msg.from, renter, snap, session.next, today);
+  }
+
+  if (cmd.type === "frequency") return startRenterFrequency(msg.from, renter, snap, cmd.value, cmd.given, today);
+
   if (cmd.type === "status") {
     const status = computeStatus(renter, snap.payments, today);
     await sendText(msg.from, statusReplyText(renter, status, renterLink(renter)));
@@ -157,6 +178,68 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
   }
 
   await sendText(msg.from, TEXT.renterHelp);
+}
+
+// Renter-initiated frequency change (§4.3, berlaku segera): show options, confirm, apply.
+
+async function startRenterFrequency(
+  from: string,
+  renter: Renter,
+  snap: Snapshot,
+  next: Frequency | null,
+  given: string,
+  today: DateStr,
+): Promise<void> {
+  if (computeStatus(renter, snap.payments, today).movedOut) {
+    await sendText(from, TEXT.frequencyMovedOut);
+    return;
+  }
+  const current = currentFrequency(renter, today);
+  if (!given) {
+    await sendText(from, frequencyOptionsText(renter, current));
+    return;
+  }
+  if (!next) {
+    await sendText(from, TEXT.frequencyUnknown);
+    return;
+  }
+  const patch = immediateFrequencyChange(renter, next, today);
+  if (!patch) {
+    await sendText(from, TEXT.frequencySame(current));
+    return;
+  }
+  const after = computeStatus({ ...renter, ...patch }, snap.payments, today);
+  await setBotSession(from, { kind: "frequency_confirm", next } satisfies RenterSession);
+  await sendText(from, frequencyConfirmText(renter, current, next, after));
+}
+
+async function applyRenterFrequency(
+  from: string,
+  renter: Renter,
+  snap: Snapshot,
+  next: Frequency,
+  today: DateStr,
+): Promise<void> {
+  const current = currentFrequency(renter, today);
+  const patch = immediateFrequencyChange(renter, next, today);
+  if (!patch) {
+    await sendText(from, TEXT.frequencySame(current));
+    return;
+  }
+  await updateRenter(renter.id, patch);
+  const updated = { ...renter, ...patch };
+  const after = computeStatus(updated, snap.payments, today);
+  try {
+    await regenerateRekap();
+  } catch (err) {
+    console.error("Rekap regeneration failed", err);
+  }
+  await sendText(from, frequencyChangedText(updated, next, after, renterLink(updated)));
+  await notifyAdmins(
+    `ℹ️ ${renter.nama} (${roomLabel(snap, renter)}) mengganti frekuensi bayar: ${FREQUENCY_LABEL[current]} → ${FREQUENCY_LABEL[next]}` +
+      `${patch.frekuensi_berlaku_mulai ? `, berlaku mulai ${formatDate(patch.frekuensi_berlaku_mulai)}` : ""}.\n` +
+      statusSummaryLines(after).join("\n"),
+  );
 }
 
 async function handleProofImage(
