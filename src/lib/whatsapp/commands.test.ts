@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAmount, parseCommand } from "./commands";
+import { parseAmount, parseCommand, parseModeSwitch } from "./commands";
 
 const today = "2026-11-10";
 
@@ -65,5 +65,19 @@ describe("parseCommand", () => {
 
   it("falls back to unknown", () => {
     expect(parseCommand("halo pak", today)).toEqual({ type: "unknown", text: "halo pak" });
+  });
+});
+
+describe("parseModeSwitch", () => {
+  it("recognises renter and admin mode", () => {
+    expect(parseModeSwitch("mode penyewa")).toBe("penyewa");
+    expect(parseModeSwitch("  Mode   Penyewa. ")).toBe("penyewa");
+    expect(parseModeSwitch("mode tenant")).toBe("penyewa");
+    expect(parseModeSwitch("MODE ADMIN")).toBe("admin");
+  });
+  it("ignores anything else", () => {
+    expect(parseModeSwitch("mode")).toBeNull();
+    expect(parseModeSwitch("status")).toBeNull();
+    expect(parseModeSwitch("mode penyewa sekarang")).toBeNull();
   });
 });

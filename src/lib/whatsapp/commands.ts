@@ -42,6 +42,17 @@ export function parseFrequency(text: string): Frequency | null {
   return null;
 }
 
+/**
+ * `mode penyewa` / `mode admin`: lets a number that is both an admin and a
+ * renter switch which side of the bot it talks to (§5.2). Null if not a switch.
+ */
+export function parseModeSwitch(input: string): "penyewa" | "admin" | null {
+  const t = input.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  if (/^mode (penyewa|tenant|renter)$/.test(t)) return "penyewa";
+  if (/^mode admin$/.test(t)) return "admin";
+  return null;
+}
+
 export function parseCommand(input: string, today: DateStr): Command {
   const text = input.trim().replace(/\s+/g, " ");
   const lower = text.toLowerCase().replace(/[.!]+$/, "");

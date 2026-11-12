@@ -150,6 +150,7 @@ export const TEXT = {
     "• *cash <nama> <jumlah> <tgl>* — dengan tanggal (contoh: cash Ahmad 120 3/11)",
     "• *status* — ringkasan semua penyewa",
     "• *status <nama>* — status satu penyewa",
+    "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",
     "• *bantuan* — daftar perintah",
   ].join("\n"),
 };

@@ -20,7 +20,7 @@ import { approvePayment, recordApprovedPayment, rejectPayment } from "../payment
 import { samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type Renter, type Room, type Snapshot } from "../types";
-import { parseAmount, parseCommand, type Command } from "./commands";
+import { parseAmount, parseCommand, parseModeSwitch, type Command } from "./commands";
 import { downloadMedia, markRead, sendButtons, sendNotice, sendText, uploadMedia } from "./client";
 
 /** Subset of the Cloud API webhook message object that the bot uses. */
@@ -51,6 +51,16 @@ type RenterSession =
 
 type UnknownSession = { kind: "unknown_notified" };
 
+/** Stored under `<phone>#mode` when an admin number is acting as its renter record. */
+type ModeSession = { mode: "penyewa" };
+
+/** How long "mode penyewa" lasts before the number falls back to admin. */
+const RENTER_MODE_MINUTES = 7 * 24 * 60;
+
+function modeKey(phone: string): string {
+  return `${phone}#mode`;
+}
+
 /** Short summary of a message for the incoming log. */
 export function describeIncoming(msg: IncomingMessage): string {
   if (msg.text) return msg.text.body;
@@ -66,12 +76,54 @@ export function describeIncoming(msg: IncomingMessage): string {
 export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   void markRead(msg.id);
   const from = msg.from;
-  if (isAdminPhone(from)) return handleAdmin(msg);
+  if (isAdminPhone(from)) return handleAdminNumber(msg);
 
   const snap = await readSnapshot();
   const renter = findRenterByPhone(snap, from);
   if (!renter) return handleUnknown(msg);
   return handleRenter(msg, renter, snap);
+}
+
+/**
+ * An admin number normally gets the admin menu. If the same number is also a
+ * renter's `no_wa`, "mode penyewa" switches it to the renter flows (useful for
+ * testing, or an admin who also rents a room) until "mode admin". Approval
+ * buttons always go to the admin side, so a proof sent in renter mode can be
+ * approved from the same phone.
+ */
+async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
+  const from = msg.from;
+  const text = textOf(msg);
+  const wanted = text ? parseModeSwitch(text) : null;
+
+  if (wanted === "admin") {
+    await clearBotSession(modeKey(from));
+    await clearBotSession(from);
+    await sendText(from, `✅ Mode admin.\n\n${TEXT.adminHelp}`);
+    return;
+  }
+  if (wanted === "penyewa") {
+    const renter = findRenterByPhone(await readSnapshot(), from);
+    if (!renter) {
+      await sendText(from, "Nomor ini belum tercatat sebagai penyewa. Tambahkan nomor ini ke data penyewa di website dulu.");
+      return;
+    }
+    await setBotSession(modeKey(from), { mode: "penyewa" } satisfies ModeSession, RENTER_MODE_MINUTES);
+    await clearBotSession(from);
+    await sendText(from, `✅ Mode penyewa (${renter.nama}). Ketik *mode admin* untuk kembali.\n\n${TEXT.renterHelp}`);
+    return;
+  }
+
+  const isButton = !!(msg.interactive || msg.button);
+  if (!isButton) {
+    const mode = await getBotSession<ModeSession>(modeKey(from));
+    if (mode?.mode === "penyewa") {
+      const snap = await readSnapshot();
+      const renter = findRenterByPhone(snap, from);
+      if (renter) return handleRenter(msg, renter, snap);
+    }
+  }
+  return handleAdmin(msg);
 }
 
 // ---------------------------------------------------------------------------

@@ -180,6 +180,7 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 | `status` | Overview: every renter, overdue amounts first |
 | `status <nama>` | One renter's status |
 | `bantuan` | Command list |
+| `mode penyewa` / `mode admin` | Only when the admin's number is also a renter's `no_wa`: switch to the renter flows (§5.1) and back. Renter mode lasts 7 days. Approval buttons always act as admin. |
 
 - Name matching is fuzzy. If several renters match, the bot replies with a numbered list and the admin replies with the number.
 - Before saving cash the bot confirms: *"Catat tunai $120 dari Ahmad Fauzi (SB7 – Kamar 2)? Balas YA."* (Record $120 cash from Ahmad Fauzi (SB7 – Room 2)? Reply YES.) Then it saves and sends the renter's receipt.
@@ -373,3 +374,4 @@ Decisions made during the build (change them here if the owner disagrees):
 - **`status <nama>` with several matches** returns up to 3 status blocks. Numbered pick-lists are only used for `cash`.
 - **Cancelling a mistaken payment** in the admin area sets it to `ditolak` with a note, instead of deleting the row.
 - **Renters can change their own payment frequency** over WhatsApp (`frekuensi …`), with a YA confirmation; it applies immediately (§4.3). The admin form has a matching "Berlaku segera" checkbox (added 2026-11-12).
+- **One number can be admin and renter** (for testing, or an admin who rents a room): `mode penyewa` / `mode admin` switches the bot side (§5.2, added 2026-11-12).
