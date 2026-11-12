@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { formatNamedPhone } from "@/lib/phone";
 import { regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
@@ -67,14 +68,14 @@ async function Settings() {
           <Row
             label="Nomor admin"
             ok={env.adminPhones.length > 0}
-            detail={env.adminPhones.length ? env.adminPhones.map((p) => `+${p}`).join(", ") : "ADMIN_PHONES"}
+            detail={env.adminContacts.length ? env.adminContacts.map(formatNamedPhone).join(", ") : "ADMIN_PHONES"}
           />
           <Row
             label="Info pembayaran (tanpa persetujuan)"
             ok={env.paymentNotifyPhones.length > 0}
             detail={
               env.paymentNotifyPhones.length
-                ? env.paymentNotifyPhones.map((p) => `+${p}`).join(", ")
+                ? env.paymentNotifyContacts.map(formatNamedPhone).join(", ")
                 : "PAYMENT_NOTIFY_PHONES (opsional)"
             }
           />

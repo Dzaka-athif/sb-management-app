@@ -1,5 +1,5 @@
 import "server-only";
-import { normalizePhone } from "./phone";
+import { normalizePhone, parsePhoneList, type NamedPhone } from "./phone";
 
 /** Environment access (spec §10). Values are read lazily so builds don't need secrets. */
 export const env = {
@@ -47,21 +47,29 @@ export const env = {
   get cashRecipient() {
     return process.env.CASH_RECIPIENT || "Penerobos Sydney 2 (Athif)";
   },
+  /** ADMIN_PHONES with optional names, e.g. "Athif:61400000023". */
+  get adminContacts(): NamedPhone[] {
+    return parsePhoneList(process.env.ADMIN_PHONES || "");
+  },
   get adminPhones(): string[] {
-    return (process.env.ADMIN_PHONES || "")
-      .split(",")
-      .map((p) => normalizePhone(p))
-      .filter(Boolean);
+    return this.adminContacts.map((c) => c.phone);
   },
   /**
    * Numbers that only get a short "payment received" message once a payment is
    * confirmed. No approval buttons, no admin commands (those are ADMIN_PHONES).
+   * Names allowed, e.g. "Pak Harun:61400000021,Om Darto:61400000022".
    */
+  get paymentNotifyContacts(): NamedPhone[] {
+    return parsePhoneList(process.env.PAYMENT_NOTIFY_PHONES || "");
+  },
   get paymentNotifyPhones(): string[] {
-    return (process.env.PAYMENT_NOTIFY_PHONES || "")
-      .split(",")
-      .map((p) => normalizePhone(p))
-      .filter(Boolean);
+    return this.paymentNotifyContacts.map((c) => c.phone);
+  },
+  /** Names for the configured staff numbers (admins win over notify-only). */
+  get contactNames(): Map<string, string> {
+    const m = new Map<string, string>();
+    for (const c of [...this.paymentNotifyContacts, ...this.adminContacts]) if (c.name) m.set(c.phone, c.name);
+    return m;
   },
   get adminPassword() {
     return process.env.ADMIN_PASSWORD || "";

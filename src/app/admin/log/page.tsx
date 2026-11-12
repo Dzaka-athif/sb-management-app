@@ -40,7 +40,7 @@ async function Logs() {
   const [reminders, wa, snap] = await Promise.all([readReminderLogs(), readWaLogs(), readSnapshot()]);
   const name = new Map(snap.renters.map((r) => [r.id, r.nama]));
   const recentReminders = [...reminders].reverse().slice(0, LIMIT);
-  const threads = groupWaLogs(wa, snap.renters, env.adminPhones, PER_THREAD);
+  const threads = groupWaLogs(wa, snap.renters, env.adminPhones, PER_THREAD, env.contactNames);
 
   return (
     <div className="space-y-10">

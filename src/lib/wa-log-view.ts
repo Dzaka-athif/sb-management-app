@@ -23,6 +23,8 @@ export function groupWaLogs(
   renters: Pick<Renter, "nama" | "no_wa" | "status">[],
   adminPhones: string[],
   perThread = 50,
+  /** Names for staff numbers (admins, notify-only), used when no renter matches. */
+  contactNames: Map<string, string> = new Map(),
 ): WaThread[] {
   const byPhone = new Map<string, WaLog[]>();
   for (const l of logs) {
@@ -40,6 +42,8 @@ export function groupWaLogs(
       .filter((r) => r.no_wa && normalizePhone(r.no_wa) === phone)
       .sort((a, b) => Number(b.status === "aktif") - Number(a.status === "aktif"))
       .map((r) => r.nama);
+    const staffName = contactNames.get(phone);
+    if (!names.length && staffName) names.push(staffName);
     threads.push({
       phone,
       names: [...new Set(names)],
