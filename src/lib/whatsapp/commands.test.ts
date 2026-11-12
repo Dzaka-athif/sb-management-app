@@ -39,6 +39,7 @@ describe("parseCommand", () => {
       date: "2026-11-03",
       oldDebt: true,
     });
+    expect(parseCommand("cash Teddy 80 tunggakan lama", today)).toMatchObject({ name: "Teddy", amount: 80, oldDebt: true });
   });
 
   it("reports invalid cash commands", () => {

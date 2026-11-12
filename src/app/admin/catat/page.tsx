@@ -56,13 +56,13 @@ async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/ca
             label="Untuk"
             hint={
               withOldDebt.length
-                ? `Pilih “Utang lama” untuk mencicil tunggakan lama (${withOldDebt.join(", ")}).`
-                : "“Utang lama” hanya untuk penyewa yang punya utang lama di data penyewa."
+                ? `Pilih “Tunggakan lama” untuk mencicil tunggakan lama (${withOldDebt.join(", ")}).`
+                : "“Tunggakan lama” hanya untuk penyewa yang punya tunggakan lama di data penyewa."
             }
           >
             <select name="untuk" defaultValue="sewa" className={selectCls}>
               <option value="sewa">Sewa</option>
-              <option value="utang_lama">Utang lama</option>
+              <option value="utang_lama">Tunggakan lama</option>
             </select>
           </RowField>
           <RowField label="Jumlah ($)" hint="Untuk sewa: dipakai untuk minggu tertua yang belum lunas lebih dulu.">

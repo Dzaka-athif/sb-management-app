@@ -10,11 +10,14 @@ import { WeekStrip } from "./WeekStrip";
 export function StatusBlock({ renter, status, room }: { renter: Renter; status: StatusResult; room: string }) {
   const s = status;
   const owes = s.overdue > 0;
+  // Old arrears are unpaid rent too: when there is nothing new overdue, they are the headline.
+  const old = s.oldDebt?.remaining ?? 0;
+  const oldHeadline = !owes && old > 0;
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{renter.nama}</h1>
-        <StatusBadge status={s.status} />
+        <StatusBadge status={s.status} oldDebt={old > 0} />
       </div>
       <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-ink-2">
         <Fact icon="home">{room}</Fact>
@@ -25,16 +28,32 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
       <div className="overflow-hidden rounded-xl border border-line bg-white">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
           <div className="min-w-0">
-            <div className="text-sm text-muted">{owes ? "Belum dibayar" : s.status === "keluar" ? "Status" : "Lunas sampai"}</div>
-            <div className={`tabular mt-1 text-4xl font-semibold tracking-tight ${owes ? "text-late" : "text-ink"}`}>
-              {owes ? formatMoney(s.overdue) : s.status === "keluar" ? "Sudah keluar" : s.paidUntil ? formatDate(s.paidUntil) : "–"}
+            <div className="text-sm text-muted">
+              {owes ? (old > 0 ? "Belum dibayar (sewa berjalan)" : "Belum dibayar") : oldHeadline ? "Tunggakan lama" : s.status === "keluar" ? "Status" : "Lunas sampai"}
+            </div>
+            <div className={`tabular mt-1 text-4xl font-semibold tracking-tight ${owes || oldHeadline ? "text-late" : "text-ink"}`}>
+              {owes
+                ? formatMoney(s.overdue)
+                : oldHeadline
+                  ? formatMoney(old)
+                  : s.status === "keluar"
+                    ? "Sudah keluar"
+                    : s.paidUntil
+                      ? formatDate(s.paidUntil)
+                      : "–"}
             </div>
             <div className="mt-1 text-muted">
               {owes
                 ? `${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end, true)}` : ""}`
-                : s.credit > 0
-                  ? `Kredit ${formatMoney(s.credit)} untuk minggu berikutnya`
-                  : "Tidak ada tunggakan"}
+                : oldHeadline
+                  ? s.status === "keluar"
+                    ? `Sudah keluar${renter.tanggal_keluar ? ` ${formatDate(renter.tanggal_keluar)}` : ""} · tidak ada tunggakan baru`
+                    : s.paidUntil
+                      ? `Sewa berjalan lunas s/d ${formatDate(s.paidUntil)} · tidak ada tunggakan baru`
+                      : "Tidak ada tunggakan baru"
+                  : s.credit > 0
+                    ? `Kredit ${formatMoney(s.credit)} untuk minggu berikutnya`
+                    : "Tidak ada tunggakan"}
             </div>
           </div>
           {s.nextDue && s.status !== "keluar" ? (
@@ -49,6 +68,12 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
         </div>
         {s.pendingCount > 0 || s.openingOutstanding > 0 || renter.tanggal_keluar || s.oldDebt ? (
           <ul className="divide-y divide-line border-t border-line text-[0.95rem]">
+            {owes && old > 0 ? (
+              <li className="flex justify-between gap-3 bg-late-soft/40 px-5 py-2.5 sm:px-6">
+                <span className="font-medium">Total belum dibayar</span>
+                <span className="tabular font-semibold text-late">{formatMoney(s.overdue + old)}</span>
+              </li>
+            ) : null}
             {s.pendingCount > 0 ? (
               <li className="flex justify-between gap-3 px-5 py-2.5 sm:px-6">
                 <span className="text-wait-ink">Menunggu verifikasi</span>
@@ -64,7 +89,7 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
             {s.oldDebt ? (
               <li className="flex justify-between gap-3 px-5 py-2.5 sm:px-6">
                 <span className="text-muted">
-                  Utang lama <span className="text-sm">(terpisah dari sewa)</span>
+                  Tunggakan lama <span className="text-sm">(dicicil terpisah)</span>
                 </span>
                 <span className="tabular text-right font-medium">
                   {s.oldDebt.remaining > 0 ? (
@@ -229,7 +254,7 @@ export function PaymentHistory({ payments, showStatus = true }: { payments: Paym
               </span>
               <div className="min-w-0 flex-1">
                 <div className="font-medium">
-                  {p.untuk === "utang_lama" ? "Utang lama · " : ""}
+                  {p.untuk === "utang_lama" ? "Tunggakan lama · " : ""}
                   {p.metode === "tunai" ? "Tunai" : "Transfer"}
                 </div>
                 <div className="text-sm text-muted">{formatDate(p.tanggal_bayar)}</div>

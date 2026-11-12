@@ -47,15 +47,15 @@ function Owed({ r }: { r: PublicRenterRow }) {
       <>
         <div className="tabular font-semibold text-late">{formatMoney(r.overdue)}</div>
         <div className="text-sm text-muted">{r.overdueWeeks} minggu</div>
-        {r.oldDebt > 0 ? <div className="text-sm text-muted">+ utang lama {formatMoney(r.oldDebt)}</div> : null}
+        {r.oldDebt > 0 ? <div className="text-sm text-muted">+ tunggakan lama {formatMoney(r.oldDebt)}</div> : null}
       </>
     );
-  if (r.status === "keluar") return <div className="text-sm text-muted">Keluar{r.oldDebt > 0 ? ` · utang lama ${formatMoney(r.oldDebt)}` : ""}</div>;
+  if (r.status === "keluar") return <div className="text-sm text-muted">Keluar{r.oldDebt > 0 ? ` · tunggakan lama ${formatMoney(r.oldDebt)}` : ""}</div>;
   return (
     <>
       <div className="tabular font-medium text-ink">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
       <div className="text-sm text-muted">{r.credit > 0 ? `kredit ${formatMoney(r.credit)}` : "lunas s/d"}</div>
-      {r.oldDebt > 0 ? <div className="text-sm text-muted">utang lama {formatMoney(r.oldDebt)}</div> : null}
+      {r.oldDebt > 0 ? <div className="text-sm text-muted">tunggakan lama {formatMoney(r.oldDebt)}</div> : null}
     </>
   );
 }
@@ -140,7 +140,7 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-3">
                       <MiniStrip weeks={r.recentWeeks} />
-                      <StatusBadge status={r.status} />
+                      <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
                     </div>
                   </div>
                 </Link>
@@ -176,7 +176,7 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={r.status} />
+                    <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
                   </td>
                   <td className="px-4 py-3">
                     <MiniStrip weeks={r.recentWeeks} />

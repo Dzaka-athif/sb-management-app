@@ -22,9 +22,12 @@ function bullet(text: string): string {
 export function statusSummaryLines(s: StatusResult): string[] {
   const lines: string[] = [];
   if (s.status === "keluar") lines.push(bullet("Status: sudah keluar"));
+  const old = s.oldDebt?.remaining ?? 0;
+  // With old arrears, current overdue is "baru" so "tidak ada" doesn't read as "nothing owed".
+  const label = old > 0 ? "Tunggakan baru" : "Tunggakan";
   lines.push(bullet(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum lunas"}`));
-  if (s.overdue > 0) lines.push(bullet(`Tunggakan: *${formatMoney(s.overdue)}* (${s.overdueWeeks} minggu)`));
-  else lines.push(bullet("Tunggakan: tidak ada"));
+  if (s.overdue > 0) lines.push(bullet(`${label}: *${formatMoney(s.overdue)}* (${s.overdueWeeks} minggu)`));
+  else lines.push(bullet(`${label}: tidak ada`));
   if (s.credit > 0) lines.push(bullet(`Kredit: ${formatMoney(s.credit)}`));
   if (s.nextDue && s.nextDue.remaining > 0)
     lines.push(
@@ -33,8 +36,10 @@ export function statusSummaryLines(s: StatusResult): string[] {
       ),
     );
   if (s.pendingCount > 0) lines.push(bullet(`Menunggu verifikasi: ${formatMoney(s.pendingAmount)}`));
-  if (s.oldDebt && s.oldDebt.remaining > 0)
-    lines.push(bullet(`Utang lama (terpisah dari sewa): ${formatMoney(s.oldDebt.remaining)}`));
+  if (old > 0) {
+    lines.push(bullet(`Tunggakan lama: *${formatMoney(old)}* (dicicil terpisah)`));
+    if (s.overdue > 0) lines.push(bullet(`Total belum dibayar: ${formatMoney(s.overdue + old)}`));
+  }
   return lines;
 }
 
@@ -65,14 +70,14 @@ export function receiptText(
   return blocks(
     greeting(renter),
     oldDebtPart
-      ? `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${method}) telah diterima pada ${formatDate(paidOn)}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk utang lama.`
+      ? `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${method}) telah diterima pada ${formatDate(paidOn)}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
       : `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
     covered.length ? ["Pembayaran sewa ini menutupi:", ...covered] : null,
     [
       "Status sekarang:",
       bullet(after.paidUntil ? `Lunas s/d: ${formatDate(after.paidUntil)}` : "Belum lunas"),
-      after.overdue > 0 ? bullet(`Tunggakan: ${formatMoney(after.overdue)}`) : "",
-      after.oldDebt ? bullet(after.oldDebt.remaining > 0 ? `Sisa utang lama: ${formatMoney(after.oldDebt.remaining)}` : "Utang lama: lunas") : "",
+      after.overdue > 0 ? bullet(`${after.oldDebt && after.oldDebt.remaining > 0 ? "Tunggakan baru" : "Tunggakan"}: ${formatMoney(after.overdue)}`) : "",
+      after.oldDebt ? bullet(after.oldDebt.remaining > 0 ? `Sisa tunggakan lama: ${formatMoney(after.oldDebt.remaining)}` : "Tunggakan lama: lunas") : "",
     ],
     ["Jazakumullahu khairan.", SIGNATURE],
   );
@@ -89,14 +94,14 @@ export function oldDebtReceiptText(
   const remaining = after.oldDebt?.remaining ?? 0;
   return blocks(
     greeting(renter),
-    `Alhamdulillah, pembayaran utang lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+    `Alhamdulillah, pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
     [
-      "Utang lama:",
+      "Tunggakan lama:",
       after.oldDebt ? bullet(`Total: ${formatMoney(after.oldDebt.total)}`) : "",
       after.oldDebt ? bullet(`Sudah dibayar: ${formatMoney(after.oldDebt.paid)}`) : "",
       bullet(remaining > 0 ? `Sisa: *${formatMoney(remaining)}*` : "Lunas. Alhamdulillah."),
     ],
-    "Pembayaran ini tidak mengubah status sewa mingguan.",
+    "Pembayaran ini untuk tunggakan lama, tidak mengubah tagihan sewa mingguan.",
     ["Jazakumullahu khairan.", SIGNATURE],
   );
 }
@@ -179,7 +184,7 @@ export const TEXT = {
     "Perintah admin:",
     "• *cash <nama> <jumlah>* — catat tunai hari ini (contoh: cash Ahmad 120)",
     "• *cash <nama> <jumlah> <tgl>* — dengan tanggal (contoh: cash Ahmad 120 3/11)",
-    "• *cash <nama> <jumlah> utang* — bayar utang lama (contoh: cash Ratna 50 utang)",
+    "• *cash <nama> <jumlah> utang* — bayar tunggakan lama (contoh: cash Ratna 50 utang)",
     "• *status* — ringkasan semua penyewa",
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",

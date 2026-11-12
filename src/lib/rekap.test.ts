@@ -24,7 +24,7 @@ describe("buildRekapGrid", () => {
   it("has name/room/rate, one column per week to current + 4, then summary columns", () => {
     expect(header.slice(0, 3)).toEqual(["Nama", "Kamar", "Tarif"]);
     expect(header.slice(3, -4)).toEqual(["9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Des", "14 Des", "21 Des"]);
-    expect(header.slice(-4)).toEqual(["Lunas s/d", "Tunggakan", "Status", "Utang lama"]);
+    expect(header.slice(-4)).toEqual(["Lunas s/d", "Tunggakan", "Status", "Tunggakan lama"]);
     expect(grid[0].every((c) => c.bold)).toBe(true);
   });
 

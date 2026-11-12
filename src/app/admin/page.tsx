@@ -118,8 +118,8 @@ async function Queue() {
                       </Field>
                       {oldDebt.get(p.penyewa_id) ? (
                         <Field
-                          label="Bagian untuk utang lama ($)"
-                          hint={`Sisa utang lama ${formatMoney(oldDebt.get(p.penyewa_id)!)}. ${
+                          label="Bagian untuk tunggakan lama ($)"
+                          hint={`Sisa tunggakan lama ${formatMoney(oldDebt.get(p.penyewa_id)!)}. ${
                             suggestedOldDebtPart(p) !== null ? "Diisi dari saran AI. " : ""
                           }0 = semua untuk sewa.`}
                         >

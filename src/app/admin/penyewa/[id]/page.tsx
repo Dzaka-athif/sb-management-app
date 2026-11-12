@@ -92,7 +92,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                     <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
                   </div>
                   <div className="text-sm text-muted">
-                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Utang lama · </span> : null}
+                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Tunggakan lama · </span> : null}
                     {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
                     {p.bukti_url ? (
                       <>
@@ -109,12 +109,12 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                   {renter.utang_lama > 0 || p.untuk === "utang_lama" ? (
                     <ActionForm
                       action={setPaymentPurposeAction}
-                      submitLabel={p.untuk === "utang_lama" ? "Pindah ke sewa" : "Pindah ke utang lama"}
+                      submitLabel={p.untuk === "utang_lama" ? "Pindah ke sewa" : "Pindah ke tunggakan lama"}
                       variant="secondary"
                       confirmText={
                         p.untuk === "utang_lama"
                           ? "Hitung pembayaran ini untuk sewa?"
-                          : "Hitung pembayaran ini untuk utang lama (bukan sewa)?"
+                          : "Hitung pembayaran ini untuk tunggakan lama (bukan sewa)?"
                       }
                     >
                       <input type="hidden" name="id" value={p.id} />

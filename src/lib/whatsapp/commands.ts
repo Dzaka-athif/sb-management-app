@@ -83,12 +83,12 @@ export function parseCommand(input: string, today: DateStr): Command {
 
   if (verb === "cash" || verb === "tunai") {
     const tokens = [...rest];
-    // Optional trailing "utang" / "hutang" / "utang lama": pay the separate old debt.
+    // Optional trailing "utang" / "hutang" / "tunggakan lama": pay the separate old debt.
     let oldDebt = false;
-    if (tokens.length && /^lama$/i.test(tokens[tokens.length - 1]) && /^h?utang$/i.test(tokens[tokens.length - 2] ?? "")) {
+    if (tokens.length && /^lama$/i.test(tokens[tokens.length - 1]) && /^(h?utang|tunggakan)$/i.test(tokens[tokens.length - 2] ?? "")) {
       tokens.splice(-2, 2);
       oldDebt = true;
-    } else if (tokens.length && /^h?utang$/i.test(tokens[tokens.length - 1])) {
+    } else if (tokens.length && /^(h?utang|tunggakan)$/i.test(tokens[tokens.length - 1])) {
       tokens.pop();
       oldDebt = true;
     }

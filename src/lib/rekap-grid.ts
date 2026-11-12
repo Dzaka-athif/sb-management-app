@@ -54,7 +54,7 @@ const RIGHT_COLUMNS: Column[] = [
   },
   { header: "Status", cell: ({ status }) => ({ value: STATUS_LABEL[status.status] }) },
   {
-    header: "Utang lama",
+    header: "Tunggakan lama",
     cell: ({ status }) => ({
       value: status.oldDebt ? status.oldDebt.remaining : "",
       bg: status.oldDebt && status.oldDebt.remaining > 0 ? REKAP_COLORS.unpaid : undefined,

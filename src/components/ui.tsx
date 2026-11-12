@@ -30,13 +30,29 @@ export function statusLabel(status: DisplayStatus) {
   return BADGE[status].label;
 }
 
-export function StatusBadge({ status, detail }: { status: DisplayStatus; detail?: string }) {
+/**
+ * Status pill. `oldDebt`: the renter still owes old arrears (tracked apart from
+ * rent), so "Lunas" would be misleading: show an amber "Tunggakan lama" instead.
+ */
+export function StatusBadge({ status, detail, oldDebt = false }: { status: DisplayStatus; detail?: string; oldDebt?: boolean }) {
+  if (oldDebt && status === "lunas") {
+    return (
+      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${BADGE.menunggu.cls}`}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5 shrink-0">
+          <path d={STATUS_ICON.alert} />
+        </svg>
+        Tunggakan lama
+        {detail ? <span>· {detail}</span> : null}
+      </span>
+    );
+  }
   const b = BADGE[status];
+  const extra = oldDebt && status === "keluar" ? "tunggakan lama" : detail;
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${b.cls}`}>
       <StatusIcon status={status} className="size-3.5 shrink-0" />
       {b.label}
-      {detail ? <span>· {detail}</span> : null}
+      {extra ? <span>· {extra}</span> : null}
     </span>
   );
 }

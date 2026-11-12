@@ -29,6 +29,7 @@ async function Overview() {
   const { rows, summaries } = buildOverview(snap, today);
   const [all, ...houses] = summaries;
   const late = rows.filter((r) => r.status !== "keluar" && r.overdue > 0);
+  const oldDebtTotal = rows.reduce((sum, r) => sum + r.oldDebt, 0);
 
   return (
     <>
@@ -41,9 +42,16 @@ async function Overview() {
             value={formatMoney(all.totalOverdue)}
             tone={all.totalOverdue > 0 ? "late" : "ok"}
             note={
-              all.lateCount > 0
-                ? `${all.lateCount} penyewa: ${late.map((r) => r.nama.split(" ")[0]).join(", ")}`
-                : "Alhamdulillah, semua lunas"
+              [
+                all.lateCount > 0
+                  ? `${all.lateCount} penyewa: ${late.map((r) => r.nama.split(" ")[0]).join(", ")}`
+                  : oldDebtTotal > 0
+                    ? "Tidak ada tunggakan baru"
+                    : "Alhamdulillah, semua lunas",
+                oldDebtTotal > 0 ? `+ tunggakan lama ${formatMoney(oldDebtTotal)}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
             }
           />
           <Summary label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} note="Pembayaran yang sudah disetujui" />

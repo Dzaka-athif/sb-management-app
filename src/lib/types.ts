@@ -54,7 +54,7 @@ export type PaymentSource = "wa" | "web";
 /** What a payment pays for: rent (default) or the separate old debt. */
 export const PAYMENT_PURPOSES = ["sewa", "utang_lama"] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
-export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = { sewa: "Sewa", utang_lama: "Utang lama" };
+export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = { sewa: "Sewa", utang_lama: "Tunggakan lama" };
 
 export interface Payment {
   id: string;

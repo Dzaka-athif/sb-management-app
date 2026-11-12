@@ -137,7 +137,7 @@ export async function approvePayment(paymentId: string, amount?: number, oldDebt
     status: "disetujui",
     disetujui_pada: approvedAt,
     untuk: "sewa",
-    ...(part > 0 ? { catatan: [payment.catatan, `dibagi: ${total} = sewa ${rentAmount} + utang lama ${part}`].filter(Boolean).join(" | ") } : {}),
+    ...(part > 0 ? { catatan: [payment.catatan, `dibagi: ${total} = sewa ${rentAmount} + tunggakan lama ${part}`].filter(Boolean).join(" | ") } : {}),
   });
   let oldDebtPayment: Payment | undefined;
   if (part > 0) {
@@ -153,7 +153,7 @@ export async function approvePayment(paymentId: string, amount?: number, oldDebt
       ai_keyakinan: null,
       sumber: payment.sumber,
       disetujui_pada: approvedAt,
-      catatan: `bagian utang lama dari ${payment.id}`,
+      catatan: `bagian tunggakan lama dari ${payment.id}`,
       untuk: "utang_lama",
     });
   }

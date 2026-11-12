@@ -83,7 +83,7 @@ export async function approveAction(_prev: ActionState, formData: FormData): Pro
   if (rawAmount && (amount === null || amount === undefined || amount <= 0)) return fail("Jumlah tidak valid");
   const rawPart = String(formData.get("utang") ?? "").trim();
   const part = rawPart ? parseMoney(rawPart) : undefined;
-  if (rawPart && (part === null || part === undefined || part < 0)) return fail("Bagian utang lama tidak valid");
+  if (rawPart && (part === null || part === undefined || part < 0)) return fail("Bagian tunggakan lama tidak valid");
   try {
     const r = await approvePayment(id, amount ?? undefined, part ?? undefined);
     invalidateFromAction();
@@ -91,8 +91,8 @@ export async function approveAction(_prev: ActionState, formData: FormData): Pro
       r.oldDebtPart <= 0
         ? formatMoney(r.payment.jumlah)
         : r.payment.untuk === "utang_lama"
-          ? `${formatMoney(r.payment.jumlah)} (utang lama)`
-          : `${formatMoney(r.payment.jumlah)} sewa + ${formatMoney(r.oldDebtPart)} utang lama`;
+          ? `${formatMoney(r.payment.jumlah)} (tunggakan lama)`
+          : `${formatMoney(r.payment.jumlah)} sewa + ${formatMoney(r.oldDebtPart)} tunggakan lama`;
     return done(`Disetujui: ${what} dari ${r.renter.nama}. ${r.receiptSent ? "Kuitansi terkirim." : "Kuitansi tidak terkirim."}`);
   } catch (err) {
     return fail(errorMessage(err));
@@ -130,8 +130,8 @@ export async function recordPaymentAction(_prev: ActionState, formData: FormData
   const v = parsed.data;
   if (v.untuk === "utang_lama") {
     const remaining = await oldDebtRemaining(v.penyewa_id);
-    if (!remaining) return fail("Penyewa ini tidak punya utang lama. Isi dulu kolom Utang lama di data penyewa.");
-    if (v.jumlah > remaining) return fail(`Jumlah melebihi sisa utang lama (${formatMoney(remaining)}).`);
+    if (!remaining) return fail("Penyewa ini tidak punya tunggakan lama. Isi dulu kolom Tunggakan lama di data penyewa.");
+    if (v.jumlah > remaining) return fail(`Jumlah melebihi sisa tunggakan lama (${formatMoney(remaining)}).`);
   }
   try {
     const r = await recordApprovedPayment({
@@ -146,7 +146,7 @@ export async function recordPaymentAction(_prev: ActionState, formData: FormData
     });
     invalidateFromAction();
     return done(
-      `Tercatat: ${formatMoney(v.jumlah)} (${v.metode}${v.untuk === "utang_lama" ? ", utang lama" : ""}) dari ${r.renter.nama}.${v.kirim_kuitansi === "on" ? (r.receiptSent ? " Kuitansi terkirim." : " Kuitansi tidak terkirim.") : ""}`,
+      `Tercatat: ${formatMoney(v.jumlah)} (${v.metode}${v.untuk === "utang_lama" ? ", tunggakan lama" : ""}) dari ${r.renter.nama}.${v.kirim_kuitansi === "on" ? (r.receiptSent ? " Kuitansi terkirim." : " Kuitansi tidak terkirim.") : ""}`,
     );
   } catch (err) {
     return fail(errorMessage(err));
@@ -243,7 +243,7 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
   const saldo = v.saldo_awal ? parseMoney(v.saldo_awal) : 0;
   if (saldo === null) return fail("Saldo awal harus berupa angka (negatif = masih berutang)");
   const utangLama = v.utang_lama ? parseMoney(v.utang_lama) : 0;
-  if (utangLama === null || utangLama < 0) return fail("Utang lama harus berupa angka positif (contoh: 200)");
+  if (utangLama === null || utangLama < 0) return fail("Tunggakan lama harus berupa angka positif (contoh: 200)");
 
   const mulai = nextMondayOnOrAfter(v.mulai_tagih ?? v.tanggal_masuk);
   const dupPhone = v.no_wa && snap.renters.find((r) => r.no_wa === v.no_wa && r.id !== v.id && r.status === "aktif");

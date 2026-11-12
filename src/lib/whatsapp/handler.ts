@@ -388,9 +388,9 @@ function splitLine(amount: number, reading: ReceiptReading | null): string {
   if (!reading || reading.oldDebtPart === null) return "";
   const part = reading.oldDebtPart;
   const why = reading.splitReason ? ` (${reading.splitReason})` : "";
-  if (part <= 0) return `🤖 Saran AI: semua untuk sewa${why}. Penyewa ini punya utang lama; ubah pembagian di website bila perlu.`;
-  if (part >= amount) return `🤖 Saran AI: semua ${formatMoney(amount)} untuk *utang lama*${why}. *Setujui* = ikuti saran.`;
-  return `🤖 Saran AI: ${formatMoney(amount - part)} sewa + ${formatMoney(part)} *utang lama*${why}. *Setujui* = ikuti saran.`;
+  if (part <= 0) return `🤖 Saran AI: semua untuk sewa${why}. Penyewa ini punya tunggakan lama; ubah pembagian di website bila perlu.`;
+  if (part >= amount) return `🤖 Saran AI: semua ${formatMoney(amount)} untuk *tunggakan lama*${why}. *Setujui* = ikuti saran.`;
+  return `🤖 Saran AI: ${formatMoney(amount - part)} sewa + ${formatMoney(part)} *tunggakan lama*${why}. *Setujui* = ikuti saran.`;
 }
 
 async function createPendingPayment(input: {
@@ -545,7 +545,7 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
         });
         await sendText(
           from,
-          `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (utang lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
+          `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (tunggakan lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
             (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."),
         );
         return true;
@@ -611,11 +611,11 @@ async function askCashConfirm(
   if (oldDebt) {
     const remaining = oldDebtStatus(renter, snap.payments)?.remaining ?? 0;
     if (remaining <= 0) {
-      await sendText(from, `${renter.nama} tidak punya utang lama. Isi dulu kolom Utang lama di website, atau catat tanpa kata "utang".`);
+      await sendText(from, `${renter.nama} tidak punya tunggakan lama. Isi dulu kolom Tunggakan lama di website, atau catat tanpa kata "utang".`);
       return;
     }
     if (amount > remaining) {
-      await sendText(from, `Jumlah melebihi sisa utang lama ${renter.nama} (${formatMoney(remaining)}).`);
+      await sendText(from, `Jumlah melebihi sisa tunggakan lama ${renter.nama} (${formatMoney(remaining)}).`);
       return;
     }
   }
@@ -623,7 +623,7 @@ async function askCashConfirm(
   const when = date && date !== today ? ` pada ${formatDate(date)}` : "";
   await sendText(
     from,
-    `Catat tunai ${formatMoney(amount)}${oldDebt ? " untuk *utang lama*" : ""} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`,
+    `Catat tunai ${formatMoney(amount)}${oldDebt ? " untuk *tunggakan lama*" : ""} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`,
   );
 }
 
@@ -666,8 +666,8 @@ async function handleAdminButton(from: string, buttonId: string) {
 
 function approvedSummary(o: { payment: Payment; oldDebtPart: number }): string {
   if (o.oldDebtPart <= 0) return formatMoney(o.payment.jumlah);
-  if (o.payment.untuk === "utang_lama") return `${formatMoney(o.payment.jumlah)} (utang lama)`;
-  return `${formatMoney(o.payment.jumlah)} sewa + ${formatMoney(o.oldDebtPart)} utang lama`;
+  if (o.payment.untuk === "utang_lama") return `${formatMoney(o.payment.jumlah)} (tunggakan lama)`;
+  return `${formatMoney(o.payment.jumlah)} sewa + ${formatMoney(o.oldDebtPart)} tunggakan lama`;
 }
 
 async function doApprove(from: string, paymentId: string, amount?: number) {
@@ -712,25 +712,38 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
 
   const rows = snap.renters
     .map((r) => ({ r, s: computeStatus(r, snap.payments, today) }))
-    .filter(({ s }) => s.status !== "keluar" || s.overdue > 0);
+    .filter(({ s }) => s.status !== "keluar" || s.overdue > 0 || (s.oldDebt?.remaining ?? 0) > 0);
   const order: Record<StatusResult["status"], number> = { terlambat: 0, menunggu: 1, lunas: 2, keluar: 3 };
   rows.sort((a, b) => order[a.s.status] - order[b.s.status] || b.s.overdue - a.s.overdue || a.r.nama.localeCompare(b.r.nama));
 
   const totalOverdue = rows.reduce((sum, x) => sum + x.s.overdue, 0);
   const lateCount = rows.filter((x) => x.s.overdue > 0 && !x.s.movedOut).length;
+  const totalOld = rows.reduce((sum, x) => sum + (x.s.oldDebt?.remaining ?? 0), 0);
   const lines = rows.map(({ r, s }) => {
     const house = snap.rooms.find((k) => k.id === r.kamar_id)?.rumah ?? "?";
     let detail: string;
     if (s.status === "terlambat") detail = `terlambat ${formatMoney(s.overdue)} (${s.overdueWeeks} mgg)`;
     else if (s.status === "menunggu")
       detail = `menunggu verifikasi ${formatMoney(s.pendingAmount)}${s.overdue > 0 ? `, tunggakan ${formatMoney(s.overdue)}` : ""}`;
-    else if (s.status === "keluar") detail = `keluar, sisa ${formatMoney(s.overdue)}`;
+    else if (s.status === "keluar") detail = s.overdue > 0 ? `keluar, sisa ${formatMoney(s.overdue)}` : "keluar";
     else detail = `lunas s/d ${s.paidUntil ? formatDate(s.paidUntil) : "-"}`;
-    return `${BADGE[s.status]} ${r.nama} (${house}) — ${detail}`;
+    const old = s.oldDebt?.remaining ?? 0;
+    if (old > 0) detail += `, tunggakan lama ${formatMoney(old)}`;
+    const badge = s.status === "lunas" && old > 0 ? "🟠" : BADGE[s.status];
+    return `${badge} ${r.nama} (${house}) — ${detail}`;
   });
 
   await sendText(
     from,
-    [`*Ringkasan ${formatDate(today)}*`, `Terlambat: ${lateCount} orang, total ${formatMoney(totalOverdue)}`, "", ...lines, "", env.publicBaseUrl].join("\n").slice(0, 4000),
+    [
+      `*Ringkasan ${formatDate(today)}*`,
+      `Terlambat: ${lateCount} orang, total ${formatMoney(totalOverdue)}`,
+      totalOld > 0 ? `Tunggakan lama: ${formatMoney(totalOld)}` : "",
+      "",
+      ...lines,
+      "",
+      env.publicBaseUrl,
+    ]
+      .filter((l, i, arr) => l !== "" || (i > 0 && arr[i - 1] !== "")).join("\n").slice(0, 4000),
   );
 }
