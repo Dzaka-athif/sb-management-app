@@ -225,6 +225,7 @@ const renterSchema = z.object({
   mulai_tagih: optDate,
   saldo_awal: z.string().optional(),
   utang_lama: z.string().optional(),
+  bahasa: z.enum(["id", "en"]).optional().default("id"),
   catatan: z.string().optional().default(""),
   frekuensi_segera: z.string().optional(),
 });
@@ -261,6 +262,7 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
       mulai_tagih: mulai,
       saldo_awal: saldo,
       utang_lama: utangLama,
+      bahasa: v.bahasa,
       catatan: v.catatan,
     };
     let freqNote = "";
@@ -302,6 +304,7 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
     tanggal_keluar: null,
     saldo_awal: saldo,
     utang_lama: utangLama,
+    bahasa: v.bahasa,
     status: "aktif",
     catatan: v.catatan,
   });

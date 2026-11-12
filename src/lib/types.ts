@@ -44,6 +44,8 @@ export interface Renter {
    * `untuk: "utang_lama"`; never makes the renter late and has no reminders.
    */
   utang_lama: number;
+  /** Language for WhatsApp messages to this renter: Indonesian (default) or English. */
+  bahasa: "id" | "en";
   status: RenterStatus;
   catatan: string;
 }

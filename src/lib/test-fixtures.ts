@@ -18,6 +18,7 @@ export function fxRenter(overrides: Partial<Renter> = {}): Renter {
     status: "aktif",
     catatan: "",
     utang_lama: 0,
+    bahasa: "id",
     ...overrides,
   };
 }

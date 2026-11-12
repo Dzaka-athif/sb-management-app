@@ -14,6 +14,7 @@ import {
   frequencyOptionsText,
   statusReplyText,
   statusSummaryLines,
+  renterText,
   TEXT,
 } from "../messages";
 import { approvePayment, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment } from "../payments";
@@ -110,7 +111,7 @@ async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
     }
     await setBotSession(modeKey(from), { mode: "penyewa" } satisfies ModeSession, RENTER_MODE_MINUTES);
     await clearBotSession(from);
-    await sendText(from, `✅ Mode penyewa (${renter.nama}). Ketik *mode admin* untuk kembali.\n\n${TEXT.renterHelp}`);
+    await sendText(from, `✅ Mode penyewa (${renter.nama}). Ketik *mode admin* untuk kembali.\n\n${renterText(renter).help}`);
     return;
   }
 
@@ -182,13 +183,13 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
 
   if (msg.document) {
     // PDFs etc. can't be read by the bot; ask for a screenshot or the amount.
-    await sendText(msg.from, TEXT.unreadableProof);
+    await sendText(msg.from, renterText(renter).unreadableProof);
     return;
   }
 
   const text = textOf(msg);
   if (!text) {
-    await sendText(msg.from, TEXT.renterHelp);
+    await sendText(msg.from, renterText(renter).help);
     return;
   }
 
@@ -208,14 +209,14 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
       adminImage: null,
       note: "jumlah diketik penyewa",
     });
-    await sendText(msg.from, TEXT.receivedProof);
+    await sendText(msg.from, renterText(renter).receivedProof);
     return;
   }
 
   if (session?.kind === "frequency_confirm" && (cmd.type === "yes" || cmd.type === "no")) {
     await clearBotSession(msg.from);
     if (cmd.type === "no") {
-      await sendText(msg.from, TEXT.frequencyCancelled);
+      await sendText(msg.from, renterText(renter).frequencyCancelled);
       return;
     }
     return applyRenterFrequency(msg.from, renter, snap, session.next, today);
@@ -229,7 +230,7 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
     return;
   }
 
-  await sendText(msg.from, TEXT.renterHelp);
+  await sendText(msg.from, renterText(renter).help);
 }
 
 // Renter-initiated frequency change (§4.3, berlaku segera): show options, confirm, apply.
@@ -243,7 +244,7 @@ async function startRenterFrequency(
   today: DateStr,
 ): Promise<void> {
   if (computeStatus(renter, snap.payments, today).movedOut) {
-    await sendText(from, TEXT.frequencyMovedOut);
+    await sendText(from, renterText(renter).frequencyMovedOut);
     return;
   }
   const current = currentFrequency(renter, today);
@@ -252,12 +253,12 @@ async function startRenterFrequency(
     return;
   }
   if (!next) {
-    await sendText(from, TEXT.frequencyUnknown);
+    await sendText(from, renterText(renter).frequencyUnknown);
     return;
   }
   const patch = immediateFrequencyChange(renter, next, today);
   if (!patch) {
-    await sendText(from, TEXT.frequencySame(current));
+    await sendText(from, renterText(renter).frequencySame(current));
     return;
   }
   const after = computeStatus({ ...renter, ...patch }, snap.payments, today);
@@ -275,7 +276,7 @@ async function applyRenterFrequency(
   const current = currentFrequency(renter, today);
   const patch = immediateFrequencyChange(renter, next, today);
   if (!patch) {
-    await sendText(from, TEXT.frequencySame(current));
+    await sendText(from, renterText(renter).frequencySame(current));
     return;
   }
   await updateRenter(renter.id, patch);
@@ -301,7 +302,7 @@ async function handleProofImage(
   image: { id: string; mime: string; caption?: string },
   today: DateStr,
 ): Promise<void> {
-  await sendText(msg.from, TEXT.receivedProof);
+  await sendText(msg.from, renterText(renter).receivedProof);
 
   const media = await downloadMedia(image.id);
   if (!media) {
@@ -309,7 +310,7 @@ async function handleProofImage(
       // Demo mode: no media to fetch. Record the proof as unreadable so the admin can still act.
       await setBotSession(msg.from, { kind: "awaiting_amount", buktiUrl: "", hash: image.id } satisfies RenterSession);
     }
-    await sendText(msg.from, TEXT.unreadableProof);
+    await sendText(msg.from, renterText(renter).unreadableProof);
     return;
   }
 
@@ -334,7 +335,7 @@ async function handleProofImage(
   if (!reading.isReceipt || (amount === null && reading.confidence > 0)) {
     // Not a receipt, or a receipt the AI couldn't read: ask the renter to resend or type the amount.
     await setBotSession(msg.from, { kind: "awaiting_amount", buktiUrl, hash } satisfies RenterSession);
-    await sendText(msg.from, TEXT.unreadableProof);
+    await sendText(msg.from, renterText(renter).unreadableProof);
     return;
   }
 

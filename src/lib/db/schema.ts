@@ -47,6 +47,7 @@ export const COLUMNS = {
     "frekuensi_sebelumnya",
     "frekuensi_berlaku_mulai",
     "utang_lama",
+    "bahasa",
   ],
   [TABS.pembayaran]: [
     "id",
@@ -160,6 +161,7 @@ function schemas(today: DateStr) {
         }),
       frekuensi_berlaku_mulai: optDateField("frekuensi_berlaku_mulai", today),
       utang_lama: optMoneyField("utang_lama").transform((n) => Math.abs(n ?? 0)),
+      bahasa: enumField(["id", "en"] as const, "bahasa", "id"),
     })
     .transform((r): Renter => {
       // mulai_tagih defaults to the first Monday on/after move-in, and must be a Monday.

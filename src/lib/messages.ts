@@ -1,15 +1,38 @@
 /**
- * All Indonesian message texts (spec §5.3, §6). Tone: polite, respectful,
+ * All message texts (spec §5.3, §6), Indonesian and, for renters with
+ * `bahasa = "en"`, English. Tone: polite, respectful,
  * religiously appropriate, clearly an automatic message. Final wording: Q6.
  */
 import type { Coverage, StatusResult } from "./billing/engine";
-import { formatDate, formatMoney, formatRange } from "./format";
+import { formatDate, formatMoney, formatRange, type Lang } from "./format";
 import type { Frequency, PaymentMethod, Renter } from "./types";
 
 export const SIGNATURE = "— Sistem Rumah Sabilillah (pesan otomatis)";
+const SIGNATURE_EN = "— Rumah Sabilillah system (automated message)";
 
-function greeting(r: Pick<Renter, "sapaan" | "nama">): string {
+/** Renters whose `bahasa` is "en" get English messages; everyone else Indonesian. */
+export function langOf(r: Pick<Renter, "bahasa"> | null | undefined): Lang {
+  return r?.bahasa === "en" ? "en" : "id";
+}
+
+function signature(lang: Lang): string {
+  return lang === "en" ? SIGNATURE_EN : SIGNATURE;
+}
+
+/** "Brother"/"Sister" for English, from the Indonesian sapaan. */
+function englishTitle(sapaan: string): string {
+  const s = sapaan.toLowerCase();
+  if (["ibu", "mbak", "saudari", "sister"].includes(s)) return "Sister";
+  if (["bapak", "mas", "saudara", "brother"].includes(s)) return "Brother";
+  return "";
+}
+
+function greeting(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
   const first = r.nama.split(/\s+/)[0];
+  if (langOf(r) === "en") {
+    const title = englishTitle(r.sapaan);
+    return `Assalamu'alaikum ${title ? `${title} ` : ""}${first},`;
+  }
   return `Assalamu'alaikum ${r.sapaan} ${first},`;
 }
 
@@ -18,27 +41,63 @@ function bullet(text: string): string {
   return `• ${text}`;
 }
 
-/** Status as bullet points: paid-up-to, overdue, credit, next bill, pending. */
-export function statusSummaryLines(s: StatusResult): string[] {
+const STATUS_WORDS = {
+  id: {
+    movedOut: "Status: sudah keluar",
+    paidUntil: "Lunas s/d",
+    notPaid: "belum lunas",
+    overdue: "Tunggakan",
+    overdueNew: "Tunggakan baru",
+    none: "tidak ada",
+    weeks: (n: number) => `${n} minggu`,
+    credit: "Kredit",
+    next: (amt: string, range: string, due: string) => `Tagihan berikutnya: ${amt} untuk ${range}, jatuh tempo ${due}`,
+    pending: "Menunggu verifikasi",
+    old: (amt: string) => `Tunggakan lama: *${amt}* (dicicil terpisah)`,
+    total: "Total belum dibayar",
+  },
+  en: {
+    movedOut: "Status: moved out",
+    paidUntil: "Paid up to",
+    notPaid: "not yet paid",
+    overdue: "Overdue",
+    overdueNew: "New overdue",
+    none: "none",
+    weeks: (n: number) => `${n} week${n === 1 ? "" : "s"}`,
+    credit: "Credit",
+    next: (amt: string, range: string, due: string) => `Next bill: ${amt} for ${range}, due ${due}`,
+    pending: "Awaiting verification",
+    old: (amt: string) => `Old arrears: *${amt}* (paid off separately)`,
+    total: "Total unpaid",
+  },
+} as const;
+
+/** Status as bullet points: paid-up-to, overdue, credit, next bill, pending, old arrears. */
+export function statusSummaryLines(s: StatusResult, lang: Lang = "id"): string[] {
+  const w = STATUS_WORDS[lang];
   const lines: string[] = [];
-  if (s.status === "keluar") lines.push(bullet("Status: sudah keluar"));
+  if (s.status === "keluar") lines.push(bullet(w.movedOut));
   const old = s.oldDebt?.remaining ?? 0;
-  // With old arrears, current overdue is "baru" so "tidak ada" doesn't read as "nothing owed".
-  const label = old > 0 ? "Tunggakan baru" : "Tunggakan";
-  lines.push(bullet(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum lunas"}`));
-  if (s.overdue > 0) lines.push(bullet(`${label}: *${formatMoney(s.overdue)}* (${s.overdueWeeks} minggu)`));
-  else lines.push(bullet(`${label}: tidak ada`));
-  if (s.credit > 0) lines.push(bullet(`Kredit: ${formatMoney(s.credit)}`));
+  // With old arrears, current overdue is "new" so "none" doesn't read as "nothing owed".
+  const label = old > 0 ? w.overdueNew : w.overdue;
+  lines.push(bullet(`${w.paidUntil}: ${s.paidUntil ? formatDate(s.paidUntil, lang) : w.notPaid}`));
+  if (s.overdue > 0) lines.push(bullet(`${label}: *${formatMoney(s.overdue)}* (${w.weeks(s.overdueWeeks)})`));
+  else lines.push(bullet(`${label}: ${w.none}`));
+  if (s.credit > 0) lines.push(bullet(`${w.credit}: ${formatMoney(s.credit)}`));
   if (s.nextDue && s.nextDue.remaining > 0)
     lines.push(
       bullet(
-        `Tagihan berikutnya: ${formatMoney(s.nextDue.remaining)} untuk ${formatRange(s.nextDue.start, s.nextDue.end)}, jatuh tempo ${formatDate(s.nextDue.dueDate)}`,
+        w.next(
+          formatMoney(s.nextDue.remaining),
+          formatRange(s.nextDue.start, s.nextDue.end, false, lang),
+          formatDate(s.nextDue.dueDate, lang),
+        ),
       ),
     );
-  if (s.pendingCount > 0) lines.push(bullet(`Menunggu verifikasi: ${formatMoney(s.pendingAmount)}`));
+  if (s.pendingCount > 0) lines.push(bullet(`${w.pending}: ${formatMoney(s.pendingAmount)}`));
   if (old > 0) {
-    lines.push(bullet(`Tunggakan lama: *${formatMoney(old)}* (dicicil terpisah)`));
-    if (s.overdue > 0) lines.push(bullet(`Total belum dibayar: ${formatMoney(s.overdue + old)}`));
+    lines.push(bullet(w.old(formatMoney(old))));
+    if (s.overdue > 0) lines.push(bullet(`${w.total}: ${formatMoney(s.overdue + old)}`));
   }
   return lines;
 }
@@ -51,6 +110,11 @@ function blocks(...parts: (string | string[] | false | null | undefined)[]): str
     .join("\n\n");
 }
 
+function methodWord(method: PaymentMethod, lang: Lang): string {
+  if (lang === "en") return method === "tunai" ? "cash" : "transfer";
+  return method;
+}
+
 export function receiptText(
   renter: Renter,
   amount: number,
@@ -61,29 +125,57 @@ export function receiptText(
   /** Part of the same transfer that went to the separate old debt. */
   oldDebtPart?: number,
 ): string {
+  const lang = langOf(renter);
+  const en = lang === "en";
+  const m = methodWord(method, lang);
+  const date = formatDate(paidOn, lang);
   const covered: string[] = [];
-  if (coverage.openingCovered > 0) covered.push(bullet(`Tunggakan sebelumnya: ${formatMoney(coverage.openingCovered)}`));
+  if (coverage.openingCovered > 0)
+    covered.push(bullet(`${en ? "Earlier arrears" : "Tunggakan sebelumnya"}: ${formatMoney(coverage.openingCovered)}`));
   for (const w of coverage.weeks) {
-    covered.push(bullet(`${formatRange(w.start, w.end)}: ${w.state === "lunas" ? "lunas" : `kurang ${formatMoney(w.remaining)}`}`));
+    const state = w.state === "lunas" ? (en ? "paid" : "lunas") : `${en ? "short by" : "kurang"} ${formatMoney(w.remaining)}`;
+    covered.push(bullet(`${formatRange(w.start, w.end, false, lang)}: ${state}`));
   }
-  if (coverage.leftover > 0) covered.push(bullet(`Sisa kredit: ${formatMoney(coverage.leftover)}`));
+  if (coverage.leftover > 0) covered.push(bullet(`${en ? "Credit left" : "Sisa kredit"}: ${formatMoney(coverage.leftover)}`));
+  const hasOld = !!after.oldDebt && after.oldDebt.remaining > 0;
+  const intro = oldDebtPart
+    ? en
+      ? `Alhamdulillah, your payment of *${formatMoney(amount + oldDebtPart)}* (${m}) was received on ${date}: ${formatMoney(amount)} for rent and ${formatMoney(oldDebtPart)} for old arrears.`
+      : `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${m}) telah diterima pada ${date}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
+    : en
+      ? `Alhamdulillah, your rent payment of *${formatMoney(amount)}* (${m}) was received on ${date}.`
+      : `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${m}) telah diterima pada ${date}.`;
   return blocks(
     greeting(renter),
-    oldDebtPart
-      ? `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${method}) telah diterima pada ${formatDate(paidOn)}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
-      : `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
-    covered.length ? ["Pembayaran sewa ini menutupi:", ...covered] : null,
+    intro,
+    covered.length ? [en ? "This rent payment covers:" : "Pembayaran sewa ini menutupi:", ...covered] : null,
     [
-      "Status sekarang:",
-      bullet(after.paidUntil ? `Lunas s/d: ${formatDate(after.paidUntil)}` : "Belum lunas"),
-      after.overdue > 0 ? bullet(`${after.oldDebt && after.oldDebt.remaining > 0 ? "Tunggakan baru" : "Tunggakan"}: ${formatMoney(after.overdue)}`) : "",
-      after.oldDebt ? bullet(after.oldDebt.remaining > 0 ? `Sisa tunggakan lama: ${formatMoney(after.oldDebt.remaining)}` : "Tunggakan lama: lunas") : "",
+      en ? "Status now:" : "Status sekarang:",
+      bullet(
+        after.paidUntil
+          ? `${en ? "Paid up to" : "Lunas s/d"}: ${formatDate(after.paidUntil, lang)}`
+          : en
+            ? "Not yet paid"
+            : "Belum lunas",
+      ),
+      after.overdue > 0
+        ? bullet(`${hasOld ? (en ? "New overdue" : "Tunggakan baru") : en ? "Overdue" : "Tunggakan"}: ${formatMoney(after.overdue)}`)
+        : "",
+      after.oldDebt
+        ? bullet(
+            hasOld
+              ? `${en ? "Old arrears left" : "Sisa tunggakan lama"}: ${formatMoney(after.oldDebt.remaining)}`
+              : en
+                ? "Old arrears: paid off"
+                : "Tunggakan lama: lunas",
+          )
+        : "",
     ],
-    ["Jazakumullahu khairan.", SIGNATURE],
+    ["Jazakumullahu khairan.", signature(lang)],
   );
 }
 
-/** Receipt for a payment towards the separate old debt (not rent). */
+/** Receipt for a payment towards the separate old arrears (not rent). */
 export function oldDebtReceiptText(
   renter: Renter,
   amount: number,
@@ -91,95 +183,191 @@ export function oldDebtReceiptText(
   paidOn: string,
   after: StatusResult,
 ): string {
+  const lang = langOf(renter);
+  const en = lang === "en";
   const remaining = after.oldDebt?.remaining ?? 0;
   return blocks(
     greeting(renter),
-    `Alhamdulillah, pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+    en
+      ? `Alhamdulillah, your payment of *${formatMoney(amount)}* (${methodWord(method, lang)}) towards your old arrears was received on ${formatDate(paidOn, lang)}.`
+      : `Alhamdulillah, pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
     [
-      "Tunggakan lama:",
+      en ? "Old arrears:" : "Tunggakan lama:",
       after.oldDebt ? bullet(`Total: ${formatMoney(after.oldDebt.total)}`) : "",
-      after.oldDebt ? bullet(`Sudah dibayar: ${formatMoney(after.oldDebt.paid)}`) : "",
-      bullet(remaining > 0 ? `Sisa: *${formatMoney(remaining)}*` : "Lunas. Alhamdulillah."),
+      after.oldDebt ? bullet(`${en ? "Paid so far" : "Sudah dibayar"}: ${formatMoney(after.oldDebt.paid)}`) : "",
+      bullet(
+        remaining > 0
+          ? `${en ? "Remaining" : "Sisa"}: *${formatMoney(remaining)}*`
+          : en
+            ? "Paid off. Alhamdulillah."
+            : "Lunas. Alhamdulillah.",
+      ),
     ],
-    "Pembayaran ini untuk tunggakan lama, tidak mengubah tagihan sewa mingguan.",
-    ["Jazakumullahu khairan.", SIGNATURE],
+    en
+      ? "This payment is for the old arrears and does not change your weekly rent bill."
+      : "Pembayaran ini untuk tunggakan lama, tidak mengubah tagihan sewa mingguan.",
+    ["Jazakumullahu khairan.", signature(lang)],
   );
 }
 
 export function reminderText(renter: Renter, s: StatusResult): string {
-  const period = s.overdueRange ? formatRange(s.overdueRange.start, s.overdueRange.end, true) : null;
+  const lang = langOf(renter);
+  const en = lang === "en";
+  const period = s.overdueRange ? formatRange(s.overdueRange.start, s.overdueRange.end, true, lang) : null;
   return blocks(
     greeting(renter),
-    "Ini adalah pengingat otomatis dari sistem Rumah Sabilillah. Pembayaran sewa berikut belum tercatat:",
+    en
+      ? "This is an automated reminder from the Rumah Sabilillah system. The following rent payment has not been recorded yet:"
+      : "Ini adalah pengingat otomatis dari sistem Rumah Sabilillah. Pembayaran sewa berikut belum tercatat:",
     [
-      period ? bullet(`Periode: ${period}`) : "",
-      bullet(`Jumlah: *${formatMoney(s.overdue)}*`),
-      s.openingOutstanding > 0 ? bullet(`Termasuk tunggakan sebelumnya: ${formatMoney(s.openingOutstanding)}`) : "",
+      period ? bullet(`${en ? "Period" : "Periode"}: ${period}`) : "",
+      bullet(`${en ? "Amount" : "Jumlah"}: *${formatMoney(s.overdue)}*`),
+      s.openingOutstanding > 0
+        ? bullet(`${en ? "Includes earlier arrears" : "Termasuk tunggakan sebelumnya"}: ${formatMoney(s.openingOutstanding)}`)
+        : "",
     ],
-    "Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.",
-    ["Jazakumullahu khairan.", SIGNATURE],
+    en
+      ? "If you have already paid, please send the transfer screenshot to this number, or ignore this message if you paid the management in cash."
+      : "Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.",
+    ["Jazakumullahu khairan.", signature(lang)],
   );
 }
 
 export function statusReplyText(renter: Renter, s: StatusResult, link: string): string {
-  return blocks(greeting(renter), [`Status sewa ${renter.nama}:`, ...statusSummaryLines(s)], `Detail: ${link}`, SIGNATURE);
+  const lang = langOf(renter);
+  return blocks(
+    greeting(renter),
+    [lang === "en" ? `Rent status for ${renter.nama}:` : `Status sewa ${renter.nama}:`, ...statusSummaryLines(s, lang)],
+    `${lang === "en" ? "Details" : "Detail"}: ${link}`,
+    signature(lang),
+  );
 }
 
-const FREQ_WORD: Record<Frequency, string> = {
-  mingguan: "mingguan (setiap minggu)",
-  "2-mingguan": "2 mingguan (setiap 2 minggu)",
-  bulanan: "bulanan (setiap bulan)",
+const FREQ_WORD: Record<Lang, Record<Frequency, string>> = {
+  id: {
+    mingguan: "mingguan (setiap minggu)",
+    "2-mingguan": "2 mingguan (setiap 2 minggu)",
+    bulanan: "bulanan (setiap bulan)",
+  },
+  en: {
+    mingguan: "weekly",
+    "2-mingguan": "fortnightly (every 2 weeks)",
+    bulanan: "monthly",
+  },
 };
 
 export function frequencyOptionsText(renter: Renter, current: Frequency): string {
+  const lang = langOf(renter);
+  if (lang === "en")
+    return blocks(
+      greeting(renter),
+      `Your current payment frequency: *${FREQ_WORD.en[current]}*.`,
+      ["To change it, type one of:", bullet("*frequency weekly*"), bullet("*frequency fortnightly*"), bullet("*frequency monthly*")],
+      "The change applies straight away, from the current period.",
+      signature(lang),
+    );
   return blocks(
     greeting(renter),
-    `Frekuensi bayar saat ini: *${FREQ_WORD[current]}*.`,
+    `Frekuensi bayar saat ini: *${FREQ_WORD.id[current]}*.`,
     ["Untuk mengganti, ketik salah satu:", bullet("*frekuensi mingguan*"), bullet("*frekuensi 2 mingguan*"), bullet("*frekuensi bulanan*")],
     "Perubahan berlaku segera, mulai dari periode yang sedang berjalan.",
-    SIGNATURE,
+    signature(lang),
   );
 }
 
 export function frequencyConfirmText(renter: Renter, from: Frequency, to: Frequency, after: StatusResult): string {
+  const lang = langOf(renter);
+  const en = lang === "en";
+  const paidUntilPrefix = bullet(STATUS_WORDS[lang].paidUntil);
   return blocks(
     greeting(renter),
-    `Frekuensi bayar akan diganti dari ${FREQ_WORD[from]} menjadi *${FREQ_WORD[to]}*, berlaku segera.`,
-    ["Setelah diganti:", ...statusSummaryLines(after).filter((l) => !l.startsWith(bullet("Lunas s/d")))],
-    "Balas *YA* untuk mengganti, atau *BATAL*.",
-    SIGNATURE,
+    en
+      ? `Your payment frequency will change from ${FREQ_WORD.en[from]} to *${FREQ_WORD.en[to]}*, starting now.`
+      : `Frekuensi bayar akan diganti dari ${FREQ_WORD.id[from]} menjadi *${FREQ_WORD.id[to]}*, berlaku segera.`,
+    [en ? "After the change:" : "Setelah diganti:", ...statusSummaryLines(after, lang).filter((l) => !l.startsWith(paidUntilPrefix))],
+    en ? "Reply *YES* to change it, or *CANCEL*." : "Balas *YA* untuk mengganti, atau *BATAL*.",
+    signature(lang),
   );
 }
 
 export function frequencyChangedText(renter: Renter, to: Frequency, after: StatusResult, link: string): string {
+  const lang = langOf(renter);
+  const en = lang === "en";
   return blocks(
     greeting(renter),
-    `Alhamdulillah, frekuensi bayar sudah diganti menjadi *${FREQ_WORD[to]}*.`,
-    ["Status sekarang:", ...statusSummaryLines(after)],
-    `Detail: ${link}`,
-    ["Jazakumullahu khairan.", SIGNATURE],
+    en
+      ? `Alhamdulillah, your payment frequency is now *${FREQ_WORD.en[to]}*.`
+      : `Alhamdulillah, frekuensi bayar sudah diganti menjadi *${FREQ_WORD.id[to]}*.`,
+    [en ? "Status now:" : "Status sekarang:", ...statusSummaryLines(after, lang)],
+    `${en ? "Details" : "Detail"}: ${link}`,
+    ["Jazakumullahu khairan.", signature(lang)],
   );
 }
 
+/** Short renter-facing texts in the renter's language. */
+export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | null | undefined) {
+  const lang = langOf(renter);
+  if (lang === "en")
+    return {
+      frequencyUnknown:
+        "Sorry, that frequency wasn't recognised. The options are *weekly*, *fortnightly* or *monthly* (e.g. frequency monthly).",
+      frequencySame: (f: Frequency) => `Your payment frequency is already ${FREQ_WORD.en[f]}. Nothing was changed.`,
+      frequencyCancelled: "OK, your payment frequency was not changed.",
+      frequencyMovedOut: "Your tenancy is marked as moved out, so the payment frequency can't be changed. Please contact the management.",
+      receivedProof: "Thank you, your proof of payment is being checked. We'll let you know once it's verified.",
+      unreadableProof:
+        "Sorry, that image couldn't be read as a transfer receipt. Please send a clearer photo/screenshot, or type the amount you transferred (e.g. 120).",
+      help: [
+        "Rumah Sabilillah automated service:",
+        "• Send a photo/screenshot of your transfer to record a payment.",
+        "• Type *status* to see your payment status.",
+        "• Type *frequency* to see or change how often you pay (weekly, fortnightly, monthly).",
+        "• Type *help* to see this message.",
+        "For anything else, please contact the management.",
+      ].join("\n"),
+      rejected: () =>
+        renter
+          ? [
+              greeting(renter),
+              "Sorry, we couldn't verify the proof of payment you sent. Please contact the management for more information.",
+              "Jazakumullahu khairan.",
+              SIGNATURE_EN,
+            ].join("\n")
+          : "",
+    };
+  return {
+    frequencyUnknown:
+      "Mohon maaf, pilihan frekuensi tidak dikenali. Pilihan yang tersedia: *mingguan*, *2 mingguan*, atau *bulanan* (contoh: frekuensi bulanan).",
+    frequencySame: (f: Frequency) => `Frekuensi bayar Anda sudah ${FREQ_WORD.id[f]}. Tidak ada yang diubah.`,
+    frequencyCancelled: "Baik, frekuensi bayar tidak diubah.",
+    frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
+    receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
+    unreadableProof:
+      "Mohon maaf, gambar tersebut belum dapat dibaca sebagai bukti transfer. Mohon kirim ulang foto/screenshot yang lebih jelas, atau ketik jumlah yang ditransfer (contoh: 120).",
+    help: [
+      "Layanan otomatis Rumah Sabilillah:",
+      "• Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
+      "• Ketik *status* untuk melihat status pembayaran.",
+      "• Ketik *frekuensi* untuk melihat atau mengganti frekuensi bayar (mingguan, 2 mingguan, bulanan).",
+      "• Ketik *bantuan* untuk melihat pesan ini.",
+      "Untuk hal lain, silakan hubungi pengurus.",
+    ].join("\n"),
+    rejected: () =>
+      renter
+        ? [
+            greeting(renter),
+            "Mohon maaf, bukti pembayaran yang dikirim belum dapat kami verifikasi. Mohon hubungi pengurus untuk informasi lebih lanjut.",
+            "Jazakumullahu khairan.",
+            SIGNATURE,
+          ].join("\n")
+        : "",
+  };
+}
+
 export const TEXT = {
-  frequencyUnknown: "Mohon maaf, pilihan frekuensi tidak dikenali. Pilihan yang tersedia: *mingguan*, *2 mingguan*, atau *bulanan* (contoh: frekuensi bulanan).",
-  frequencySame: (f: Frequency) => `Frekuensi bayar Anda sudah ${FREQ_WORD[f]}. Tidak ada yang diubah.`,
-  frequencyCancelled: "Baik, frekuensi bayar tidak diubah.",
-  frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
-  receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
-  unreadableProof:
-    "Mohon maaf, gambar tersebut belum dapat dibaca sebagai bukti transfer. Mohon kirim ulang foto/screenshot yang lebih jelas, atau ketik jumlah yang ditransfer (contoh: 120).",
-  unknownNumber: "Nomor ini belum terdaftar. Silakan hubungi pengurus.",
-  rejected: (r: Renter) =>
-    [greeting(r), "Mohon maaf, bukti pembayaran yang dikirim belum dapat kami verifikasi. Mohon hubungi pengurus untuk informasi lebih lanjut.", "Jazakumullahu khairan.", SIGNATURE].join("\n"),
-  renterHelp: [
-    "Layanan otomatis Rumah Sabilillah:",
-    "• Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
-    "• Ketik *status* untuk melihat status pembayaran.",
-    "• Ketik *frekuensi* untuk melihat atau mengganti frekuensi bayar (mingguan, 2 mingguan, bulanan).",
-    "• Ketik *bantuan* untuk melihat pesan ini.",
-    "Untuk hal lain, silakan hubungi pengurus.",
-  ].join("\n"),
+  /** Unknown numbers get both languages: we don't know who they are. */
+  unknownNumber:
+    "Nomor ini belum terdaftar. Silakan hubungi pengurus.\n\nThis number is not registered. Please contact the management.",
   adminHelp: [
     "Perintah admin:",
     "• *cash <nama> <jumlah>* — catat tunai hari ini (contoh: cash Ahmad 120)",

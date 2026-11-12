@@ -94,3 +94,18 @@ describe("parseModeSwitch", () => {
     expect(parseModeSwitch("mode penyewa sekarang")).toBeNull();
   });
 });
+
+describe("English renter commands", () => {
+  it("parses frequency in English", () => {
+    expect(parseCommand("frequency", today)).toEqual({ type: "frequency", value: null, given: "" });
+    expect(parseCommand("frequency monthly", today)).toMatchObject({ type: "frequency", value: "bulanan" });
+    expect(parseCommand("change frequency to fortnightly", today)).toMatchObject({ type: "frequency", value: "2-mingguan" });
+    expect(parseCommand("Frequency every week", today)).toMatchObject({ type: "frequency", value: "mingguan" });
+    expect(parseCommand("frequency every 2 weeks", today)).toMatchObject({ type: "frequency", value: "2-mingguan" });
+  });
+  it("understands yes / cancel / help", () => {
+    expect(parseCommand("Yes", today)).toEqual({ type: "yes" });
+    expect(parseCommand("cancel", today)).toEqual({ type: "no" });
+    expect(parseCommand("help", today)).toEqual({ type: "help" });
+  });
+});

@@ -2,7 +2,7 @@ import "server-only";
 import { computeStatus, describeCoverage, oldDebtStatus } from "./billing/engine";
 import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
-import { oldDebtReceiptText, receiptText, TEXT } from "./messages";
+import { oldDebtReceiptText, receiptText, renterText } from "./messages";
 import { regenerateRekap } from "./rekap";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
@@ -173,7 +173,7 @@ export async function rejectPayment(paymentId: string, note?: string): Promise<P
     status: "ditolak",
     catatan: [payment.catatan, note].filter(Boolean).join(" | "),
   });
-  const text = TEXT.rejected(renter);
+  const text = renterText(renter).rejected();
   const r = renter.no_wa ? await sendNotice(renter.no_wa, text) : { ok: false };
   await refreshRekap();
   return { payment: { ...payment, status: "ditolak" }, renter, receiptSent: r.ok, receiptText: text, oldDebtPart: 0 };

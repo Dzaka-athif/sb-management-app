@@ -30,6 +30,12 @@ export function RenterForm({ rooms, renter }: { rooms: Room[]; renter?: Renter }
         <RowField label="Nomor WhatsApp" optional hint="Format internasional, mis. 61412345678.">
           <input name="no_wa" inputMode="tel" defaultValue={renter?.no_wa} className={inputCls} />
         </RowField>
+        <RowField label="Bahasa pesan" hint="Bahasa pesan WhatsApp untuk penyewa ini (pengingat, kuitansi, status).">
+          <select name="bahasa" defaultValue={renter?.bahasa ?? "id"} className={selectCls}>
+            <option value="id">Bahasa Indonesia</option>
+            <option value="en">English</option>
+          </select>
+        </RowField>
       </RowSection>
 
       <RowSection title="Kamar & tarif">
