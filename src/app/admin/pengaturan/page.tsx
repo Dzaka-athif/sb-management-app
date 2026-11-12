@@ -69,6 +69,15 @@ async function Settings() {
             ok={env.adminPhones.length > 0}
             detail={env.adminPhones.length ? env.adminPhones.map((p) => `+${p}`).join(", ") : "ADMIN_PHONES"}
           />
+          <Row
+            label="Info pembayaran (tanpa persetujuan)"
+            ok={env.paymentNotifyPhones.length > 0}
+            detail={
+              env.paymentNotifyPhones.length
+                ? env.paymentNotifyPhones.map((p) => `+${p}`).join(", ")
+                : "PAYMENT_NOTIFY_PHONES (opsional)"
+            }
+          />
           <Row label="Pembaca bukti (Claude)" ok={!!env.anthropicApiKey} detail="ANTHROPIC_API_KEY" />
           <Row label="Penyimpanan bukti (Vercel Blob)" ok={!!env.blobToken} detail="BLOB_READ_WRITE_TOKEN (tanpa ini: file lokal)" />
           <Row label="Jadwal pengingat" ok={!!env.cronSecret} detail="CRON_SECRET" />

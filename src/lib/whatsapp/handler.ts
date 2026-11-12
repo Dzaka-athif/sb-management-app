@@ -21,7 +21,7 @@ import {
   TEXT,
 } from "../messages";
 import { approvePayment, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment } from "../payments";
-import { samePhone } from "../phone";
+import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
 import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
@@ -81,6 +81,14 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   void markRead(msg.id);
   const from = msg.from;
   if (isAdminPhone(from)) return handleAdminNumber(msg);
+  if (env.paymentNotifyPhones.includes(normalizePhone(from))) {
+    // Notify-only numbers (e.g. other pengurus): they can't approve or run commands.
+    await sendText(
+      from,
+      "Assalamu'alaikum. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang sudah dikonfirmasi. Persetujuan pembayaran dilakukan oleh admin.",
+    );
+    return;
+  }
 
   const snap = await readSnapshot();
   const renter = findRenterByPhone(snap, from);

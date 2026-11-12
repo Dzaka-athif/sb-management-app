@@ -1,11 +1,12 @@
 import "server-only";
-import { computeStatus, describeCoverage, oldDebtStatus } from "./billing/engine";
+import { computeStatus, describeCoverage, oldDebtStatus, type StatusResult } from "./billing/engine";
 import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
-import { langOf, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText } from "./messages";
+import { formatDate, formatMoney } from "./format";
+import { langOf, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText, statusSummaryLines } from "./messages";
 import { regenerateRekap } from "./rekap";
-import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter } from "./types";
+import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
 /**
@@ -66,6 +67,28 @@ async function sendReceipt(renter: Renter, payment: Payment, allPayments: Paymen
   return { text, sent };
 }
 
+/**
+ * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
+ * confirmed. Never throws: a failed notice must not undo an approval.
+ */
+async function notifyPaymentWatchers(renter: Renter, rooms: Room[], amount: number, payment: Payment, after: StatusResult) {
+  const phones = env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
+  if (!phones.length) return;
+  const room = rooms.find((r) => r.id === renter.kamar_id);
+  const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
+  const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
+  const status = statusSummaryLines(after).join("\n");
+  const text = ["💰 *Pembayaran diterima*", `Penyewa: ${who}`, `Jumlah: ${how}`, `Tanggal: ${formatDate(payment.tanggal_bayar)}`, "", status].join("\n");
+  const name = env.waTemplates.paymentInfo;
+  await Promise.all(
+    phones.map((p) =>
+      sendNotice(p, text, name ? { name, lang: "id", params: [who, how, formatDate(payment.tanggal_bayar)] } : null).catch((err) =>
+        console.error("payment notice failed", p, err),
+      ),
+    ),
+  );
+}
+
 async function refreshRekap() {
   try {
     await regenerateRekap();
@@ -106,6 +129,7 @@ export async function recordApprovedPayment(input: {
   });
   let receipt = { text: "", sent: false };
   if (input.sendReceipt !== false) receipt = await sendReceipt(renter, payment, snap.payments);
+  await notifyPaymentWatchers(renter, snap.rooms, payment.jumlah, payment, computeStatus(renter, [...snap.payments, payment], todaySydney()));
   await refreshRekap();
   return { payment, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: payment.untuk === "utang_lama" ? payment.jumlah : 0 };
 }
@@ -135,6 +159,8 @@ export async function approvePayment(paymentId: string, amount?: number, oldDebt
     const approved: Payment = { ...payment, jumlah: total, status: "disetujui", disetujui_pada: approvedAt, untuk: "utang_lama" };
     await updatePayment(payment.id, { jumlah: total, status: "disetujui", disetujui_pada: approvedAt, untuk: "utang_lama" });
     const receipt = await sendReceipt(renter, approved, snap.payments);
+    const others = snap.payments.filter((p) => p.id !== approved.id);
+    await notifyPaymentWatchers(renter, snap.rooms, total, approved, computeStatus(renter, [...others, approved], todaySydney()));
     await refreshRekap();
     return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: total };
   }
@@ -167,6 +193,14 @@ export async function approvePayment(paymentId: string, amount?: number, oldDebt
     });
   }
   const receipt = await sendReceipt(renter, approved, snap.payments, oldDebtPayment);
+  const others = snap.payments.filter((p) => p.id !== approved.id);
+  await notifyPaymentWatchers(
+    renter,
+    snap.rooms,
+    total,
+    approved,
+    computeStatus(renter, [...others, approved, ...(oldDebtPayment ? [oldDebtPayment] : [])], todaySydney()),
+  );
   await refreshRekap();
   return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: part };
 }

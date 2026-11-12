@@ -40,6 +40,7 @@ export const env = {
       reminder: pick(process.env.WA_TEMPLATE_PENGINGAT, "pengingat_sewa"),
       receipt: pick(process.env.WA_TEMPLATE_KUITANSI, "kuitansi_pembayaran"),
       adminPayment: pick(process.env.WA_TEMPLATE_ADMIN, "notifikasi_admin"),
+      paymentInfo: pick(process.env.WA_TEMPLATE_INFO_BAYAR, "info_pembayaran"),
     };
   },
   /** Who renters hand cash to (shown in the bot's help text). */
@@ -48,6 +49,16 @@ export const env = {
   },
   get adminPhones(): string[] {
     return (process.env.ADMIN_PHONES || "")
+      .split(",")
+      .map((p) => normalizePhone(p))
+      .filter(Boolean);
+  },
+  /**
+   * Numbers that only get a short "payment received" message once a payment is
+   * confirmed. No approval buttons, no admin commands (those are ADMIN_PHONES).
+   */
+  get paymentNotifyPhones(): string[] {
+    return (process.env.PAYMENT_NOTIFY_PHONES || "")
       .split(",")
       .map((p) => normalizePhone(p))
       .filter(Boolean);
