@@ -23,7 +23,7 @@ This section gives any developer or AI agent picking up the project the full hum
 2. The owner **often forgets to remind renters** when they're past due.
 3. More importantly, **reminding feels bad on both sides.** Many renters are elderly or more senior than the owner, and in Indonesian culture a younger person chasing an elder for money is uncomfortable and can feel disrespectful or hurtful.
 
-**The core idea.** Hand reminders to a **neutral WhatsApp bot**, so the reminder comes from "the system" and not from a younger person. This takes the emotion out of it for both sides. So the bot's tone must always be **polite, respectful, and religiously appropriate** (Assalamu'alaikum, Bapak/Ibu (Mr/Mrs), Jazakumullahu khairan (may Allah reward you), clearly labelled as an automatic message). It must never sound harsh or accusatory.
+**The core idea.** Hand reminders to a **neutral WhatsApp bot**, so the reminder comes from "the system" and not from a younger person. This takes the emotion out of it for both sides. So the bot's tone must always be **polite, respectful, and religiously appropriate** (Assalamualaikum wr wb, Bapak/Ibu (Mr/Mrs), Alhamdulillahi jazakumullohu khoiro (praise Allah, may Allah reward you), clearly labelled as an automatic message). It must never sound harsh or accusatory.
 
 **Transparency.** The organisation is community-run and trust-based. For now **everyone may see everyone's payment status** on the website: renters can check their own status easily and management can see the overview. Phone numbers and receipt screenshots stay private (admin only).
 
@@ -189,11 +189,11 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 - Before saving cash the bot confirms: *"Catat tunai $120 dari Ahmad Fauzi (SB7 – Kamar 2)? Balas YA."* (Record $120 cash from Ahmad Fauzi (SB7 – Room 2)? Reply YES.) Then it saves and sends the renter's receipt.
 
 ### 5.3 Receipt message to renter (example)
-> Assalamu'alaikum Bapak Ahmad,
+> Assalamualaikum wr wb, Bapak Ahmad,
 > Alhamdulillah, pembayaran sewa sebesar **$120** (tunai) telah diterima pada 8 Nov 2026.
 > Pembayaran ini menutupi: 9 Nov – 15 Nov (lunas), 16 Nov – 22 Nov (kurang $40).
 > Status: lunas s/d 15 Nov 2026.
-> Jazakumullahu khairan.
+> Alhamdulillahi jazakumullohu khoiro.
 > — Sistem Rumah Sabilillah (pesan otomatis)
 
 (English: payment of $120 cash received on 8 Nov 2026; it covers 9–15 Nov (paid) and 16–22 Nov ($40 short); status paid up to 15 Nov 2026. Final wording to be agreed; `sapaan` (Bapak/Ibu, Mr/Mrs) is a per-renter field.)
@@ -219,11 +219,11 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 - Every reminder is logged (`LogPengingat` tab), which also stops duplicates if the job runs twice.
 
 Example message (template, Indonesian):
-> Assalamu'alaikum Bapak Ahmad,
+> Assalamualaikum wr wb, Bapak Ahmad,
 > Ini adalah pengingat otomatis dari sistem Rumah Sabilillah.
 > Pembayaran sewa untuk periode **9 Nov – 22 Nov 2026** sebesar **$160** belum tercatat.
 > Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.
-> Jazakumullahu khairan.
+> Alhamdulillahi jazakumullohu khoiro.
 
 (English: an automatic reminder that rent for 9–22 Nov 2026, $160, hasn't been recorded yet; if already paid, please send the transfer proof to this number, or ignore this message if you paid cash to the management.)
 
