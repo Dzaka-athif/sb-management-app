@@ -13,19 +13,35 @@ function greeting(r: Pick<Renter, "sapaan" | "nama">): string {
   return `Assalamu'alaikum ${r.sapaan} ${first},`;
 }
 
+/** Bullet line for WhatsApp messages. */
+function bullet(text: string): string {
+  return `• ${text}`;
+}
+
+/** Status as bullet points: paid-up-to, overdue, credit, next bill, pending. */
 export function statusSummaryLines(s: StatusResult): string[] {
   const lines: string[] = [];
-  if (s.status === "keluar") lines.push("Status: sudah keluar.");
-  lines.push(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum ada"}`);
-  if (s.overdue > 0) lines.push(`Tunggakan: ${formatMoney(s.overdue)} (${s.overdueWeeks} minggu)`);
-  else lines.push("Tunggakan: tidak ada");
-  if (s.credit > 0) lines.push(`Kredit: ${formatMoney(s.credit)}`);
+  if (s.status === "keluar") lines.push(bullet("Status: sudah keluar"));
+  lines.push(bullet(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum ada"}`));
+  if (s.overdue > 0) lines.push(bullet(`Tunggakan: *${formatMoney(s.overdue)}* (${s.overdueWeeks} minggu)`));
+  else lines.push(bullet("Tunggakan: tidak ada"));
+  if (s.credit > 0) lines.push(bullet(`Kredit: ${formatMoney(s.credit)}`));
   if (s.nextDue && s.nextDue.remaining > 0)
     lines.push(
-      `Tagihan berikutnya: ${formatMoney(s.nextDue.remaining)} untuk ${formatRange(s.nextDue.start, s.nextDue.end)}, jatuh tempo ${formatDate(s.nextDue.dueDate)}`,
+      bullet(
+        `Tagihan berikutnya: ${formatMoney(s.nextDue.remaining)} untuk ${formatRange(s.nextDue.start, s.nextDue.end)}, jatuh tempo ${formatDate(s.nextDue.dueDate)}`,
+      ),
     );
-  if (s.pendingCount > 0) lines.push(`Menunggu verifikasi: ${formatMoney(s.pendingAmount)}`);
+  if (s.pendingCount > 0) lines.push(bullet(`Menunggu verifikasi: ${formatMoney(s.pendingAmount)}`));
   return lines;
+}
+
+/** Join message blocks with a blank line between them; empty blocks are dropped. */
+function blocks(...parts: (string | string[] | false | null | undefined)[]): string {
+  return parts
+    .map((p) => (Array.isArray(p) ? p.filter(Boolean).join("\n") : p || ""))
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function receiptText(
@@ -36,52 +52,42 @@ export function receiptText(
   coverage: Coverage,
   after: StatusResult,
 ): string {
-  const parts: string[] = [];
-  if (coverage.openingCovered > 0) parts.push(`tunggakan sebelumnya ${formatMoney(coverage.openingCovered)}`);
+  const covered: string[] = [];
+  if (coverage.openingCovered > 0) covered.push(bullet(`Tunggakan sebelumnya: ${formatMoney(coverage.openingCovered)}`));
   for (const w of coverage.weeks) {
-    parts.push(
-      `${formatRange(w.start, w.end)} (${w.state === "lunas" ? "lunas" : `kurang ${formatMoney(w.remaining)}`})`,
-    );
+    covered.push(bullet(`${formatRange(w.start, w.end)}: ${w.state === "lunas" ? "lunas" : `kurang ${formatMoney(w.remaining)}`}`));
   }
-  if (coverage.leftover > 0) parts.push(`sisa kredit ${formatMoney(coverage.leftover)}`);
-  return [
+  if (coverage.leftover > 0) covered.push(bullet(`Sisa kredit: ${formatMoney(coverage.leftover)}`));
+  return blocks(
     greeting(renter),
-    `Alhamdulillah, pembayaran sewa sebesar ${formatMoney(amount)} (${method}) telah diterima pada ${formatDate(paidOn)}.`,
-    parts.length ? `Pembayaran ini menutupi: ${parts.join(", ")}.` : "",
-    `Status: ${after.paidUntil ? `lunas s/d ${formatDate(after.paidUntil)}` : "belum lunas"}${after.overdue > 0 ? `, tunggakan ${formatMoney(after.overdue)}` : ""}.`,
-    "Jazakumullahu khairan.",
-    SIGNATURE,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+    covered.length ? ["Pembayaran ini menutupi:", ...covered] : null,
+    [
+      "Status sekarang:",
+      bullet(after.paidUntil ? `Lunas s/d: ${formatDate(after.paidUntil)}` : "Belum lunas"),
+      after.overdue > 0 ? bullet(`Tunggakan: ${formatMoney(after.overdue)}`) : "",
+    ],
+    ["Jazakumullahu khairan.", SIGNATURE],
+  );
 }
 
 export function reminderText(renter: Renter, s: StatusResult): string {
   const period = s.overdueRange ? formatRange(s.overdueRange.start, s.overdueRange.end, true) : null;
-  const what = period
-    ? `Pembayaran sewa untuk periode ${period} sebesar ${formatMoney(s.overdue)} belum tercatat.`
-    : `Pembayaran sewa sebesar ${formatMoney(s.overdue)} belum tercatat.`;
-  return [
+  return blocks(
     greeting(renter),
-    "Ini adalah pengingat otomatis dari sistem Rumah Sabilillah.",
-    what,
-    s.openingOutstanding > 0 ? `(Termasuk tunggakan sebelumnya ${formatMoney(s.openingOutstanding)}.)` : "",
+    "Ini adalah pengingat otomatis dari sistem Rumah Sabilillah. Pembayaran sewa berikut belum tercatat:",
+    [
+      period ? bullet(`Periode: ${period}`) : "",
+      bullet(`Jumlah: *${formatMoney(s.overdue)}*`),
+      s.openingOutstanding > 0 ? bullet(`Termasuk tunggakan sebelumnya: ${formatMoney(s.openingOutstanding)}`) : "",
+    ],
     "Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.",
-    "Jazakumullahu khairan.",
-    SIGNATURE,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    ["Jazakumullahu khairan.", SIGNATURE],
+  );
 }
 
 export function statusReplyText(renter: Renter, s: StatusResult, link: string): string {
-  return [
-    greeting(renter),
-    `Status sewa ${renter.nama}:`,
-    ...statusSummaryLines(s),
-    `Detail: ${link}`,
-    SIGNATURE,
-  ].join("\n");
+  return blocks(greeting(renter), [`Status sewa ${renter.nama}:`, ...statusSummaryLines(s)], `Detail: ${link}`, SIGNATURE);
 }
 
 const FREQ_WORD: Record<Frequency, string> = {
@@ -91,38 +97,33 @@ const FREQ_WORD: Record<Frequency, string> = {
 };
 
 export function frequencyOptionsText(renter: Renter, current: Frequency): string {
-  return [
+  return blocks(
     greeting(renter),
-    `Frekuensi bayar saat ini: ${FREQ_WORD[current]}.`,
-    "Untuk mengganti, ketik salah satu:",
-    "• *frekuensi mingguan*",
-    "• *frekuensi 2 mingguan*",
-    "• *frekuensi bulanan*",
+    `Frekuensi bayar saat ini: *${FREQ_WORD[current]}*.`,
+    ["Untuk mengganti, ketik salah satu:", bullet("*frekuensi mingguan*"), bullet("*frekuensi 2 mingguan*"), bullet("*frekuensi bulanan*")],
     "Perubahan berlaku segera, mulai dari periode yang sedang berjalan.",
     SIGNATURE,
-  ].join("\n");
+  );
 }
 
 export function frequencyConfirmText(renter: Renter, from: Frequency, to: Frequency, after: StatusResult): string {
-  return [
+  return blocks(
     greeting(renter),
-    `Frekuensi bayar akan diganti dari ${FREQ_WORD[from]} menjadi ${FREQ_WORD[to]}, berlaku segera.`,
-    "Setelah diganti:",
-    ...statusSummaryLines(after).filter((l) => !l.startsWith("Lunas s/d")),
+    `Frekuensi bayar akan diganti dari ${FREQ_WORD[from]} menjadi *${FREQ_WORD[to]}*, berlaku segera.`,
+    ["Setelah diganti:", ...statusSummaryLines(after).filter((l) => !l.startsWith(bullet("Lunas s/d")))],
     "Balas *YA* untuk mengganti, atau *BATAL*.",
     SIGNATURE,
-  ].join("\n");
+  );
 }
 
 export function frequencyChangedText(renter: Renter, to: Frequency, after: StatusResult, link: string): string {
-  return [
+  return blocks(
     greeting(renter),
-    `Alhamdulillah, frekuensi bayar sudah diganti menjadi ${FREQ_WORD[to]}.`,
-    ...statusSummaryLines(after),
+    `Alhamdulillah, frekuensi bayar sudah diganti menjadi *${FREQ_WORD[to]}*.`,
+    ["Status sekarang:", ...statusSummaryLines(after)],
     `Detail: ${link}`,
-    "Jazakumullahu khairan.",
-    SIGNATURE,
-  ].join("\n");
+    ["Jazakumullahu khairan.", SIGNATURE],
+  );
 }
 
 export const TEXT = {
