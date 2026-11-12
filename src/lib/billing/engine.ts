@@ -264,8 +264,14 @@ export function computeStatus(
   const creditCents = Math.max(0, paidCents - dueCents);
 
   // Paid-until: last week in the fully-paid prefix (FIFO makes it a prefix).
+  // Billing starts at mulai_tagih, so with no opening debt left everything
+  // before it is settled: go-live renters are paid up to the Sunday before
+  // (§9), new renters' free days count too. Not shown if that Sunday is before
+  // the move-in date (nothing has been paid yet).
   let paidUntil: DateStr | null = null;
   if (openingPaidCents >= openingCents) {
+    const beforeBilling = addDays(renter.mulai_tagih, -1);
+    if (beforeBilling >= renter.tanggal_masuk) paidUntil = beforeBilling;
     for (const w of weeks) {
       if (w.state !== "lunas") break;
       paidUntil = w.end;

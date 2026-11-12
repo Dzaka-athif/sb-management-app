@@ -375,3 +375,4 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Cancelling a mistaken payment** in the admin area sets it to `ditolak` with a note, instead of deleting the row.
 - **Renters can change their own payment frequency** over WhatsApp (`frekuensi …`), with a YA confirmation; it applies immediately (§4.3). The admin form has a matching "Berlaku segera" checkbox (added 2026-11-12).
 - **One number can be admin and renter** (for testing, or an admin who rents a room): `mode penyewa` / `mode admin` switches the bot side (§5.2, added 2026-11-12).
+- **"Lunas s/d" before the first payment** is the Sunday before `mulai_tagih` (go-live renters, and new renters' free days), unless opening debt is unpaid or that Sunday is before the move-in date (added 2026-11-12).

@@ -111,13 +111,32 @@ describe("monthly frequency", () => {
   });
 });
 
+describe("paid-until before any payment", () => {
+  it("go-live renter is paid up to the Sunday before mulai_tagih", () => {
+    const r = renter({ tanggal_masuk: "2024-03-01", mulai_tagih: "2026-11-02", frekuensi: "2-mingguan" });
+    const s = computeStatus(r, [], "2026-11-12");
+    expect(s.status).toBe("lunas");
+    expect(s.paidUntil).toBe("2026-11-01");
+  });
+
+  it("is empty when billing starts on the move-in day", () => {
+    const r = renter({ tanggal_masuk: "2026-11-02", mulai_tagih: "2026-11-02" });
+    expect(computeStatus(r, [], "2026-11-12").paidUntil).toBeNull();
+  });
+
+  it("is empty while opening debt is unpaid", () => {
+    const r = renter({ tanggal_masuk: "2024-03-01", mulai_tagih: "2026-11-02", saldo_awal: -100 });
+    expect(computeStatus(r, [], "2026-11-05").paidUntil).toBeNull();
+  });
+});
+
 describe("partial payments and credit (§4.4)", () => {
   it("applies FIFO: $40 then $120", () => {
     const today = "2026-11-24";
     const s1 = computeStatus(renter(), [pay(40)], today);
     expect(s1.weeks[0]).toMatchObject({ start: "2026-11-09", paid: 40, state: "sebagian" });
     expect(s1.overdue).toBe(120); // 160 due − 40
-    expect(s1.paidUntil).toBeNull();
+    expect(s1.paidUntil).toBe("2026-11-08"); // free days before billing started
 
     const s2 = computeStatus(renter(), [pay(40), pay(120)], today);
     expect(s2.weeks[0].state).toBe("lunas");
