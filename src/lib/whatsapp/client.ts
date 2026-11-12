@@ -53,34 +53,51 @@ export async function sendText(to: string, body: string): Promise<SendResult> {
   return r;
 }
 
-/** Approved template message (needed outside the 24-hour window). */
-export async function sendTemplate(to: string, name: string, params: string[]): Promise<SendResult> {
+/** An approved template to fall back to: name, language ("id" / "en") and its {{1}}, {{2}}… values. */
+export interface TemplateFallback {
+  name: string;
+  lang: "id" | "en";
+  params: string[];
+}
+
+/** Template parameters may not contain newlines, tabs or long runs of spaces. */
+function templateParam(text: string): string {
+  return text.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 1000) || "-";
+}
+
+/** Approved template message (works outside the 24-hour window). */
+export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
   const r = await post({
     to,
     type: "template",
     template: {
-      name,
-      language: { code: env.waTemplates.language },
-      components: params.length
-        ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text: text.replace(/\n+/g, " ").slice(0, 1000) })) }]
+      name: t.name,
+      language: { code: t.lang },
+      components: t.params.length
+        ? [{ type: "body", parameters: t.params.map((text) => ({ type: "text", text: templateParam(text) })) }]
         : [],
     },
   });
-  await logOut(to, `template:${name}`, params.join(" | "), r);
+  await logOut(to, `template:${t.name}`, t.params.join(" | "), r);
   return r;
 }
 
+/** Meta's "re-engagement / outside the 24-hour window" errors. */
 const OUTSIDE_WINDOW_CODES = new Set([131047, 131026]);
 
+export function isOutsideWindow(r: SendResult): boolean {
+  return !r.ok && r.code !== undefined && OUTSIDE_WINDOW_CODES.has(r.code);
+}
+
 /**
- * Business-initiated message: try free-form text first; if Meta refuses it
- * because the 24-hour window is closed and a template is configured, send the
- * template with the full text as its single body parameter.
+ * Business-initiated message: send the full text first (free inside the
+ * 24-hour window); if Meta refuses it because the window is closed, send the
+ * approved template instead (when one is given).
  */
-export async function sendNotice(to: string, body: string, template = env.waTemplates.notice): Promise<SendResult> {
+export async function sendNotice(to: string, body: string, fallback?: TemplateFallback | null): Promise<SendResult> {
   const r = await sendText(to, body);
-  if (r.ok || !template || (r.code !== undefined && !OUTSIDE_WINDOW_CODES.has(r.code))) return r;
-  return sendTemplate(to, template, [body]);
+  if (r.ok || !fallback || !fallback.name || !isOutsideWindow(r)) return r;
+  return sendTemplate(to, fallback);
 }
 
 // ---------- Media & interactive messages ----------

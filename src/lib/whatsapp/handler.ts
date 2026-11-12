@@ -25,7 +25,7 @@ import { samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type Renter, type Room, type Snapshot } from "../types";
 import { parseAmount, parseCommand, parseModeSwitch, type Command } from "./commands";
-import { downloadMedia, markRead, sendButtons, sendNotice, sendText, uploadMedia } from "./client";
+import { downloadMedia, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
 
 /** Subset of the Cloud API webhook message object that the bot uses. */
 export interface IncomingMessage {
@@ -483,7 +483,19 @@ async function createPendingPayment(input: {
     { id: `edit:${payment.id}`, title: "Ubah jumlah" },
     { id: `reject:${payment.id}`, title: "Tolak" },
   ];
-  await Promise.all(env.adminPhones.map((p) => sendButtons(p, lines.join("\n"), buttons, mediaId ?? undefined)));
+  await Promise.all(
+    env.adminPhones.map(async (p) => {
+      const r = await sendButtons(p, lines.join("\n"), buttons, mediaId ?? undefined);
+      // Admin hasn't messaged the bot in 24 hours: send the approved alert template instead.
+      if (isOutsideWindow(r) && env.waTemplates.adminPayment) {
+        await sendTemplate(p, {
+          name: env.waTemplates.adminPayment,
+          lang: "id",
+          params: [`${renter.nama} (${roomLabel(snap, renter)})`, amount > 0 ? formatMoney(amount) : "belum terbaca", formatDate(date)],
+        });
+      }
+    }),
+  );
   return payment;
 }
 

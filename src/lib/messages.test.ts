@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeStatus } from "./billing/engine";
-import { reminderText, renterText, statusReplyText } from "./messages";
+import { receiptTemplateParams, reminderTemplateParams, reminderText, renterText, statusReplyText } from "./messages";
 import { fxPayment, fxRenter } from "./test-fixtures";
 
 describe("renter message language", () => {
@@ -26,5 +26,26 @@ describe("renter message language", () => {
     expect(status).toContain("Assalamu'alaikum Mbak Ratna,");
     expect(status).toContain("Tunggakan:");
     expect(status).toMatch(/Des 2026/);
+  });
+});
+
+describe("template parameters", () => {
+  it("builds reminder values in the renter's language", () => {
+    const en = fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" });
+    const s = computeStatus(en, [], "2026-11-24");
+    expect(reminderTemplateParams(en, s)).toEqual(["Brother Omar", "9 Nov – 22 Nov 2026", "$160"]);
+    const id = fxRenter({ nama: "Ratna Sari", sapaan: "Mbak" });
+    expect(reminderTemplateParams(id, computeStatus(id, [], "2026-11-24"))[0]).toBe("Mbak Ratna");
+  });
+
+  it("builds a one-line receipt status", () => {
+    const r = fxRenter({ sapaan: "Mbak", nama: "Ratna", utang_lama: 200 });
+    const after = computeStatus(r, [fxPayment(r.id, 80, "2026-11-12")], "2026-11-17");
+    expect(receiptTemplateParams(r, 80, "transfer", "2026-11-12", after, false)).toEqual([
+      "Mbak Ratna",
+      "$80 (transfer)",
+      "12 Nov 2026",
+      "lunas s/d 15 Nov 2026, tunggakan lama $200",
+    ]);
   });
 });

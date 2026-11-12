@@ -2,7 +2,8 @@ import "server-only";
 import { computeStatus, describeCoverage, oldDebtStatus } from "./billing/engine";
 import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
-import { oldDebtReceiptText, receiptText, renterText } from "./messages";
+import { env } from "./env";
+import { langOf, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText } from "./messages";
 import { regenerateRekap } from "./rekap";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
@@ -51,7 +52,15 @@ async function sendReceipt(renter: Renter, payment: Payment, allPayments: Paymen
         );
   let sent = false;
   if (renter.no_wa) {
-    const r = await sendNotice(renter.no_wa, text);
+    const total = payment.jumlah + (oldDebtPayment?.jumlah ?? 0);
+    const fallback = env.waTemplates.receipt
+      ? {
+          name: env.waTemplates.receipt,
+          lang: langOf(renter),
+          params: receiptTemplateParams(renter, total, payment.metode, payment.tanggal_bayar, after, payment.untuk === "utang_lama"),
+        }
+      : null;
+    const r = await sendNotice(renter.no_wa, text, fallback);
     sent = r.ok;
   }
   return { text, sent };

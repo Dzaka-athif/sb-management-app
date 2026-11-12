@@ -321,7 +321,7 @@ Importing full past payment history is optional (Q3); opening balances are enoug
 ### Environment variables
 `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `ADMIN_PHONES`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `PUBLIC_BASE_URL`
 
-Optional: `WA_TEMPLATE_PENGINGAT`, `WA_TEMPLATE_PEMBERITAHUAN`, `WA_TEMPLATE_LANG` (approved template names for messages outside the 24-hour window). See `.env.example`.
+Optional: `WA_TEMPLATE_PENGINGAT`, `WA_TEMPLATE_KUITANSI`, `WA_TEMPLATE_ADMIN` (approved template names for messages outside the 24-hour window; default `pengingat_sewa`, `kuitansi_pembayaran`, `notifikasi_admin`, "-" disables one). See `.env.example`.
 
 ### Expected running cost
 - Vercel Hobby, Google Sheets, Vercel Blob (small): **$0**
@@ -371,7 +371,7 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Status precedence:** Keluar > Menunggu verifikasi > Terlambat > Lunas.
 - **Move-out with a future date** keeps the renter `aktif` until that date. After it, they are treated as moved out automatically.
 - **Screenshots** are stored in a *private* Vercel Blob store. Admins see them through an authenticated route, and the bot re-uploads them to WhatsApp for the admin approval message. No public links.
-- **Messages outside the 24-hour window:** the bot first tries a normal text. If Meta refuses it and a template is configured, it sends the template with the text as its single parameter.
+- **Messages outside the 24-hour window** (updated 2026-11-12): the bot first sends the normal text. If Meta refuses it because the window is closed, it sends an approved Utility template with separate values: `pengingat_sewa` (id + en: name, period, amount) for reminders, `kuitansi_pembayaran` (id + en: name, amount + method, date, one-line status) for receipts, and `notifikasi_admin` (id: renter, amount, transfer date) instead of the approval message with buttons. Template texts live in WhatsApp Manager; keep the {{n}} order in sync with `src/lib/messages.ts`.
 - **Duplicate detection** stores `hash:` / `ref:` markers in the payment's `catatan` column. Don't remove them when editing.
 - **`status <nama>` with several matches** returns up to 3 status blocks. Numbered pick-lists are only used for `cash`.
 - **Cancelling a mistaken payment** in the admin area sets it to `ditolak` with a note, instead of deleting the row.

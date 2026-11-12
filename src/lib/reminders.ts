@@ -1,14 +1,21 @@
 import "server-only";
-import { computeStatus } from "./billing/engine";
+import { computeStatus, type StatusResult } from "./billing/engine";
 import { type DateStr, todaySydney } from "./dates";
 import { addReminderLog, readReminderLogs, readSnapshot } from "./db/store";
 import { env } from "./env";
 import { formatRange } from "./format";
-import { reminderText } from "./messages";
+import { langOf, reminderTemplateParams, reminderText } from "./messages";
 import { adminDigestText, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
+import type { Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
 export { adminDigestText, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
+
+/** The approved reminder template, used when the renter's 24-hour window is closed. */
+function reminderFallback(renter: Renter, status: StatusResult) {
+  const name = env.waTemplates.reminder;
+  return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status) } : null;
+}
 
 export interface ReminderJobSummary {
   date: DateStr;
@@ -34,7 +41,7 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
     let ok = false;
     let error = "";
     try {
-      const r = await sendNotice(item.renter.no_wa, text, env.waTemplates.reminder || undefined);
+      const r = await sendNotice(item.renter.no_wa, text, reminderFallback(item.renter, item.status));
       ok = r.ok;
       error = r.error ?? "";
     } catch (err) {
@@ -109,7 +116,7 @@ export async function sendReminderNow(renterId: string): Promise<{ ok: boolean; 
   let ok = false;
   let error = "";
   try {
-    const r = await sendNotice(renter.no_wa, reminderText(renter, status), env.waTemplates.reminder || undefined);
+    const r = await sendNotice(renter.no_wa, reminderText(renter, status), reminderFallback(renter, status));
     ok = r.ok;
     error = r.error ?? "";
   } catch (err) {

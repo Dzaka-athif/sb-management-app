@@ -416,3 +416,55 @@ export const TEXT = {
     "• *bantuan* — daftar perintah",
   ].join("\n"),
 };
+
+// ---------------------------------------------------------------------------
+// Values for the approved templates (sent when the 24-hour window is closed).
+// Template texts live in WhatsApp Manager; keep the {{n}} order in sync.
+
+/** "Mbak Ratna" / "Brother Omar": the {{1}} after "Assalamu'alaikum". */
+export function greetingName(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
+  const first = r.nama.split(/\s+/)[0];
+  if (langOf(r) === "en") {
+    const title = englishTitle(r.sapaan);
+    return title ? `${title} ${first}` : first;
+  }
+  return `${r.sapaan} ${first}`;
+}
+
+/** pengingat_sewa: {{1}} name, {{2}} period, {{3}} amount. */
+export function reminderTemplateParams(renter: Renter, s: StatusResult): string[] {
+  const lang = langOf(renter);
+  const period = s.overdueRange
+    ? formatRange(s.overdueRange.start, s.overdueRange.end, true, lang)
+    : lang === "en"
+      ? "earlier arrears"
+      : "tunggakan sebelumnya";
+  return [greetingName(renter), period, formatMoney(s.overdue)];
+}
+
+/**
+ * kuitansi_pembayaran: {{1}} name, {{2}} amount + method, {{3}} date,
+ * {{4}} one-line status ("paid up to 22 Nov 2026" / "lunas s/d …, sisa tunggakan lama $160").
+ */
+export function receiptTemplateParams(
+  renter: Renter,
+  amount: number,
+  method: PaymentMethod,
+  paidOn: string,
+  after: StatusResult,
+  forOldDebt: boolean,
+): string[] {
+  const lang = langOf(renter);
+  const en = lang === "en";
+  const old = after.oldDebt?.remaining ?? 0;
+  const parts: string[] = [];
+  if (forOldDebt) {
+    parts.push(old > 0 ? `${en ? "old arrears remaining" : "sisa tunggakan lama"} ${formatMoney(old)}` : en ? "old arrears paid off" : "tunggakan lama lunas");
+  } else {
+    parts.push(after.paidUntil ? `${en ? "paid up to" : "lunas s/d"} ${formatDate(after.paidUntil, lang)}` : en ? "not yet paid" : "belum lunas");
+    if (after.overdue > 0) parts.push(`${en ? "overdue" : "tunggakan"} ${formatMoney(after.overdue)}`);
+    if (old > 0) parts.push(`${en ? "old arrears" : "tunggakan lama"} ${formatMoney(old)}`);
+  }
+  const what = forOldDebt ? (en ? ", old arrears" : ", tunggakan lama") : "";
+  return [greetingName(renter), `${formatMoney(amount)} (${methodWord(method, lang)}${what})`, formatDate(paidOn, lang), parts.join(", ")];
+}

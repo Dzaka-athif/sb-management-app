@@ -28,12 +28,18 @@ export const env = {
   get waEnabled() {
     return !!(this.waAccessToken && this.waPhoneNumberId);
   },
-  /** Optional approved template names for messages sent outside the 24-hour window. */
+  /**
+   * Approved WhatsApp templates used when the 24-hour window is closed (§3.2).
+   * Defaults match the templates created in WhatsApp Manager; set a variable to
+   * "-" to turn one off. Each exists in Indonesian ("id") and, for renters,
+   * English ("en").
+   */
   get waTemplates() {
+    const pick = (v: string | undefined, d: string) => (v === "-" ? "" : v || d);
     return {
-      reminder: process.env.WA_TEMPLATE_PENGINGAT || "",
-      notice: process.env.WA_TEMPLATE_PEMBERITAHUAN || "",
-      language: process.env.WA_TEMPLATE_LANG || "id",
+      reminder: pick(process.env.WA_TEMPLATE_PENGINGAT, "pengingat_sewa"),
+      receipt: pick(process.env.WA_TEMPLATE_KUITANSI, "kuitansi_pembayaran"),
+      adminPayment: pick(process.env.WA_TEMPLATE_ADMIN, "notifikasi_admin"),
     };
   },
   get adminPhones(): string[] {

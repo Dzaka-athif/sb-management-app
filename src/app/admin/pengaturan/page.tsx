@@ -74,8 +74,8 @@ async function Settings() {
           <Row label="Jadwal pengingat" ok={!!env.cronSecret} detail="CRON_SECRET" />
           <Row
             label="Template pesan di luar 24 jam"
-            ok={!!env.waTemplates.reminder && !!env.waTemplates.notice}
-            detail="WA_TEMPLATE_PENGINGAT, WA_TEMPLATE_PEMBERITAHUAN (diperlukan untuk produksi)"
+            ok={!!env.waTemplates.reminder && !!env.waTemplates.receipt && !!env.waTemplates.adminPayment}
+            detail={`${env.waTemplates.reminder || "-"}, ${env.waTemplates.receipt || "-"}, ${env.waTemplates.adminPayment || "-"} (harus disetujui di WhatsApp Manager)`}
           />
           <Row label="Alamat website" ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
