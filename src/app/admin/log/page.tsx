@@ -80,9 +80,9 @@ async function Logs() {
           </Card>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
-            {threads.map((t, i) => (
+            {threads.map((t) => (
               <li key={t.phone}>
-                <Thread thread={t} open={i === 0} />
+                <Thread thread={t} />
               </li>
             ))}
           </ul>
@@ -92,11 +92,12 @@ async function Logs() {
   );
 }
 
-function Thread({ thread: t, open }: { thread: WaThread; open: boolean }) {
+/** One person's chat, collapsed until tapped. */
+function Thread({ thread: t }: { thread: WaThread }) {
   const title = t.names.length ? t.names.join(" / ") : "Nomor tidak dikenal";
   const last = t.messages[t.messages.length - 1];
   return (
-    <details open={open} className="group">
+    <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-paper/60 sm:px-5">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
