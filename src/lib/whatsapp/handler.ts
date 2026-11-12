@@ -20,7 +20,7 @@ import {
   renterText,
   TEXT,
 } from "../messages";
-import { approvePayment, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment } from "../payments";
+import { approvePayment, correctApprovedAmount, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment, type PaymentOutcome } from "../payments";
 import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
@@ -211,7 +211,7 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
       await sendText(msg.from, renterText(renter, env.cashRecipient).cashHowTo);
       return;
     }
-    await createPendingPayment({
+    const { outcome } = await createPendingPayment({
       renter,
       snap,
       amount: cash.amount,
@@ -223,7 +223,8 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
       note: cash.oldDebt ? `${OLD_DEBT_MARKER}${cash.amount}` : "",
       method: "tunai",
     });
-    await sendText(msg.from, renterText(renter, env.cashRecipient).cashReported(formatMoney(cash.amount)));
+    // Recorded straight away → the receipt already went out.
+    if (!outcome) await sendText(msg.from, renterText(renter, env.cashRecipient).cashReported(formatMoney(cash.amount)));
     return;
   }
 
@@ -232,7 +233,7 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
 
   if ((cmd.type === "number" || cmd.type === "amount") && session?.kind === "awaiting_amount") {
     await clearBotSession(msg.from);
-    await createPendingPayment({
+    const { outcome } = await createPendingPayment({
       renter,
       snap,
       amount: cmd.value,
@@ -243,7 +244,7 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
       adminImage: null,
       note: "jumlah diketik penyewa",
     });
-    await sendText(msg.from, renterText(renter, env.cashRecipient).receivedProof);
+    if (!outcome) await sendText(msg.from, renterText(renter, env.cashRecipient).receivedProof);
     return;
   }
 
@@ -460,7 +461,7 @@ async function createPendingPayment(input: {
   note: string;
   /** "tunai" when the renter reports a cash payment (no screenshot). */
   method?: PaymentMethod;
-}): Promise<Payment> {
+}): Promise<{ payment: Payment; outcome: PaymentOutcome | null }> {
   const { renter, snap, amount, date, buktiUrl, hash, reading } = input;
   const reference = reading?.reference ?? null;
   const duplicate = findDuplicate(snap, renter.id, hash, amount, date, reference);
@@ -490,21 +491,47 @@ async function createPendingPayment(input: {
     untuk: "sewa",
   });
 
+  // Payments are recorded right away so the renter gets a receipt; the admin
+  // can still change the amount or cancel. Only unknown amounts and likely
+  // duplicates wait for the admin.
+  let outcome: PaymentOutcome | null = null;
+  if (amount > 0 && !duplicate) {
+    try {
+      outcome = await approvePayment(payment.id);
+    } catch (err) {
+      console.error("auto-approve failed", err);
+    }
+  }
+
   const lines = [
-    input.method === "tunai" ? "💵 *Laporan bayar tunai*" : "🧾 *Bukti transfer baru*",
+    outcome
+      ? input.method === "tunai"
+        ? "💵 *Bayar tunai, otomatis dicatat*"
+        : "🧾 *Bukti transfer, otomatis dicatat*"
+      : input.method === "tunai"
+        ? "💵 *Laporan bayar tunai*"
+        : "🧾 *Bukti transfer baru*",
     `Penyewa: ${renter.nama} (${roomLabel(snap, renter)})`,
     reading
       ? `Jumlah (AI): ${reading.amount !== null ? formatMoney(reading.amount) : "tidak terbaca"}${reading.amount !== null ? ` (keyakinan ${Math.round(reading.confidence * 100)}%)` : ""}`
       : `Jumlah (diketik penyewa): ${formatMoney(amount)}`,
-    input.method === "tunai" ? "Penyewa melaporkan sudah menyerahkan uang tunai. *Setujui* hanya jika uangnya sudah diterima." : "",
+    input.method === "tunai"
+      ? outcome
+        ? "Penyewa melaporkan sudah menyerahkan uang tunai. Tekan *Batalkan* jika uangnya belum diterima."
+        : "Penyewa melaporkan sudah menyerahkan uang tunai. *Setujui* hanya jika uangnya sudah diterima."
+      : "",
     input.method === "tunai" && input.note.startsWith(OLD_DEBT_MARKER) ? "Menurut penyewa: untuk *tunggakan lama*." : "",
     reading?.date ? `Tanggal (AI): ${formatDate(reading.date)}` : `Tanggal: ${formatDate(date)}`,
     reading?.senderName ? `Pengirim: ${reading.senderName}` : "",
     reading?.recipientName ? `Penerima: ${reading.recipientName}` : "",
     reference ? `Referensi: ${reference}` : "",
     duplicate ? `⚠️ Kemungkinan duplikat dari pembayaran ${duplicate.id} (${formatMoney(duplicate.jumlah)}, ${duplicate.status})` : "",
-    amount <= 0 ? "Jumlah belum diketahui — pilih *Ubah jumlah*." : `Dicatat: ${formatMoney(amount)}`,
-    splitLine(amount, reading),
+    outcome
+      ? `✅ Dicatat: ${approvedSummary(outcome)}${outcome.oldDebtPart > 0 && reading?.splitReason ? ` (saran AI: ${reading.splitReason})` : ""}. ${outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."}`
+      : amount <= 0
+        ? "Jumlah belum diketahui — pilih *Ubah jumlah*."
+        : `Dicatat: ${formatMoney(amount)}`,
+    outcome ? "Salah? Tekan *Ubah jumlah* atau *Batalkan* (penyewa diminta kirim ulang bukti)." : splitLine(amount, reading),
     `ID: ${payment.id}`,
     input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
   ].filter(Boolean);
@@ -513,11 +540,16 @@ async function createPendingPayment(input: {
   if (input.adminImage) mediaId = await uploadMedia(input.adminImage.bytes, input.adminImage.mime);
   if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/admin`);
 
-  const buttons = [
-    { id: `approve:${payment.id}`, title: "Setujui" },
-    { id: `edit:${payment.id}`, title: "Ubah jumlah" },
-    { id: `reject:${payment.id}`, title: "Tolak" },
-  ];
+  const buttons = outcome
+    ? [
+        { id: `edit:${payment.id}`, title: "Ubah jumlah" },
+        { id: `reject:${payment.id}`, title: "Batalkan" },
+      ]
+    : [
+        { id: `approve:${payment.id}`, title: "Setujui" },
+        { id: `edit:${payment.id}`, title: "Ubah jumlah" },
+        { id: `reject:${payment.id}`, title: "Tolak" },
+      ];
   await Promise.all(
     env.adminPhones.map(async (p) => {
       const r = await sendButtons(p, lines.join("\n"), buttons, mediaId ?? undefined);
@@ -531,7 +563,7 @@ async function createPendingPayment(input: {
       }
     }),
   );
-  return payment;
+  return { payment, outcome };
 }
 
 // ---------------------------------------------------------------------------
@@ -633,12 +665,14 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
     case "edit_amount": {
       if (cmd.type === "no") {
         await clearBotSession(from);
-        await sendText(from, "Dibatalkan. Pembayaran masih menunggu verifikasi.");
+        await sendText(from, "Baik, jumlahnya tidak diubah.");
         return true;
       }
       if (cmd.type !== "number" && cmd.type !== "amount") break;
       await clearBotSession(from);
-      await doApprove(from, session.paymentId, cmd.value);
+      const current = (await readSnapshot()).payments.find((x) => x.id === session.paymentId);
+      if (current?.status === "disetujui") await doCorrect(from, session.paymentId, cmd.value);
+      else await doApprove(from, session.paymentId, cmd.value);
       return true;
     }
   }
@@ -723,11 +757,17 @@ async function handleAdminButton(from: string, buttonId: string) {
   }
   if (action === "reject") {
     try {
-      const outcome = await rejectPayment(paymentId, "ditolak via WhatsApp");
+      const before = (await readSnapshot()).payments.find((x) => x.id === paymentId);
+      const wasApproved = before?.status === "disetujui";
+      const outcome = await rejectPayment(paymentId, wasApproved ? "dibatalkan via WhatsApp" : "ditolak via WhatsApp");
       await sendText(
         from,
-        `❌ Ditolak: ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama}. ` +
-          (outcome.receiptSent ? "Penyewa sudah diberi tahu." : "⚠️ Pemberitahuan ke penyewa gagal terkirim."),
+        `❌ ${wasApproved ? "Dibatalkan" : "Ditolak"}: ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama}. ` +
+          (outcome.receiptSent
+            ? wasApproved
+              ? "Penyewa sudah diminta mengirim ulang bukti."
+              : "Penyewa sudah diberi tahu."
+            : "⚠️ Pemberitahuan ke penyewa gagal terkirim."),
       );
     } catch (err) {
       await sendText(from, `Tidak bisa menolak ${paymentId}: ${(err as Error).message}`);
@@ -753,6 +793,19 @@ async function doApprove(from: string, paymentId: string, amount?: number) {
     );
   } catch (err) {
     await sendText(from, `Tidak bisa menyetujui ${paymentId}: ${(err as Error).message}`);
+  }
+}
+
+async function doCorrect(from: string, paymentId: string, amount: number) {
+  try {
+    const outcome = await correctApprovedAmount(paymentId, amount);
+    await sendText(
+      from,
+      `✏️ Jumlah diubah: ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama}. ` +
+        (outcome.receiptSent ? "Kwitansi baru sudah dikirim ke penyewa." : "⚠️ Kwitansi baru gagal dikirim ke penyewa."),
+    );
+  } catch (err) {
+    await sendText(from, `Tidak bisa mengubah ${paymentId}: ${(err as Error).message}`);
   }
 }
 

@@ -67,6 +67,24 @@ async function sendReceipt(renter: Renter, payment: Payment, allPayments: Paymen
   return { text, sent };
 }
 
+/** Tell the notify-only numbers a payment they heard about was cancelled. Never throws. */
+async function notifyPaymentCancelled(renter: Renter, rooms: Room[], amount: number, payment: Payment) {
+  if (isTestRenter(renter)) return;
+  const phones = env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
+  if (!phones.length) return;
+  const room = rooms.find((r) => r.id === renter.kamar_id);
+  const text = [
+    "⚠️ *Pembayaran dibatalkan*",
+    `Penyewa: ${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`,
+    `Jumlah: ${formatMoney(amount)} (${payment.metode})`,
+    `Tanggal bayar: ${formatDate(payment.tanggal_bayar)}`,
+    "Pembayaran ini sebelumnya diberitahukan, tetapi dibatalkan admin karena belum terverifikasi.",
+  ].join("\n");
+  await Promise.all(
+    phones.map((p) => sendNotice(p, text).catch((err) => console.error("payment cancel notice failed", err))),
+  );
+}
+
 /** Test renters ("… (uji coba)") never reach the notify-only numbers. */
 export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
   return /uji coba/i.test(renter.nama);
@@ -211,21 +229,63 @@ export async function approvePayment(paymentId: string, amount?: number, oldDebt
   return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: part };
 }
 
+/**
+ * Reject a pending payment, or cancel one that was already approved (payments
+ * from WhatsApp are approved automatically; the admin can still cancel them).
+ * Cancelling also cancels the old-debt part split off from it, tells the
+ * renter to resend the proof, and corrects the notify-only numbers.
+ */
 export async function rejectPayment(paymentId: string, note?: string): Promise<PaymentOutcome> {
   const snap = await readSnapshot();
   const payment = snap.payments.find((p) => p.id === paymentId);
   if (!payment) throw new Error("Pembayaran tidak ditemukan");
-  if (payment.status !== "menunggu") throw new Error(`Pembayaran sudah ${payment.status}`);
+  if (payment.status === "ditolak") throw new Error("Pembayaran sudah ditolak");
   const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
   if (!renter) throw new Error("Penyewa tidak ditemukan");
+  const wasApproved = payment.status === "disetujui";
   await updatePayment(payment.id, {
     status: "ditolak",
     catatan: [payment.catatan, note].filter(Boolean).join(" | "),
   });
-  const text = renterText(renter).rejected();
+  let total = payment.jumlah;
+  if (wasApproved) {
+    for (const part of snap.payments) {
+      if (part.status !== "disetujui" || part.catatan !== `bagian tunggakan lama dari ${payment.id}`) continue;
+      await updatePayment(part.id, { status: "ditolak", catatan: [part.catatan, note].filter(Boolean).join(" | ") });
+      total += part.jumlah;
+    }
+  }
+  const lang = langOf(renter);
+  const text = wasApproved
+    ? renterText(renter).cancelled(formatMoney(total), formatDate(payment.tanggal_bayar, lang))
+    : renterText(renter).rejected();
   const r = renter.no_wa ? await sendNotice(renter.no_wa, text) : { ok: false };
+  if (wasApproved) await notifyPaymentCancelled(renter, snap.rooms, total, payment);
   await refreshRekap();
   return { payment: { ...payment, status: "ditolak" }, renter, receiptSent: r.ok, receiptText: text, oldDebtPart: 0 };
+}
+
+/**
+ * Fix the amount of an approved payment and send the renter a corrected
+ * receipt. Payments split into rent + old debt are changed on the website.
+ */
+export async function correctApprovedAmount(paymentId: string, amount: number): Promise<PaymentOutcome> {
+  const snap = await readSnapshot();
+  const payment = snap.payments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (payment.status !== "disetujui") throw new Error(`Pembayaran ${payment.status}`);
+  if (snap.payments.some((p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${payment.id}`))
+    throw new Error("pembayaran ini dibagi dengan tunggakan lama; ubah lewat website");
+  const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
+  if (!renter) throw new Error("Penyewa tidak ditemukan");
+  const fixed: Payment = { ...payment, jumlah: amount };
+  await updatePayment(payment.id, {
+    jumlah: amount,
+    catatan: [payment.catatan, `jumlah diubah admin: ${payment.jumlah} → ${amount}`].filter(Boolean).join(" | "),
+  });
+  const receipt = await sendReceipt(renter, fixed, snap.payments);
+  await refreshRekap();
+  return { payment: fixed, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: payment.untuk === "utang_lama" ? amount : 0 };
 }
 
 /**

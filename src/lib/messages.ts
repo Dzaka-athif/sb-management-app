@@ -350,7 +350,7 @@ export function renterText(
       languageUnknown: "Sorry, that language isn't available. The options are *english* or *indonesian* (e.g. language indonesian).",
       languageSame: "Messages to you are already in English. Nothing was changed.",
       frequencyMovedOut: "Your tenancy is marked as moved out, so the payment frequency can't be changed. Please contact the management.",
-      receivedProof: "Thank you, your proof of payment is being checked. We'll let you know once it's verified.",
+      receivedProof: "Thank you, your proof of payment has been received and is being processed.",
       cashReported: (amount: string) =>
         `Thank you, your cash payment of ${amount} has been noted. It will be confirmed once ${cashRecipient} has checked it, and you'll get a receipt.`,
       cashHowTo: `To report a cash payment, hand the money to ${cashRecipient}, then send *cash* and the amount, e.g. *cash 120*.`,
@@ -375,6 +375,16 @@ export function renterText(
               SIGNATURE_EN,
             ].join("\n")
           : "",
+      cancelled: (amount: string, date: string) =>
+        renter
+          ? [
+              greeting(renter),
+              `Sorry, the payment of ${amount} recorded on ${date} has been cancelled because we couldn't verify it.`,
+              "Please send a clear photo/screenshot of the transfer again, or contact the management if you think this is a mistake.",
+              "Jazakumullahu khairan.",
+              SIGNATURE_EN,
+            ].join("\n")
+          : "",
     };
   return {
     frequencyUnknown:
@@ -384,7 +394,7 @@ export function renterText(
     languageUnknown: "Mohon maaf, bahasa tersebut tidak tersedia. Pilihannya *indonesia* atau *inggris* (contoh: bahasa inggris).",
     languageSame: "Pesan untuk Anda sudah dalam Bahasa Indonesia. Tidak ada yang diubah.",
     frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
-    receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
+    receivedProof: "Terima kasih, bukti pembayaran sudah diterima dan sedang diproses.",
     cashReported: (amount: string) =>
       `Terima kasih, laporan pembayaran tunai ${amount} sudah dicatat. Pembayaran akan dikonfirmasi setelah dicek oleh ${cashRecipient}, lalu kuitansi akan dikirim.`,
     cashHowTo: `Untuk melaporkan pembayaran tunai, serahkan uangnya ke ${cashRecipient}, lalu kirim pesan *tunai* dan jumlahnya, contoh: *tunai 120*.`,
@@ -405,6 +415,16 @@ export function renterText(
         ? [
             greeting(renter),
             "Mohon maaf, bukti pembayaran yang dikirim belum dapat kami verifikasi. Mohon hubungi pengurus untuk informasi lebih lanjut.",
+            "Jazakumullahu khairan.",
+            SIGNATURE,
+          ].join("\n")
+        : "",
+    cancelled: (amount: string, date: string) =>
+      renter
+        ? [
+            greeting(renter),
+            `Mohon maaf, pembayaran ${amount} yang tercatat pada ${date} dibatalkan karena belum dapat kami verifikasi.`,
+            "Mohon kirim ulang foto/screenshot bukti transfer yang jelas, atau hubungi pengurus bila menurut Anda ini keliru.",
             "Jazakumullahu khairan.",
             SIGNATURE,
           ].join("\n")
