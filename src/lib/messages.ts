@@ -31,9 +31,9 @@ function greeting(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
   const first = r.nama.split(/\s+/)[0];
   if (langOf(r) === "en") {
     const title = englishTitle(r.sapaan);
-    return `Assalamu'alaikum ${title ? `${title} ` : ""}${first},`;
+    return `Assalamualaikum wr wb, ${title ? `${title} ` : ""}${first},`;
   }
-  return `Assalamu'alaikum ${r.sapaan} ${first},`;
+  return `Assalamualaikum wr wb, ${r.sapaan} ${first},`;
 }
 
 /** Bullet line for WhatsApp messages. */
@@ -171,7 +171,7 @@ export function receiptText(
           )
         : "",
     ],
-    ["Jazakumullahu khairan.", signature(lang)],
+    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
   );
 }
 
@@ -206,7 +206,7 @@ export function oldDebtReceiptText(
     en
       ? "This payment is for the old arrears and does not change your weekly rent bill."
       : "Pembayaran ini untuk tunggakan lama, tidak mengubah tagihan sewa mingguan.",
-    ["Jazakumullahu khairan.", signature(lang)],
+    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
   );
 }
 
@@ -229,7 +229,7 @@ export function reminderText(renter: Renter, s: StatusResult): string {
     en
       ? "If you have already paid, please send the transfer screenshot to this number, or ignore this message if you paid the management in cash."
       : "Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.",
-    ["Jazakumullahu khairan.", signature(lang)],
+    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
   );
 }
 
@@ -300,7 +300,7 @@ export function frequencyChangedText(renter: Renter, to: Frequency, after: Statu
       : `Alhamdulillah, frekuensi bayar sudah diganti menjadi *${FREQ_WORD.id[to]}*.`,
     [en ? "Status now:" : "Status sekarang:", ...statusSummaryLines(after, lang)],
     `${en ? "Details" : "Detail"}: ${link}`,
-    ["Jazakumullahu khairan.", signature(lang)],
+    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
   );
 }
 
@@ -371,7 +371,7 @@ export function renterText(
           ? [
               greeting(renter),
               "Sorry, we couldn't verify the proof of payment you sent. Please contact the management for more information.",
-              "Jazakumullahu khairan.",
+              "Alhamdulillahi jazakumullohu khoiro.",
               SIGNATURE_EN,
             ].join("\n")
           : "",
@@ -381,7 +381,7 @@ export function renterText(
               greeting(renter),
               `Sorry, the payment of ${amount} recorded on ${date} has been cancelled because we couldn't verify it.`,
               "Please send a clear photo/screenshot of the transfer again, or contact the management if you think this is a mistake.",
-              "Jazakumullahu khairan.",
+              "Alhamdulillahi jazakumullohu khoiro.",
               SIGNATURE_EN,
             ].join("\n")
           : "",
@@ -415,7 +415,7 @@ export function renterText(
         ? [
             greeting(renter),
             "Mohon maaf, bukti pembayaran yang dikirim belum dapat kami verifikasi. Mohon hubungi pengurus untuk informasi lebih lanjut.",
-            "Jazakumullahu khairan.",
+            "Alhamdulillahi jazakumullohu khoiro.",
             SIGNATURE,
           ].join("\n")
         : "",
@@ -425,7 +425,7 @@ export function renterText(
             greeting(renter),
             `Mohon maaf, pembayaran ${amount} yang tercatat pada ${date} dibatalkan karena belum dapat kami verifikasi.`,
             "Mohon kirim ulang foto/screenshot bukti transfer yang jelas, atau hubungi pengurus bila menurut Anda ini keliru.",
-            "Jazakumullahu khairan.",
+            "Alhamdulillahi jazakumullohu khoiro.",
             SIGNATURE,
           ].join("\n")
         : "",
@@ -452,7 +452,7 @@ export const TEXT = {
 // Values for the approved templates (sent when the 24-hour window is closed).
 // Template texts live in WhatsApp Manager; keep the {{n}} order in sync.
 
-/** "Mbak Ratna" / "Brother Omar": the {{1}} after "Assalamu'alaikum". */
+/** "Mbak Ratna" / "Brother Omar": the {{1}} after the salam. */
 export function greetingName(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
   const first = r.nama.split(/\s+/)[0];
   if (langOf(r) === "en") {

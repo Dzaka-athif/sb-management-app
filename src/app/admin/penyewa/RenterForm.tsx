@@ -20,7 +20,7 @@ export function RenterForm({ rooms, renter }: { rooms: Room[]; renter?: Renter }
         <RowField label="Nama lengkap">
           <input name="nama" required defaultValue={renter?.nama} className={inputCls} />
         </RowField>
-        <RowField label="Sapaan" hint="Dipakai di pesan WhatsApp, mis. “Assalamu'alaikum Bu Rina”.">
+        <RowField label="Sapaan" hint="Dipakai di pesan WhatsApp, mis. “Assalamualaikum wr wb, Bu Rina”.">
           <select name="sapaan" defaultValue={renter?.sapaan ?? "Bapak"} className={selectCls}>
             {["Bapak", "Ibu", "Mas", "Mbak", "Saudara", "Saudari"].map((s) => (
               <option key={s}>{s}</option>

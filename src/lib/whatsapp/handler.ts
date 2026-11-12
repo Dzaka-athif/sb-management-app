@@ -85,7 +85,7 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
     // Notify-only numbers (e.g. other pengurus): they can't approve or run commands.
     await sendText(
       from,
-      "Assalamu'alaikum. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang sudah dikonfirmasi. Persetujuan pembayaran dilakukan oleh admin.",
+      "Assalamualaikum wr wb. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang masuk. Pemeriksaan pembayaran dilakukan oleh admin.",
     );
     return;
   }

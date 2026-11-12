@@ -9,7 +9,7 @@ describe("renter message language", () => {
     const r = fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" });
     const s = computeStatus(r, [fxPayment(r.id, 80, "2026-11-10")], today);
     const reminder = reminderText(r, s);
-    expect(reminder).toContain("Assalamu'alaikum Brother Omar,");
+    expect(reminder).toContain("Assalamualaikum wr wb, Brother Omar,");
     expect(reminder).toContain("automated reminder");
     expect(reminder).toContain("Rumah Sabilillah system (automated message)");
     expect(reminder).not.toContain("Pembayaran");
@@ -23,7 +23,7 @@ describe("renter message language", () => {
     const r = fxRenter({ sapaan: "Mbak", nama: "Ratna" });
     const s = computeStatus(r, [], "2026-12-20");
     const status = statusReplyText(r, s, "https://example.test/p");
-    expect(status).toContain("Assalamu'alaikum Mbak Ratna,");
+    expect(status).toContain("Assalamualaikum wr wb, Mbak Ratna,");
     expect(status).toContain("Tunggakan:");
     expect(status).toMatch(/Des 2026/);
   });
@@ -56,5 +56,14 @@ describe("cash instructions in help", () => {
     expect(renterText(fxRenter()).help).toContain("*tunai 120*");
     expect(renterText(fxRenter({ bahasa: "en" })).help).toContain("Hand the money to Penerobos Sydney 2 (Athif)");
     expect(renterText(fxRenter({ bahasa: "en" }), "Pak Budi").cashReported("$120")).toContain("$120");
+  });
+});
+
+describe("salam and closing", () => {
+  it("uses the owner's preferred wording", async () => {
+    const { renterText } = await import("./messages");
+    const text = renterText({ sapaan: "Mas", nama: "Dzaka (uji coba)", bahasa: "id" }).rejected();
+    expect(text).toContain("Assalamualaikum wr wb, Mas Dzaka,");
+    expect(text).toContain("Alhamdulillahi jazakumullohu khoiro.");
   });
 });
