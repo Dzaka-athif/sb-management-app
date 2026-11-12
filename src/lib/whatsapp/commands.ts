@@ -48,6 +48,29 @@ export function parseFrequency(text: string): Frequency | null {
   return null;
 }
 
+/**
+ * Renter cash report: "tunai 120", "cash $120", "bayar tunai 120", "paid cash 120",
+ * optionally ending with "utang" / "tunggakan lama" for the old arrears.
+ * Returns null if the text isn't a cash report; amount null = "tunai" without a valid amount.
+ */
+export function parseRenterCash(text: string): { amount: number | null; oldDebt: boolean } | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  const m = t.match(/^(?:(?:sudah |udah )?bayar |paid |pay )?(?:tunai|cash)(?: (.*))?$/);
+  if (!m) return null;
+  let rest = (m[1] ?? "").trim();
+  let oldDebt = false;
+  const od = rest.match(/^(.*?)\s*(?:untuk |for )?(?:(?:h?utang|tunggakan)(?: lama)?|(?:the )?old (?:arrears|debt)|arrears)$/);
+  if (od) {
+    oldDebt = true;
+    rest = od[1].trim();
+  }
+  if (!rest) return { amount: null, oldDebt };
+  const amount = parseAmount(rest.split(" ")[0]);
+  // Anything else after the amount (e.g. a name) means it's not a renter cash report.
+  if (amount === null || rest.split(" ").length > 1) return { amount: null, oldDebt };
+  return { amount, oldDebt };
+}
+
 /** "english", "inggris", "indonesia", "indonesian", … → message language. */
 export function parseLanguage(text: string): "id" | "en" | null {
   const t = text.toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();

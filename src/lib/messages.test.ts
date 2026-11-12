@@ -49,3 +49,12 @@ describe("template parameters", () => {
     ]);
   });
 });
+
+describe("cash instructions in help", () => {
+  it("tells renters how to report cash, in both languages", () => {
+    expect(renterText(fxRenter()).help).toContain("Serahkan uangnya ke Penerobos Sydney 2 (Athif)");
+    expect(renterText(fxRenter()).help).toContain("*tunai 120*");
+    expect(renterText(fxRenter({ bahasa: "en" })).help).toContain("Hand the money to Penerobos Sydney 2 (Athif)");
+    expect(renterText(fxRenter({ bahasa: "en" }), "Pak Budi").cashReported("$120")).toContain("$120");
+  });
+});

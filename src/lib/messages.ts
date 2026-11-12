@@ -336,7 +336,10 @@ export function languageChangedText(renter: Renter): string {
 }
 
 /** Short renter-facing texts in the renter's language. */
-export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | null | undefined) {
+export function renterText(
+  renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | null | undefined,
+  cashRecipient = "Penerobos Sydney 2 (Athif)",
+) {
   const lang = langOf(renter);
   if (lang === "en")
     return {
@@ -348,11 +351,15 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
       languageSame: "Messages to you are already in English. Nothing was changed.",
       frequencyMovedOut: "Your tenancy is marked as moved out, so the payment frequency can't be changed. Please contact the management.",
       receivedProof: "Thank you, your proof of payment is being checked. We'll let you know once it's verified.",
+      cashReported: (amount: string) =>
+        `Thank you, your cash payment of ${amount} has been noted. It will be confirmed once ${cashRecipient} has checked it, and you'll get a receipt.`,
+      cashHowTo: `To report a cash payment, hand the money to ${cashRecipient}, then send *cash* and the amount, e.g. *cash 120*.`,
       unreadableProof:
         "Sorry, that image couldn't be read as a transfer receipt. Please send a clearer photo/screenshot, or type the amount you transferred (e.g. 120).",
       help: [
         "Rumah Sabilillah automated service:",
-        "• Send a photo/screenshot of your transfer to record a payment.",
+        "• Paid by transfer? Send a photo/screenshot of the transfer to record it.",
+        `• Paid in cash? Hand the money to ${cashRecipient}, then send *cash* and the amount (e.g. *cash 120*).`,
         "• Type *status* to see your payment status.",
         "• Type *frequency* to see or change how often you pay (weekly, fortnightly, monthly).",
         "• Type *language* to switch to Bahasa Indonesia.",
@@ -378,11 +385,15 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
     languageSame: "Pesan untuk Anda sudah dalam Bahasa Indonesia. Tidak ada yang diubah.",
     frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
     receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
+    cashReported: (amount: string) =>
+      `Terima kasih, laporan pembayaran tunai ${amount} sudah dicatat. Pembayaran akan dikonfirmasi setelah dicek oleh ${cashRecipient}, lalu kuitansi akan dikirim.`,
+    cashHowTo: `Untuk melaporkan pembayaran tunai, serahkan uangnya ke ${cashRecipient}, lalu kirim pesan *tunai* dan jumlahnya, contoh: *tunai 120*.`,
     unreadableProof:
       "Mohon maaf, gambar tersebut belum dapat dibaca sebagai bukti transfer. Mohon kirim ulang foto/screenshot yang lebih jelas, atau ketik jumlah yang ditransfer (contoh: 120).",
     help: [
       "Layanan otomatis Rumah Sabilillah:",
-      "• Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
+      "• Bayar transfer? Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
+      `• Bayar tunai? Serahkan uangnya ke ${cashRecipient}, lalu kirim pesan *tunai* dan jumlahnya (contoh: *tunai 120*).`,
       "• Ketik *status* untuk melihat status pembayaran.",
       "• Ketik *frekuensi* untuk melihat atau mengganti frekuensi bayar (mingguan, 2 mingguan, bulanan).",
       "• Ketik *bahasa* untuk mengganti bahasa pesan (Indonesia / English).",

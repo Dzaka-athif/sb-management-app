@@ -42,6 +42,10 @@ export const env = {
       adminPayment: pick(process.env.WA_TEMPLATE_ADMIN, "notifikasi_admin"),
     };
   },
+  /** Who renters hand cash to (shown in the bot's help text). */
+  get cashRecipient() {
+    return process.env.CASH_RECIPIENT || "Penerobos Sydney 2 (Athif)";
+  },
   get adminPhones(): string[] {
     return (process.env.ADMIN_PHONES || "")
       .split(",")

@@ -23,8 +23,8 @@ import {
 import { approvePayment, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment } from "../payments";
 import { samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
-import { FREQUENCY_LABEL, type Frequency, type Payment, type Renter, type Room, type Snapshot } from "../types";
-import { parseAmount, parseCommand, parseModeSwitch, type Command } from "./commands";
+import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
+import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
 import { downloadMedia, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
 
 /** Subset of the Cloud API webhook message object that the bot uses. */
@@ -114,7 +114,7 @@ async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
     }
     await setBotSession(modeKey(from), { mode: "penyewa" } satisfies ModeSession, RENTER_MODE_MINUTES);
     await clearBotSession(from);
-    await sendText(from, `✅ Mode penyewa (${renter.nama}). Ketik *mode admin* untuk kembali.\n\n${renterText(renter).help}`);
+    await sendText(from, `✅ Mode penyewa (${renter.nama}). Ketik *mode admin* untuk kembali.\n\n${renterText(renter, env.cashRecipient).help}`);
     return;
   }
 
@@ -186,13 +186,36 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
 
   if (msg.document) {
     // PDFs etc. can't be read by the bot; ask for a screenshot or the amount.
-    await sendText(msg.from, renterText(renter).unreadableProof);
+    await sendText(msg.from, renterText(renter, env.cashRecipient).unreadableProof);
     return;
   }
 
   const text = textOf(msg);
   if (!text) {
-    await sendText(msg.from, renterText(renter).help);
+    await sendText(msg.from, renterText(renter, env.cashRecipient).help);
+    return;
+  }
+
+  // "tunai 120" / "cash 120": the renter reports a cash payment handed to the management.
+  const cash = parseRenterCash(text);
+  if (cash) {
+    if (cash.amount === null) {
+      await sendText(msg.from, renterText(renter, env.cashRecipient).cashHowTo);
+      return;
+    }
+    await createPendingPayment({
+      renter,
+      snap,
+      amount: cash.amount,
+      date: today,
+      buktiUrl: "",
+      hash: "",
+      reading: null,
+      adminImage: null,
+      note: cash.oldDebt ? `${OLD_DEBT_MARKER}${cash.amount}` : "",
+      method: "tunai",
+    });
+    await sendText(msg.from, renterText(renter, env.cashRecipient).cashReported(formatMoney(cash.amount)));
     return;
   }
 
@@ -212,14 +235,14 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
       adminImage: null,
       note: "jumlah diketik penyewa",
     });
-    await sendText(msg.from, renterText(renter).receivedProof);
+    await sendText(msg.from, renterText(renter, env.cashRecipient).receivedProof);
     return;
   }
 
   if (session?.kind === "frequency_confirm" && (cmd.type === "yes" || cmd.type === "no")) {
     await clearBotSession(msg.from);
     if (cmd.type === "no") {
-      await sendText(msg.from, renterText(renter).frequencyCancelled);
+      await sendText(msg.from, renterText(renter, env.cashRecipient).frequencyCancelled);
       return;
     }
     return applyRenterFrequency(msg.from, renter, snap, session.next, today);
@@ -235,7 +258,7 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
     return;
   }
 
-  await sendText(msg.from, renterText(renter).help);
+  await sendText(msg.from, renterText(renter, env.cashRecipient).help);
 }
 
 /** "bahasa" / "language": show the current language, or switch right away (no confirmation needed). */
@@ -245,11 +268,11 @@ async function changeRenterLanguage(from: string, renter: Renter, next: "id" | "
     return;
   }
   if (!next) {
-    await sendText(from, renterText(renter).languageUnknown);
+    await sendText(from, renterText(renter, env.cashRecipient).languageUnknown);
     return;
   }
   if (langOf(renter) === next) {
-    await sendText(from, renterText(renter).languageSame);
+    await sendText(from, renterText(renter, env.cashRecipient).languageSame);
     return;
   }
   await updateRenter(renter.id, { bahasa: next });
@@ -267,7 +290,7 @@ async function startRenterFrequency(
   today: DateStr,
 ): Promise<void> {
   if (computeStatus(renter, snap.payments, today).movedOut) {
-    await sendText(from, renterText(renter).frequencyMovedOut);
+    await sendText(from, renterText(renter, env.cashRecipient).frequencyMovedOut);
     return;
   }
   const current = currentFrequency(renter, today);
@@ -276,12 +299,12 @@ async function startRenterFrequency(
     return;
   }
   if (!next) {
-    await sendText(from, renterText(renter).frequencyUnknown);
+    await sendText(from, renterText(renter, env.cashRecipient).frequencyUnknown);
     return;
   }
   const patch = immediateFrequencyChange(renter, next, today);
   if (!patch) {
-    await sendText(from, renterText(renter).frequencySame(current));
+    await sendText(from, renterText(renter, env.cashRecipient).frequencySame(current));
     return;
   }
   const after = computeStatus({ ...renter, ...patch }, snap.payments, today);
@@ -299,7 +322,7 @@ async function applyRenterFrequency(
   const current = currentFrequency(renter, today);
   const patch = immediateFrequencyChange(renter, next, today);
   if (!patch) {
-    await sendText(from, renterText(renter).frequencySame(current));
+    await sendText(from, renterText(renter, env.cashRecipient).frequencySame(current));
     return;
   }
   await updateRenter(renter.id, patch);
@@ -325,7 +348,7 @@ async function handleProofImage(
   image: { id: string; mime: string; caption?: string },
   today: DateStr,
 ): Promise<void> {
-  await sendText(msg.from, renterText(renter).receivedProof);
+  await sendText(msg.from, renterText(renter, env.cashRecipient).receivedProof);
 
   const media = await downloadMedia(image.id);
   if (!media) {
@@ -333,7 +356,7 @@ async function handleProofImage(
       // Demo mode: no media to fetch. Record the proof as unreadable so the admin can still act.
       await setBotSession(msg.from, { kind: "awaiting_amount", buktiUrl: "", hash: image.id } satisfies RenterSession);
     }
-    await sendText(msg.from, renterText(renter).unreadableProof);
+    await sendText(msg.from, renterText(renter, env.cashRecipient).unreadableProof);
     return;
   }
 
@@ -358,7 +381,7 @@ async function handleProofImage(
   if (!reading.isReceipt || (amount === null && reading.confidence > 0)) {
     // Not a receipt, or a receipt the AI couldn't read: ask the renter to resend or type the amount.
     await setBotSession(msg.from, { kind: "awaiting_amount", buktiUrl, hash } satisfies RenterSession);
-    await sendText(msg.from, renterText(renter).unreadableProof);
+    await sendText(msg.from, renterText(renter, env.cashRecipient).unreadableProof);
     return;
   }
 
@@ -427,6 +450,8 @@ async function createPendingPayment(input: {
   reading: ReceiptReading | null;
   adminImage: { bytes: Uint8Array; mime: string } | null;
   note: string;
+  /** "tunai" when the renter reports a cash payment (no screenshot). */
+  method?: PaymentMethod;
 }): Promise<Payment> {
   const { renter, snap, amount, date, buktiUrl, hash, reading } = input;
   const reference = reading?.reference ?? null;
@@ -445,7 +470,7 @@ async function createPendingPayment(input: {
     penyewa_id: renter.id,
     tanggal_bayar: date,
     jumlah: amount,
-    metode: "transfer",
+    metode: input.method ?? "transfer",
     status: "menunggu",
     bukti_url: buktiUrl,
     ai_jumlah: reading?.amount ?? null,
@@ -458,11 +483,13 @@ async function createPendingPayment(input: {
   });
 
   const lines = [
-    "🧾 *Bukti transfer baru*",
+    input.method === "tunai" ? "💵 *Laporan bayar tunai*" : "🧾 *Bukti transfer baru*",
     `Penyewa: ${renter.nama} (${roomLabel(snap, renter)})`,
     reading
       ? `Jumlah (AI): ${reading.amount !== null ? formatMoney(reading.amount) : "tidak terbaca"}${reading.amount !== null ? ` (keyakinan ${Math.round(reading.confidence * 100)}%)` : ""}`
       : `Jumlah (diketik penyewa): ${formatMoney(amount)}`,
+    input.method === "tunai" ? "Penyewa melaporkan sudah menyerahkan uang tunai. *Setujui* hanya jika uangnya sudah diterima." : "",
+    input.method === "tunai" && input.note.startsWith(OLD_DEBT_MARKER) ? "Menurut penyewa: untuk *tunggakan lama*." : "",
     reading?.date ? `Tanggal (AI): ${formatDate(reading.date)}` : `Tanggal: ${formatDate(date)}`,
     reading?.senderName ? `Pengirim: ${reading.senderName}` : "",
     reading?.recipientName ? `Penerima: ${reading.recipientName}` : "",
@@ -471,7 +498,7 @@ async function createPendingPayment(input: {
     amount <= 0 ? "Jumlah belum diketahui — pilih *Ubah jumlah*." : `Dicatat: ${formatMoney(amount)}`,
     splitLine(amount, reading),
     `ID: ${payment.id}`,
-    input.adminImage ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
+    input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
   ].filter(Boolean);
 
   let mediaId: string | null = null;

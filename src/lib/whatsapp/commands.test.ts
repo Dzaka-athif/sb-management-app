@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAmount, parseCommand, parseModeSwitch } from "./commands";
+import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash } from "./commands";
 
 const today = "2026-11-10";
 
@@ -120,5 +120,22 @@ describe("language command", () => {
     expect(parseCommand("change language to Indonesia", today)).toMatchObject({ type: "language", value: "id" });
     expect(parseCommand("English", today)).toMatchObject({ type: "language", value: "en" });
     expect(parseCommand("bahasa jawa", today)).toMatchObject({ type: "language", value: null, given: "jawa" });
+  });
+});
+
+describe("parseRenterCash", () => {
+  it("reads a renter's cash report", () => {
+    expect(parseRenterCash("tunai 120")).toEqual({ amount: 120, oldDebt: false });
+    expect(parseRenterCash("Cash $80")).toEqual({ amount: 80, oldDebt: false });
+    expect(parseRenterCash("sudah bayar tunai 160")).toEqual({ amount: 160, oldDebt: false });
+    expect(parseRenterCash("paid cash 100")).toEqual({ amount: 100, oldDebt: false });
+    expect(parseRenterCash("tunai 50 utang")).toEqual({ amount: 50, oldDebt: true });
+    expect(parseRenterCash("cash 50 for old arrears")).toEqual({ amount: 50, oldDebt: true });
+    expect(parseRenterCash("tunai 50 untuk tunggakan lama")).toEqual({ amount: 50, oldDebt: true });
+  });
+  it("asks for an amount when missing, ignores admin-style commands", () => {
+    expect(parseRenterCash("tunai")).toEqual({ amount: null, oldDebt: false });
+    expect(parseRenterCash("cash Ahmad 120")).toEqual({ amount: null, oldDebt: false });
+    expect(parseRenterCash("status")).toBeNull();
   });
 });

@@ -167,6 +167,7 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 - `status` → current status: paid up to, amount overdue, credit, next due date
 - `frekuensi` → shows the current payment frequency and the options
 - `frekuensi mingguan` / `frekuensi 2 mingguan` / `frekuensi bulanan` (also "ganti frekuensi ke …", "per bulan", "dua mingguan") → the bot shows what the status will look like after the change and asks *"Balas YA"*. On YA the change applies immediately (§4.3 berlaku segera), the renter gets the new status, and the admin gets a short notice. Not available after move-out. Monthly is the longest option.
+- `tunai <jumlah>` / `cash <jumlah>` (also "bayar tunai 120", "paid cash 120"; ending with "utang" / "tunggakan lama" / "old arrears" marks it for the old arrears) → reports cash handed to the management (`CASH_RECIPIENT`, default in `src/lib/env.ts`). Creates a pending cash payment; the admin gets the usual approval message ("Laporan bayar tunai") and approves only once the money is in hand, then the renter gets the receipt. `tunai` without an amount explains how.
 - `bahasa` / `language` → shows the current message language; `bahasa inggris` / `language english` / `bahasa indonesia` / `language indonesian` (also a bare `english` / `indonesian`) switches it right away, and the confirmation arrives in the new language
 - `bantuan` (help) → list of what the bot can do
 - anything else → short help message
