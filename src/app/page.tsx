@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { OverviewTable } from "@/components/OverviewTable";
-import { Banner, PageTitle, Panel, Skeleton, Stat } from "@/components/ui";
+import { PageTitle, Panel, Skeleton } from "@/components/ui";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { formatDateLong, formatMoney } from "@/lib/format";
@@ -9,12 +9,16 @@ import { buildOverview } from "@/lib/view";
 
 export default function HomePage() {
   return (
-    <>
-      <PageTitle sub="Status pembayaran sewa semua penghuni. Ketuk nama untuk melihat detail.">Status sewa</PageTitle>
-      <Suspense fallback={<Skeleton rows={6} />}>
-        <Overview />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <PageTitle>Status sewa</PageTitle>
+          <Skeleton rows={6} />
+        </>
+      }
+    >
+      <Overview />
+    </Suspense>
   );
 }
 
@@ -24,68 +28,64 @@ async function Overview() {
   const today = todaySydney();
   const { rows, summaries } = buildOverview(snap, today);
   const [all, ...houses] = summaries;
-
   const late = rows.filter((r) => r.status !== "keluar" && r.overdue > 0);
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        {all.lateCount > 0 ? (
-          <Banner tone="late" title={`${all.lateCount} penyewa terlambat · ${formatMoney(all.totalOverdue)}`}>
-            {late.map((r) => r.nama.split(" ")[0]).join(", ")}
-          </Banner>
-        ) : (
-          <Banner tone="ok" title="Semua penyewa lunas">
-            Alhamdulillah, tidak ada tunggakan per {formatDateLong(today)}.
-          </Banner>
-        )}
-        {all.pendingCount > 0 ? (
-          <Banner tone="wait" title={`${all.pendingCount} bukti transfer menunggu verifikasi`} />
-        ) : null}
+    <>
+      <PageTitle sub={`Per ${formatDateLong(today)} · ketuk nama untuk melihat detail`}>Status sewa</PageTitle>
+      <div className="space-y-8">
+        {/* One summary card (after Mercury's account summary), cells split by hairlines. */}
+        <Panel className="grid grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
+          <Summary
+            label="Belum dibayar"
+            value={formatMoney(all.totalOverdue)}
+            tone={all.totalOverdue > 0 ? "late" : "ok"}
+            note={
+              all.lateCount > 0
+                ? `${all.lateCount} penyewa: ${late.map((r) => r.nama.split(" ")[0]).join(", ")}`
+                : "Alhamdulillah, semua lunas"
+            }
+          />
+          <Summary label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} note="Pembayaran yang sudah disetujui" />
+          <Summary
+            label="Penyewa aktif"
+            value={all.activeRenters}
+            note={houses.map((h) => `${h.key}: ${h.activeRenters}`).join(" · ")}
+          />
+          <Summary
+            label="Menunggu verifikasi"
+            value={all.pendingCount}
+            tone={all.pendingCount > 0 ? "wait" : undefined}
+            note={all.pendingCount > 0 ? "Bukti transfer belum dicek" : "Tidak ada"}
+          />
+        </Panel>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Penyewa</h2>
+          <OverviewTable rows={rows} />
+        </section>
       </div>
-
-      <section>
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Semua rumah</h2>
-          <p className="text-muted">Per {formatDateLong(today)}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Penyewa aktif" value={all.activeRenters} />
-          <Stat label="Terlambat" value={all.lateCount} tone={all.lateCount ? "late" : "ok"} />
-          <Stat label="Total tunggakan" value={formatMoney(all.totalOverdue)} tone={all.totalOverdue ? "late" : "ok"} />
-          <Stat label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} />
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Penyewa</h2>
-        <OverviewTable rows={rows} />
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-2">
-        {houses.map((h) => (
-          <Panel key={h.key} className="p-4">
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">{h.key}</h2>
-              <span className="text-[0.95rem] text-muted">{h.activeRenters} penyewa aktif</span>
-            </div>
-            <dl className="divide-y divide-line">
-              <Row label="Terlambat" value={h.lateCount} late={h.lateCount > 0} />
-              <Row label="Tunggakan" value={formatMoney(h.totalOverdue)} late={h.totalOverdue > 0} />
-              <Row label="Terkumpul bulan ini" value={formatMoney(h.collectedThisMonth)} />
-            </dl>
-          </Panel>
-        ))}
-      </section>
-    </div>
+    </>
   );
 }
 
-function Row({ label, value, late = false }: { label: string; value: ReactNode; late?: boolean }) {
+function Summary({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  tone?: "late" | "ok" | "wait";
+}) {
+  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
   return (
-    <div className="flex items-baseline justify-between gap-3 py-2.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className={`tabular font-semibold ${late ? "text-late" : ""}`}>{value}</dd>
+    <div className="min-w-0 bg-white p-4 sm:p-5">
+      <div className="text-sm text-muted">{label}</div>
+      <div className={`tabular mt-1 text-2xl font-semibold tracking-tight sm:text-[1.75rem] ${color}`}>{value}</div>
+      {note ? <div className="mt-1 text-sm leading-snug text-muted">{note}</div> : null}
     </div>
   );
 }

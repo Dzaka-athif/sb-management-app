@@ -32,10 +32,12 @@ async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["pa
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
-      <WeekGrid renter={renter} status={status} />
-      <PaymentHistory payments={payments} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <WeekGrid renter={renter} status={status} />
+        <PaymentHistory payments={payments} />
+      </div>
     </div>
   );
 }

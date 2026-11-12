@@ -134,3 +134,43 @@ export function FieldGroup({
     </fieldset>
   );
 }
+
+/**
+ * Catalyst-style form row: bold label and grey hint on the left, the control on
+ * the right (stacked on phones). The whole row is a <label>, so tapping the text
+ * focuses the control. Don't put a second label (e.g. a checkbox) inside.
+ */
+export function RowField({
+  label,
+  hint,
+  optional = false,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  optional?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
+      <span>
+        <span className="block font-medium text-ink">
+          {label}
+          {optional ? <span className="ml-2 text-sm font-normal text-muted">opsional</span> : null}
+        </span>
+        {hint ? <span className="mt-0.5 block text-sm leading-snug text-muted">{hint}</span> : null}
+      </span>
+      <span className="block min-w-0">{children}</span>
+    </label>
+  );
+}
+
+/** A titled run of RowFields, separated from the next section by a rule. */
+export function RowSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-line pt-6 first:border-t-0 first:pt-0 [&+section]:mt-6">
+      <h3 className="mb-4 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
+      <div className="divide-y divide-line">{children}</div>
+    </section>
+  );
+}

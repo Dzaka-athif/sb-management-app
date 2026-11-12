@@ -1,6 +1,6 @@
 /** Form control classes. Plain module (not "use client") so Server Components can use the strings. */
 const control =
-  "h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-ink shadow-xs transition-colors placeholder:text-muted/60 hover:border-ink/30 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:bg-paper";
+  "h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-ink shadow-xs transition-colors placeholder:text-muted/60 hover:border-ink/30 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:bg-paper";
 
 export const inputCls = control;
 

@@ -2,13 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
 
-// GOV.UK-style tags: light background, dark text, normal case, an icon as well as
-// a word so the status never depends on colour alone. Never a link.
+// Pill badges (after Untitled UI): tinted fill, matching border, an icon as well
+// as a word so the status never depends on colour alone. Never a link.
 const BADGE: Record<DisplayStatus, { label: string; cls: string; icon: keyof typeof STATUS_ICON }> = {
-  lunas: { label: "Lunas", cls: "bg-ok-soft text-ok-ink", icon: "check" },
-  terlambat: { label: "Terlambat", cls: "bg-late-soft text-late-ink", icon: "alert" },
-  menunggu: { label: "Menunggu verifikasi", cls: "bg-wait-soft text-wait-ink", icon: "clock" },
-  keluar: { label: "Keluar", cls: "bg-out-soft text-out-ink", icon: "out" },
+  lunas: { label: "Lunas", cls: "bg-ok-soft text-ok-ink ring-ok/20", icon: "check" },
+  terlambat: { label: "Terlambat", cls: "bg-late-soft text-late-ink ring-late/20", icon: "alert" },
+  menunggu: { label: "Menunggu verifikasi", cls: "bg-wait-soft text-wait-ink ring-wait/25", icon: "clock" },
+  keluar: { label: "Keluar", cls: "bg-out-soft text-out-ink ring-out/20", icon: "out" },
 };
 
 const STATUS_ICON = {
@@ -33,8 +33,8 @@ export function statusLabel(status: DisplayStatus) {
 export function StatusBadge({ status, detail }: { status: DisplayStatus; detail?: string }) {
   const b = BADGE[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[0.95rem] leading-tight whitespace-nowrap ${b.cls}`}>
-      <StatusIcon status={status} className="size-4 shrink-0" />
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${b.cls}`}>
+      <StatusIcon status={status} className="size-3.5 shrink-0" />
       {b.label}
       {detail ? <span>· {detail}</span> : null}
     </span>
@@ -43,12 +43,12 @@ export function StatusBadge({ status, detail }: { status: DisplayStatus; detail?
 
 /** White bordered card, the main building block of the status-board layout. */
 export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white shadow-xs ${className}`}>{children}</section>;
+  return <section className={`rounded-xl border border-line bg-white ${className}`}>{children}</section>;
 }
 
 /** A page section card with padding (heading inside). */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white p-4 shadow-xs sm:p-6 ${className}`}>{children}</section>;
+  return <section className={`rounded-xl border border-line bg-white p-4 sm:p-6 ${className}`}>{children}</section>;
 }
 
 export function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
@@ -75,7 +75,7 @@ export function PageTitle({ children, sub, action }: { children: ReactNode; sub?
 /** Card that holds a footer-layout <ActionForm> (the form provides its own padding). */
 export function FormCard({ title, description, children, className = "" }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-line bg-white shadow-xs ${className}`}>
+    <section className={`rounded-xl border border-line bg-white ${className}`}>
       {title ? (
         <div className="border-b border-line px-4 py-4 sm:px-6">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -183,7 +183,7 @@ const BUTTON = {
 export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonCls(variant: ButtonVariant = "primary") {
-  return `inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold whitespace-nowrap shadow-xs transition-colors disabled:opacity-60 ${BUTTON[variant]}`;
+  return `inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 font-semibold whitespace-nowrap transition-colors disabled:opacity-60 ${BUTTON[variant]}`;
 }
 
 export function Notice({ tone = "wait", children }: { tone?: "wait" | "late" | "ok"; children: ReactNode }) {

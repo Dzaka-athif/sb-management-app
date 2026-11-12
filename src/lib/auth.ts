@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createToken, SESSION_COOKIE, SESSION_DAYS, verifyToken } from "./auth-token";
 import { env } from "./env";
 
@@ -19,6 +20,9 @@ export function adminPassword(): string {
 }
 
 export async function isAdmin(): Promise<boolean> {
+  // The token check reads the clock (Date.now), so it must run at request time,
+  // never in a prerendered shell (Next.js "blocking-prerender-current-time").
+  await connection();
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   return verifyToken(sessionSecret(), token);
 }

@@ -52,8 +52,8 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
           aria-current={n.active ? "page" : undefined}
           className={`rounded-lg px-3 py-2 font-medium transition-colors ${
             n.active
-              ? "bg-white/15 text-white"
-              : "text-white/75 hover:bg-white/10 hover:text-white"
+              ? "bg-paper text-ink"
+              : "text-muted hover:bg-paper hover:text-ink"
           }`}
         >
           {n.label}
@@ -64,9 +64,9 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
 }
 
 /**
- * Admin section navigation. Wide screens: tabs with an underline on the current
- * page. Phones: a GOV.UK-style "Menu" button that opens a vertical list with a
- * bar beside the current page, so nothing scrolls sideways.
+ * Admin section navigation. Wide screens: a Catalyst-style sidebar with a thin
+ * bar beside the current page. Phones and tablets: a "Menu" button that opens a
+ * vertical list, so nothing scrolls sideways.
  */
 interface TabNavProps {
   items: NavItem[];
@@ -107,8 +107,8 @@ function TabNavLinks({
 
   return (
     <nav aria-label={label}>
-      {/* Phones */}
-      <div className="sm:hidden">
+      {/* Phones and tablets */}
+      <div className="rounded-xl border border-line bg-white px-4 lg:hidden">
         <button
           type="button"
           onClick={() => {
@@ -168,28 +168,28 @@ function TabNavLinks({
         ) : null}
       </div>
 
-      {/* Wider screens */}
-      <div className="hidden items-center gap-4 sm:flex">
-        <ul className="flex flex-1 gap-6">
+      {/* Wide screens: sidebar */}
+      <div className="hidden lg:block">
+        <ul className="space-y-0.5">
           {items.map((n, i) => {
             const active = i === activeIndex;
             return (
-              <li key={n.href}>
+              <li key={n.href} className="relative">
+                {active ? <span className="absolute top-1/2 -left-3 h-5 w-[3px] -translate-y-1/2 rounded-full bg-ink" aria-hidden="true" /> : null}
                 <Link
                   href={n.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative block py-3 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`block rounded-lg px-3 py-2 transition-colors ${
+                    active ? "bg-white font-semibold text-ink ring-1 ring-line" : "text-ink-2 hover:bg-white/70 hover:text-ink"
+                  }`}
                 >
                   {n.label}
-                  {active ? (
-                    <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-ink" />
-                  ) : null}
                 </Link>
               </li>
             );
           })}
         </ul>
-        {trailing}
+        {trailing ? <div className="mt-4 border-t border-line pt-3">{trailing}</div> : null}
       </div>
     </nav>
   );
