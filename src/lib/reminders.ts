@@ -1,7 +1,9 @@
 import "server-only";
+import { computeStatus } from "./billing/engine";
 import { type DateStr, todaySydney } from "./dates";
 import { addReminderLog, readReminderLogs, readSnapshot } from "./db/store";
 import { env } from "./env";
+import { formatRange } from "./format";
 import { reminderText } from "./messages";
 import { adminDigestText, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
 import { sendNotice } from "./whatsapp/client";
@@ -87,4 +89,42 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
   }
 
   return summary;
+}
+
+/**
+ * Send one renter their reminder right now, outside the daily schedule (admin
+ * button on the renter page). Logged like a scheduled reminder, so the daily
+ * job won't send a second one the same day.
+ */
+export async function sendReminderNow(renterId: string): Promise<{ ok: boolean; message: string }> {
+  const today = todaySydney();
+  const snapshot = await readSnapshot();
+  const renter = snapshot.renters.find((r) => r.id === renterId);
+  if (!renter) return { ok: false, message: "Penyewa tidak ditemukan" };
+  if (!renter.no_wa) return { ok: false, message: "Nomor WhatsApp penyewa kosong" };
+  const status = computeStatus(renter, snapshot.payments, today);
+  if (status.movedOut) return { ok: false, message: "Penyewa sudah keluar" };
+  if (status.overdue <= 0) return { ok: false, message: "Tidak ada tunggakan, jadi tidak ada pengingat yang dikirim" };
+
+  let ok = false;
+  let error = "";
+  try {
+    const r = await sendNotice(renter.no_wa, reminderText(renter, status), env.waTemplates.reminder || undefined);
+    ok = r.ok;
+    error = r.error ?? "";
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  await addReminderLog({
+    penyewa_id: renter.id,
+    tanggal: today,
+    jenis: "pengingat",
+    jumlah: status.overdue,
+    periode: status.overdueRange ? formatRange(status.overdueRange.start, status.overdueRange.end, true) : "saldo awal",
+    status: ok ? "terkirim" : "gagal",
+    catatan: ok ? "manual" : `manual: ${error}`,
+  });
+  return ok
+    ? { ok: true, message: `Pengingat terkirim ke +${renter.no_wa}.` }
+    : { ok: false, message: `Pengingat gagal terkirim: ${error || "tanpa keterangan"}` };
 }

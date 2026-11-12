@@ -12,7 +12,7 @@ import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
-import { cancelPaymentAction, moveOutAction } from "../../actions";
+import { cancelPaymentAction, moveOutAction, sendReminderAction } from "../../actions";
 import { RenterForm } from "../RenterForm";
 
 export const metadata = { title: "Ubah penyewa" };
@@ -51,6 +51,17 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
         <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
           Lihat halaman publik
         </Link>
+        {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
+          <ActionForm
+            action={sendReminderAction}
+            submitLabel="Kirim pengingat"
+            pendingLabel="Mengirim…"
+            variant="secondary"
+            confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
+          >
+            <input type="hidden" name="id" value={renter.id} />
+          </ActionForm>
+        ) : null}
         {renter.no_wa ? <span className="tabular px-2 text-muted">WA +{renter.no_wa}</span> : null}
       </div>
 

@@ -19,7 +19,7 @@ import { formatMoney } from "@/lib/format";
 import { approvePayment, recordApprovedPayment, rejectPayment } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
-import { runReminderJob } from "@/lib/reminders";
+import { runReminderJob, sendReminderNow } from "@/lib/reminders";
 import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, type Renter } from "@/lib/types";
 
 export interface ActionState {
@@ -284,6 +284,17 @@ export async function moveOutAction(_prev: ActionState, formData: FormData): Pro
   await regenerateRekap().catch((e) => console.error(e));
   invalidateFromAction();
   return done(`Tanggal keluar disimpan (${tanggal}). Tagihan berhenti setelah minggu tersebut.`);
+}
+
+export async function sendReminderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const r = await sendReminderNow(String(formData.get("id") ?? ""));
+    invalidateFromAction();
+    return r.ok ? done(r.message) : fail(r.message);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
 }
 
 // ---------------- Setup & maintenance ----------------
