@@ -140,11 +140,11 @@ export function receiptText(
   const hasOld = !!after.oldDebt && after.oldDebt.remaining > 0;
   const intro = oldDebtPart
     ? en
-      ? `Alhamdulillah, your payment of *${formatMoney(amount + oldDebtPart)}* (${m}) was received on ${date}: ${formatMoney(amount)} for rent and ${formatMoney(oldDebtPart)} for old arrears.`
-      : `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${m}) telah diterima pada ${date}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
+      ? `Your payment of *${formatMoney(amount + oldDebtPart)}* (${m}) was received on ${date}: ${formatMoney(amount)} for rent and ${formatMoney(oldDebtPart)} for old arrears.`
+      : `Pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${m}) telah diterima pada ${date}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
     : en
-      ? `Alhamdulillah, your rent payment of *${formatMoney(amount)}* (${m}) was received on ${date}.`
-      : `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${m}) telah diterima pada ${date}.`;
+      ? `Your rent payment of *${formatMoney(amount)}* (${m}) was received on ${date}.`
+      : `Pembayaran sewa sebesar *${formatMoney(amount)}* (${m}) telah diterima pada ${date}.`;
   return blocks(
     greeting(renter),
     intro,
@@ -189,8 +189,8 @@ export function oldDebtReceiptText(
   return blocks(
     greeting(renter),
     en
-      ? `Alhamdulillah, your payment of *${formatMoney(amount)}* (${methodWord(method, lang)}) towards your old arrears was received on ${formatDate(paidOn, lang)}.`
-      : `Alhamdulillah, pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+      ? `Your payment of *${formatMoney(amount)}* (${methodWord(method, lang)}) towards your old arrears was received on ${formatDate(paidOn, lang)}.`
+      : `Pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
     [
       en ? "Old arrears:" : "Tunggakan lama:",
       after.oldDebt ? bullet(`Total: ${formatMoney(after.oldDebt.total)}`) : "",
@@ -296,8 +296,8 @@ export function frequencyChangedText(renter: Renter, to: Frequency, after: Statu
   return blocks(
     greeting(renter),
     en
-      ? `Alhamdulillah, your payment frequency is now *${FREQ_WORD.en[to]}*.`
-      : `Alhamdulillah, frekuensi bayar sudah diganti menjadi *${FREQ_WORD.id[to]}*.`,
+      ? `Your payment frequency is now *${FREQ_WORD.en[to]}*.`
+      : `Frekuensi bayar sudah diganti menjadi *${FREQ_WORD.id[to]}*.`,
     [en ? "Status now:" : "Status sekarang:", ...statusSummaryLines(after, lang)],
     `${en ? "Details" : "Detail"}: ${link}`,
     ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
