@@ -67,11 +67,17 @@ async function sendReceipt(renter: Renter, payment: Payment, allPayments: Paymen
   return { text, sent };
 }
 
+/** Test renters ("… (uji coba)") never reach the notify-only numbers. */
+export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
+  return /uji coba/i.test(renter.nama);
+}
+
 /**
  * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
  * confirmed. Never throws: a failed notice must not undo an approval.
  */
 async function notifyPaymentWatchers(renter: Renter, rooms: Room[], amount: number, payment: Payment, after: StatusResult) {
+  if (isTestRenter(renter)) return;
   const phones = env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
   if (!phones.length) return;
   const room = rooms.find((r) => r.id === renter.kamar_id);
