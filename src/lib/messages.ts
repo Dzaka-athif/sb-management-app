@@ -304,6 +304,37 @@ export function frequencyChangedText(renter: Renter, to: Frequency, after: Statu
   );
 }
 
+/** Reply to "bahasa" / "language" without a choice: current language and how to switch. */
+export function languageOptionsText(renter: Renter): string {
+  const lang = langOf(renter);
+  if (lang === "en")
+    return blocks(
+      greeting(renter),
+      "Messages to you are currently in *English*.",
+      ["To switch, type:", bullet("*language indonesian* (Bahasa Indonesia)"), bullet("*language english*")],
+      signature(lang),
+    );
+  return blocks(
+    greeting(renter),
+    "Pesan untuk Anda saat ini dalam *Bahasa Indonesia*.",
+    ["Untuk mengganti, ketik:", bullet("*bahasa inggris* (English)"), bullet("*bahasa indonesia*")],
+    signature(lang),
+  );
+}
+
+/** Confirmation after switching, written in the NEW language, followed by the help text. */
+export function languageChangedText(renter: Renter): string {
+  const lang = langOf(renter);
+  return blocks(
+    greeting(renter),
+    lang === "en"
+      ? "Done, messages to you will now be in *English*."
+      : "Baik, pesan untuk Anda sekarang dalam *Bahasa Indonesia*.",
+    renterText(renter).help,
+    signature(lang),
+  );
+}
+
 /** Short renter-facing texts in the renter's language. */
 export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | null | undefined) {
   const lang = langOf(renter);
@@ -313,6 +344,8 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
         "Sorry, that frequency wasn't recognised. The options are *weekly*, *fortnightly* or *monthly* (e.g. frequency monthly).",
       frequencySame: (f: Frequency) => `Your payment frequency is already ${FREQ_WORD.en[f]}. Nothing was changed.`,
       frequencyCancelled: "OK, your payment frequency was not changed.",
+      languageUnknown: "Sorry, that language isn't available. The options are *english* or *indonesian* (e.g. language indonesian).",
+      languageSame: "Messages to you are already in English. Nothing was changed.",
       frequencyMovedOut: "Your tenancy is marked as moved out, so the payment frequency can't be changed. Please contact the management.",
       receivedProof: "Thank you, your proof of payment is being checked. We'll let you know once it's verified.",
       unreadableProof:
@@ -322,6 +355,7 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
         "• Send a photo/screenshot of your transfer to record a payment.",
         "• Type *status* to see your payment status.",
         "• Type *frequency* to see or change how often you pay (weekly, fortnightly, monthly).",
+        "• Type *language* to switch to Bahasa Indonesia.",
         "• Type *help* to see this message.",
         "For anything else, please contact the management.",
       ].join("\n"),
@@ -340,6 +374,8 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
       "Mohon maaf, pilihan frekuensi tidak dikenali. Pilihan yang tersedia: *mingguan*, *2 mingguan*, atau *bulanan* (contoh: frekuensi bulanan).",
     frequencySame: (f: Frequency) => `Frekuensi bayar Anda sudah ${FREQ_WORD.id[f]}. Tidak ada yang diubah.`,
     frequencyCancelled: "Baik, frekuensi bayar tidak diubah.",
+    languageUnknown: "Mohon maaf, bahasa tersebut tidak tersedia. Pilihannya *indonesia* atau *inggris* (contoh: bahasa inggris).",
+    languageSame: "Pesan untuk Anda sudah dalam Bahasa Indonesia. Tidak ada yang diubah.",
     frequencyMovedOut: "Data sewa Anda sudah berstatus keluar, jadi frekuensi bayar tidak dapat diubah. Silakan hubungi pengurus.",
     receivedProof: "Terima kasih, bukti pembayaran sedang diperiksa. Kami akan mengabari setelah diverifikasi.",
     unreadableProof:
@@ -349,6 +385,7 @@ export function renterText(renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | 
       "• Kirim foto/screenshot bukti transfer untuk mencatat pembayaran.",
       "• Ketik *status* untuk melihat status pembayaran.",
       "• Ketik *frekuensi* untuk melihat atau mengganti frekuensi bayar (mingguan, 2 mingguan, bulanan).",
+      "• Ketik *bahasa* untuk mengganti bahasa pesan (Indonesia / English).",
       "• Ketik *bantuan* untuk melihat pesan ini.",
       "Untuk hal lain, silakan hubungi pengurus.",
     ].join("\n"),

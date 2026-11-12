@@ -109,3 +109,16 @@ describe("English renter commands", () => {
     expect(parseCommand("help", today)).toEqual({ type: "help" });
   });
 });
+
+describe("language command", () => {
+  it("shows options or switches", () => {
+    expect(parseCommand("bahasa", today)).toEqual({ type: "language", value: null, given: "" });
+    expect(parseCommand("language", today)).toEqual({ type: "language", value: null, given: "" });
+    expect(parseCommand("bahasa inggris", today)).toMatchObject({ type: "language", value: "en" });
+    expect(parseCommand("ganti bahasa ke english", today)).toMatchObject({ type: "language", value: "en" });
+    expect(parseCommand("language indonesian", today)).toMatchObject({ type: "language", value: "id" });
+    expect(parseCommand("change language to Indonesia", today)).toMatchObject({ type: "language", value: "id" });
+    expect(parseCommand("English", today)).toMatchObject({ type: "language", value: "en" });
+    expect(parseCommand("bahasa jawa", today)).toMatchObject({ type: "language", value: null, given: "jawa" });
+  });
+});

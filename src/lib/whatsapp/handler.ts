@@ -14,6 +14,9 @@ import {
   frequencyOptionsText,
   statusReplyText,
   statusSummaryLines,
+  languageChangedText,
+  languageOptionsText,
+  langOf,
   renterText,
   TEXT,
 } from "../messages";
@@ -224,6 +227,8 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
 
   if (cmd.type === "frequency") return startRenterFrequency(msg.from, renter, snap, cmd.value, cmd.given, today);
 
+  if (cmd.type === "language") return changeRenterLanguage(msg.from, renter, cmd.value, cmd.given);
+
   if (cmd.type === "status") {
     const status = computeStatus(renter, snap.payments, today);
     await sendText(msg.from, statusReplyText(renter, status, renterLink(renter)));
@@ -231,6 +236,24 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
   }
 
   await sendText(msg.from, renterText(renter).help);
+}
+
+/** "bahasa" / "language": show the current language, or switch right away (no confirmation needed). */
+async function changeRenterLanguage(from: string, renter: Renter, next: "id" | "en" | null, given: string): Promise<void> {
+  if (!given) {
+    await sendText(from, languageOptionsText(renter));
+    return;
+  }
+  if (!next) {
+    await sendText(from, renterText(renter).languageUnknown);
+    return;
+  }
+  if (langOf(renter) === next) {
+    await sendText(from, renterText(renter).languageSame);
+    return;
+  }
+  await updateRenter(renter.id, { bahasa: next });
+  await sendText(from, languageChangedText({ ...renter, bahasa: next }));
 }
 
 // Renter-initiated frequency change (§4.3, berlaku segera): show options, confirm, apply.
@@ -507,6 +530,8 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
       return;
     case "help":
     case "unknown":
+    case "frequency":
+    case "language":
       await sendText(from, TEXT.adminHelp);
       return;
   }

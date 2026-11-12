@@ -9,6 +9,8 @@ export type Command =
   | { type: "cash"; name: string; amount: number; date: DateStr | null; oldDebt: boolean }
   /** `frekuensi` (show options) or `frekuensi <pilihan>`; value null = not recognised. */
   | { type: "frequency"; value: Frequency | null; given: string }
+  /** `bahasa` / `language` (show options) or with a choice; value null = not recognised. */
+  | { type: "language"; value: "id" | "en" | null; given: string }
   | { type: "cash_invalid"; reason: string }
   | { type: "status"; name: string | null }
   | { type: "help" }
@@ -46,6 +48,14 @@ export function parseFrequency(text: string): Frequency | null {
   return null;
 }
 
+/** "english", "inggris", "indonesia", "indonesian", … → message language. */
+export function parseLanguage(text: string): "id" | "en" | null {
+  const t = text.toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();
+  if (/^(bahasa )?(inggris|english|eng|en)$/.test(t)) return "en";
+  if (/^(bahasa )?(indonesia|indonesian|indo|id)$/.test(t)) return "id";
+  return null;
+}
+
 /**
  * `mode penyewa` / `mode admin`: lets a number that is both an admin and a
  * renter switch which side of the bot it talks to (§5.2). Null if not a switch.
@@ -76,6 +86,18 @@ export function parseCommand(input: string, today: DateStr): Command {
   if (freq) {
     const given = (freq[1] ?? "").trim();
     return { type: "frequency", value: given ? parseFrequency(given) : null, given };
+  }
+
+  const lang =
+    lower.match(/^(?:ganti |ubah )?bahasa(?: (?:ke|jadi|menjadi))?(?: (.+))?$/) ??
+    lower.match(/^(?:change |set )?(?:my )?language(?: (?:to|=))?(?: (.+))?$/);
+  if (lang) {
+    const given = (lang[1] ?? "").trim();
+    return { type: "language", value: given ? parseLanguage(given) : null, given };
+  }
+  // A bare "english" / "in english" / "indonesian" also switches.
+  if (/^(in )?(english|indonesian)$/.test(lower)) {
+    return { type: "language", value: parseLanguage(lower.replace(/^in /, "")), given: lower };
   }
 
   const [head, ...rest] = text.split(" ");

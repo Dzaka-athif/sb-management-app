@@ -167,6 +167,7 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 - `status` → current status: paid up to, amount overdue, credit, next due date
 - `frekuensi` → shows the current payment frequency and the options
 - `frekuensi mingguan` / `frekuensi 2 mingguan` / `frekuensi bulanan` (also "ganti frekuensi ke …", "per bulan", "dua mingguan") → the bot shows what the status will look like after the change and asks *"Balas YA"*. On YA the change applies immediately (§4.3 berlaku segera), the renter gets the new status, and the admin gets a short notice. Not available after move-out. Monthly is the longest option.
+- `bahasa` / `language` → shows the current message language; `bahasa inggris` / `language english` / `bahasa indonesia` / `language indonesian` (also a bare `english` / `indonesian`) switches it right away, and the confirmation arrives in the new language
 - `bantuan` (help) → list of what the bot can do
 - anything else → short help message
 
