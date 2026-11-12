@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: { default: "Rumah Sabilillah", template: "%s · Rumah Sabilillah" },
   description: "Status pembayaran sewa Rumah Sabilillah SB3 & SB7",
   robots: { index: false, follow: false },
+  // Meta Business domain verification for aidasydney.com.au (needed for WhatsApp Business).
+  other: { "facebook-domain-verification": "c69o6nnmsjbch8sz1m556dv08npfol" },
 };
 
 export const viewport: Viewport = {
