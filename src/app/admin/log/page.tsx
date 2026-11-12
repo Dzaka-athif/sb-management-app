@@ -3,11 +3,16 @@ import { Suspense } from "react";
 import { Card, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readReminderLogs, readSnapshot, readWaLogs } from "@/lib/db/store";
+import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
+import type { WaLog } from "@/lib/types";
+import { groupWaLogs, type WaThread } from "@/lib/wa-log-view";
 
 export const metadata = { title: "Log" };
 
 const LIMIT = 100;
+/** Messages shown per person in the WhatsApp log. */
+const PER_THREAD = 50;
 
 function formatTs(iso: string): string {
   if (!iso) return "-";
@@ -19,7 +24,9 @@ function formatTs(iso: string): string {
 export default function LogPage() {
   return (
     <>
-      <PageTitle sub={`${LIMIT} entri terbaru. Data lengkap ada di tab LogPengingat dan LogWA.`}>Log</PageTitle>
+      <PageTitle sub={`${LIMIT} pengingat terbaru dan ${PER_THREAD} pesan terakhir per orang. Data lengkap ada di tab LogPengingat dan LogWA.`}>
+        Log
+      </PageTitle>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Logs />
       </Suspense>
@@ -33,7 +40,7 @@ async function Logs() {
   const [reminders, wa, snap] = await Promise.all([readReminderLogs(), readWaLogs(), readSnapshot()]);
   const name = new Map(snap.renters.map((r) => [r.id, r.nama]));
   const recentReminders = [...reminders].reverse().slice(0, LIMIT);
-  const recentWa = [...wa].reverse().slice(0, LIMIT);
+  const threads = groupWaLogs(wa, snap.renters, env.adminPhones, PER_THREAD);
 
   return (
     <div className="space-y-10">
@@ -62,27 +69,83 @@ async function Logs() {
           </ul>
         )}
       </Card>
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Pesan WhatsApp</h2>
-        {recentWa.length === 0 ? (
-          <p className="text-muted">Belum ada pesan.</p>
+      <section>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">Pesan WhatsApp</h2>
+          {threads.length ? <span className="text-sm text-muted">{threads.length} orang</span> : null}
+        </div>
+        {threads.length === 0 ? (
+          <Card>
+            <p className="text-muted">Belum ada pesan.</p>
+          </Card>
         ) : (
-          <ul className="divide-y divide-line">
-            {recentWa.map((l) => (
-              <li key={l.id} className="py-3">
-                <div className="flex flex-wrap justify-between gap-2 text-sm">
-                  <span className="font-semibold">
-                    {l.arah === "masuk" ? "← dari" : "→ ke"} +{l.no_wa} · {l.jenis}
-                  </span>
-                  <span className="text-muted">{formatTs(l.dibuat_pada)}</span>
-                </div>
-                <div className="whitespace-pre-line break-words">{l.isi}</div>
-                {l.status === "error" ? <div className="text-sm text-late">Error: {l.catatan}</div> : null}
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+            {threads.map((t, i) => (
+              <li key={t.phone}>
+                <Thread thread={t} open={i === 0} />
               </li>
             ))}
           </ul>
         )}
-      </Card>
+      </section>
+    </div>
+  );
+}
+
+function Thread({ thread: t, open }: { thread: WaThread; open: boolean }) {
+  const title = t.names.length ? t.names.join(" / ") : "Nomor tidak dikenal";
+  const last = t.messages[t.messages.length - 1];
+  return (
+    <details open={open} className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-paper/60 sm:px-5">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-semibold">{title}</span>
+            {t.isAdmin ? <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
+            {t.errors ? (
+              <span className="rounded-full bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">{t.errors} gagal</span>
+            ) : null}
+          </span>
+          <span className="block truncate text-sm text-muted">
+            +{t.phone} · {last ? `${last.arah === "masuk" ? "" : "Bot: "}${last.isi.replace(/\s+/g, " ")}` : ""}
+          </span>
+        </span>
+        <span className="shrink-0 text-right text-sm text-muted">
+          <span className="block">{formatTs(t.lastAt)}</span>
+          <span className="block">{t.total} pesan</span>
+        </span>
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180">
+          <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+        </svg>
+      </summary>
+      <div className="space-y-2 border-t border-line bg-paper/50 px-3 py-4 sm:px-5">
+        {t.total > t.messages.length ? (
+          <p className="text-center text-sm text-muted">{t.total - t.messages.length} pesan lebih lama ada di tab LogWA</p>
+        ) : null}
+        {t.messages.map((m) => (
+          <Bubble key={m.id} m={m} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Bubble({ m }: { m: WaLog }) {
+  const incoming = m.arah === "masuk";
+  return (
+    <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
+      <div
+        className={`max-w-[85%] rounded-xl px-3 py-2 ring-1 ring-inset ${
+          m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-brand-soft ring-brand/15"
+        }`}
+      >
+        <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{m.isi}</div>
+        <div className="mt-1 text-xs text-muted">
+          {incoming ? "Masuk" : "Bot"}
+          {m.jenis !== "text" ? ` · ${m.jenis}` : ""} · {formatTs(m.dibuat_pada)}
+        </div>
+        {m.status === "error" ? <div className="mt-1 text-sm text-late-ink">Gagal: {m.catatan}</div> : null}
+      </div>
     </div>
   );
 }
