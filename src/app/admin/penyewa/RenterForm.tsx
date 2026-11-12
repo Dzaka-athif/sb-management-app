@@ -88,6 +88,13 @@ export function RenterForm({ rooms, renter }: { rooms: Room[]; renter?: Renter }
         <RowField label="Saldo awal ($)" optional hint="Negatif = masih berutang (mis. -160), positif = kredit.">
           <input name="saldo_awal" inputMode="decimal" defaultValue={renter?.saldo_awal || ""} className={inputCls} />
         </RowField>
+        <RowField
+          label="Utang lama ($)"
+          optional
+          hint="Tunggakan lama yang dicatat terpisah dari sewa (mis. 200). Tidak membuat status terlambat dan tidak diingatkan otomatis. Pembayarannya dicatat dengan pilihan “Utang lama”."
+        >
+          <input name="utang_lama" inputMode="decimal" defaultValue={renter?.utang_lama || ""} className={inputCls} />
+        </RowField>
       </RowSection>
 
       <RowSection title="Lainnya">

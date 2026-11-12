@@ -26,6 +26,7 @@ function renter(overrides: Partial<Renter> = {}): Renter {
     saldo_awal: 0,
     status: "aktif",
     catatan: "",
+    utang_lama: 0,
     ...overrides,
   };
 }
@@ -48,6 +49,7 @@ function pay(jumlah: number, tanggal_bayar = "2026-11-10", overrides: Partial<Pa
     dibuat_pada: "",
     disetujui_pada: "",
     catatan: "",
+    untuk: "sewa",
     ...overrides,
   };
 }
@@ -399,5 +401,25 @@ describe("dates & timezone", () => {
     expect(parseLooseDate(46329, "2026-11-10")).toBe("2026-11-03");
     expect(parseLooseDate("31/2", "2026-11-10")).toBeNull();
     expect(parseLooseDate("besok", "2026-11-10")).toBeNull();
+  });
+});
+
+describe("old debt (utang lama)", () => {
+  it("is tracked apart from rent: old-debt payments don't pay rent", () => {
+    const r = renter({ utang_lama: 200 });
+    const s = computeStatus(r, [pay(160), pay(50, "2026-11-10", { untuk: "utang_lama" })], "2026-11-24");
+    expect(s.overdue).toBe(0); // the $160 covers two weeks
+    expect(s.totalPaid).toBe(160);
+    expect(s.oldDebt).toEqual({ total: 200, paid: 50, remaining: 150 });
+  });
+
+  it("never makes the renter late on its own", () => {
+    const s = computeStatus(renter({ utang_lama: 200 }), [pay(80)], "2026-11-17");
+    expect(s.status).toBe("lunas");
+    expect(s.oldDebt?.remaining).toBe(200);
+  });
+
+  it("is null without old debt", () => {
+    expect(computeStatus(renter(), [pay(80)], "2026-11-17").oldDebt).toBeNull();
   });
 });

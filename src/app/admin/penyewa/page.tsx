@@ -66,15 +66,23 @@ async function Renters() {
 type Row = ReturnType<typeof buildOverview>["rows"][number];
 
 function Amount({ r }: { r: Row }) {
+  const old = r.oldDebt > 0 ? <span className="block text-sm font-normal text-muted">utang lama {formatMoney(r.oldDebt)}</span> : null;
   if (r.overdue > 0)
     return (
       <span className="tabular font-semibold text-late">
         {formatMoney(r.overdue)}
         <span className="block text-sm font-normal text-late-ink">{r.overdueWeeks} minggu</span>
+        {old}
       </span>
     );
-  if (r.credit > 0) return <span className="tabular text-ok">kredit {formatMoney(r.credit)}</span>;
-  return <span className="text-muted">–</span>;
+  if (r.credit > 0)
+    return (
+      <span className="tabular text-ok">
+        kredit {formatMoney(r.credit)}
+        {old}
+      </span>
+    );
+  return old ? <span className="tabular">–{old}</span> : <span className="text-muted">–</span>;
 }
 
 function RenterTable({ rows, phone }: { rows: Row[]; phone: Map<string, string> }) {

@@ -1,10 +1,10 @@
 import "server-only";
-import { computeStatus, describeCoverage } from "./billing/engine";
+import { computeStatus, describeCoverage, oldDebtStatus } from "./billing/engine";
 import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
-import { receiptText, TEXT } from "./messages";
+import { oldDebtReceiptText, receiptText, TEXT } from "./messages";
 import { regenerateRekap } from "./rekap";
-import type { Payment, PaymentMethod, PaymentSource, Renter } from "./types";
+import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
 /**
@@ -17,14 +17,38 @@ export interface PaymentOutcome {
   renter: Renter;
   receiptSent: boolean;
   receiptText: string;
+  /** Part that went to the old debt as a separate payment (0 if none). */
+  oldDebtPart: number;
 }
 
-async function sendReceipt(renter: Renter, payment: Payment, allPayments: Payment[]) {
+/** Marker in a pending payment's `catatan` with the AI's suggested old-debt part, e.g. "utang:40". */
+export const OLD_DEBT_MARKER = "utang:";
+
+export function suggestedOldDebtPart(p: Payment): number | null {
+  const m = p.catatan.match(/(?:^|\| )utang:(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+}
+
+async function sendReceipt(renter: Renter, payment: Payment, allPayments: Payment[], oldDebtPayment?: Payment) {
   const today = todaySydney();
   const before = allPayments.filter((p) => p.id !== payment.id && p.status === "disetujui");
-  const coverage = describeCoverage(renter, before, payment.jumlah, today);
-  const after = computeStatus(renter, [...before, { ...payment, status: "disetujui" }], today);
-  const text = receiptText(renter, payment.jumlah, payment.metode, payment.tanggal_bayar, coverage, after);
+  const after = computeStatus(
+    renter,
+    [...before, { ...payment, status: "disetujui" }, ...(oldDebtPayment ? [oldDebtPayment] : [])],
+    today,
+  );
+  const text =
+    payment.untuk === "utang_lama"
+      ? oldDebtReceiptText(renter, payment.jumlah, payment.metode, payment.tanggal_bayar, after)
+      : receiptText(
+          renter,
+          payment.jumlah,
+          payment.metode,
+          payment.tanggal_bayar,
+          describeCoverage(renter, before, payment.jumlah, today),
+          after,
+          oldDebtPayment?.jumlah,
+        );
   let sent = false;
   if (renter.no_wa) {
     const r = await sendNotice(renter.no_wa, text);
@@ -50,6 +74,8 @@ export async function recordApprovedPayment(input: {
   source: PaymentSource;
   note?: string;
   sendReceipt?: boolean;
+  /** Rent (default) or the separate old debt. */
+  purpose?: PaymentPurpose;
 }): Promise<PaymentOutcome> {
   const snap = await readSnapshot();
   const renter = snap.renters.find((r) => r.id === input.renterId);
@@ -67,35 +93,73 @@ export async function recordApprovedPayment(input: {
     sumber: input.source,
     disetujui_pada: nowIso(),
     catatan: input.note ?? "",
+    untuk: input.purpose ?? "sewa",
   });
   let receipt = { text: "", sent: false };
   if (input.sendReceipt !== false) receipt = await sendReceipt(renter, payment, snap.payments);
   await refreshRekap();
-  return { payment, renter, receiptSent: receipt.sent, receiptText: receipt.text };
+  return { payment, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: payment.untuk === "utang_lama" ? payment.jumlah : 0 };
 }
 
-/** Approve a pending payment, optionally correcting the amount. */
-export async function approvePayment(paymentId: string, amount?: number): Promise<PaymentOutcome> {
+/**
+ * Approve a pending payment, optionally correcting the amount. `oldDebtPart`
+ * (default: the AI's suggestion stored in `catatan`) goes to the separate old
+ * debt: the whole payment if it covers the full amount, otherwise the payment
+ * is split into a rent payment and a second, old-debt payment.
+ */
+export async function approvePayment(paymentId: string, amount?: number, oldDebtPart?: number): Promise<PaymentOutcome> {
   const snap = await readSnapshot();
   const payment = snap.payments.find((p) => p.id === paymentId);
   if (!payment) throw new Error("Pembayaran tidak ditemukan");
   if (payment.status !== "menunggu") throw new Error(`Pembayaran sudah ${payment.status}`);
   const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
   if (!renter) throw new Error("Penyewa tidak ditemukan");
-  const approved: Payment = {
-    ...payment,
-    jumlah: amount ?? payment.jumlah,
-    status: "disetujui",
-    disetujui_pada: nowIso(),
-  };
+
+  const total = amount ?? payment.jumlah;
+  const remaining = oldDebtStatus(renter, snap.payments)?.remaining ?? 0;
+  const wanted = oldDebtPart ?? suggestedOldDebtPart(payment) ?? 0;
+  const part = Math.round(Math.max(0, Math.min(wanted, total, remaining)) * 100) / 100;
+  const approvedAt = nowIso();
+
+  if (part >= total && part > 0) {
+    // Everything pays the old debt.
+    const approved: Payment = { ...payment, jumlah: total, status: "disetujui", disetujui_pada: approvedAt, untuk: "utang_lama" };
+    await updatePayment(payment.id, { jumlah: total, status: "disetujui", disetujui_pada: approvedAt, untuk: "utang_lama" });
+    const receipt = await sendReceipt(renter, approved, snap.payments);
+    await refreshRekap();
+    return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: total };
+  }
+
+  const rentAmount = Math.round((total - part) * 100) / 100;
+  const approved: Payment = { ...payment, jumlah: rentAmount, status: "disetujui", disetujui_pada: approvedAt, untuk: "sewa" };
   await updatePayment(payment.id, {
-    jumlah: approved.jumlah,
+    jumlah: rentAmount,
     status: "disetujui",
-    disetujui_pada: approved.disetujui_pada,
+    disetujui_pada: approvedAt,
+    untuk: "sewa",
+    ...(part > 0 ? { catatan: [payment.catatan, `dibagi: ${total} = sewa ${rentAmount} + utang lama ${part}`].filter(Boolean).join(" | ") } : {}),
   });
-  const receipt = await sendReceipt(renter, approved, snap.payments);
+  let oldDebtPayment: Payment | undefined;
+  if (part > 0) {
+    oldDebtPayment = await addPayment({
+      penyewa_id: renter.id,
+      tanggal_bayar: payment.tanggal_bayar,
+      jumlah: part,
+      metode: payment.metode,
+      status: "disetujui",
+      bukti_url: payment.bukti_url,
+      ai_jumlah: null,
+      ai_tanggal: null,
+      ai_keyakinan: null,
+      sumber: payment.sumber,
+      disetujui_pada: approvedAt,
+      catatan: `bagian utang lama dari ${payment.id}`,
+      untuk: "utang_lama",
+    });
+  }
+  const receipt = await sendReceipt(renter, approved, snap.payments, oldDebtPayment);
   await refreshRekap();
-  return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text };
+  return { payment: approved, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: part };
 }
 
 export async function rejectPayment(paymentId: string, note?: string): Promise<PaymentOutcome> {
@@ -112,5 +176,21 @@ export async function rejectPayment(paymentId: string, note?: string): Promise<P
   const text = TEXT.rejected(renter);
   const r = renter.no_wa ? await sendNotice(renter.no_wa, text) : { ok: false };
   await refreshRekap();
-  return { payment: { ...payment, status: "ditolak" }, renter, receiptSent: r.ok, receiptText: text };
+  return { payment: { ...payment, status: "ditolak" }, renter, receiptSent: r.ok, receiptText: text, oldDebtPart: 0 };
+}
+
+/**
+ * Move an approved payment between rent and old debt (e.g. a transfer approved
+ * from WhatsApp that was meant for the old debt). No new receipt is sent.
+ */
+export async function setPaymentPurpose(paymentId: string, purpose: PaymentPurpose): Promise<{ payment: Payment; renter: Renter }> {
+  const snap = await readSnapshot();
+  const payment = snap.payments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (payment.status !== "disetujui") throw new Error("Hanya pembayaran yang sudah disetujui yang bisa dipindah");
+  const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
+  if (!renter) throw new Error("Penyewa tidak ditemukan");
+  await updatePayment(payment.id, { untuk: purpose });
+  await refreshRekap();
+  return { payment: { ...payment, untuk: purpose }, renter };
 }

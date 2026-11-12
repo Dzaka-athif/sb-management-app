@@ -47,13 +47,15 @@ function Owed({ r }: { r: PublicRenterRow }) {
       <>
         <div className="tabular font-semibold text-late">{formatMoney(r.overdue)}</div>
         <div className="text-sm text-muted">{r.overdueWeeks} minggu</div>
+        {r.oldDebt > 0 ? <div className="text-sm text-muted">+ utang lama {formatMoney(r.oldDebt)}</div> : null}
       </>
     );
-  if (r.status === "keluar") return <div className="text-sm text-muted">Keluar</div>;
+  if (r.status === "keluar") return <div className="text-sm text-muted">Keluar{r.oldDebt > 0 ? ` · utang lama ${formatMoney(r.oldDebt)}` : ""}</div>;
   return (
     <>
       <div className="tabular font-medium text-ink">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
       <div className="text-sm text-muted">{r.credit > 0 ? `kredit ${formatMoney(r.credit)}` : "lunas s/d"}</div>
+      {r.oldDebt > 0 ? <div className="text-sm text-muted">utang lama {formatMoney(r.oldDebt)}</div> : null}
     </>
   );
 }

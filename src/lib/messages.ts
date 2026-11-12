@@ -33,6 +33,8 @@ export function statusSummaryLines(s: StatusResult): string[] {
       ),
     );
   if (s.pendingCount > 0) lines.push(bullet(`Menunggu verifikasi: ${formatMoney(s.pendingAmount)}`));
+  if (s.oldDebt && s.oldDebt.remaining > 0)
+    lines.push(bullet(`Utang lama (terpisah dari sewa): ${formatMoney(s.oldDebt.remaining)}`));
   return lines;
 }
 
@@ -51,6 +53,8 @@ export function receiptText(
   paidOn: string,
   coverage: Coverage,
   after: StatusResult,
+  /** Part of the same transfer that went to the separate old debt. */
+  oldDebtPart?: number,
 ): string {
   const covered: string[] = [];
   if (coverage.openingCovered > 0) covered.push(bullet(`Tunggakan sebelumnya: ${formatMoney(coverage.openingCovered)}`));
@@ -60,13 +64,39 @@ export function receiptText(
   if (coverage.leftover > 0) covered.push(bullet(`Sisa kredit: ${formatMoney(coverage.leftover)}`));
   return blocks(
     greeting(renter),
-    `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
-    covered.length ? ["Pembayaran ini menutupi:", ...covered] : null,
+    oldDebtPart
+      ? `Alhamdulillah, pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${method}) telah diterima pada ${formatDate(paidOn)}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk utang lama.`
+      : `Alhamdulillah, pembayaran sewa sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+    covered.length ? ["Pembayaran sewa ini menutupi:", ...covered] : null,
     [
       "Status sekarang:",
       bullet(after.paidUntil ? `Lunas s/d: ${formatDate(after.paidUntil)}` : "Belum lunas"),
       after.overdue > 0 ? bullet(`Tunggakan: ${formatMoney(after.overdue)}`) : "",
+      after.oldDebt ? bullet(after.oldDebt.remaining > 0 ? `Sisa utang lama: ${formatMoney(after.oldDebt.remaining)}` : "Utang lama: lunas") : "",
     ],
+    ["Jazakumullahu khairan.", SIGNATURE],
+  );
+}
+
+/** Receipt for a payment towards the separate old debt (not rent). */
+export function oldDebtReceiptText(
+  renter: Renter,
+  amount: number,
+  method: PaymentMethod,
+  paidOn: string,
+  after: StatusResult,
+): string {
+  const remaining = after.oldDebt?.remaining ?? 0;
+  return blocks(
+    greeting(renter),
+    `Alhamdulillah, pembayaran utang lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
+    [
+      "Utang lama:",
+      after.oldDebt ? bullet(`Total: ${formatMoney(after.oldDebt.total)}`) : "",
+      after.oldDebt ? bullet(`Sudah dibayar: ${formatMoney(after.oldDebt.paid)}`) : "",
+      bullet(remaining > 0 ? `Sisa: *${formatMoney(remaining)}*` : "Lunas. Alhamdulillah."),
+    ],
+    "Pembayaran ini tidak mengubah status sewa mingguan.",
     ["Jazakumullahu khairan.", SIGNATURE],
   );
 }
@@ -149,6 +179,7 @@ export const TEXT = {
     "Perintah admin:",
     "• *cash <nama> <jumlah>* — catat tunai hari ini (contoh: cash Ahmad 120)",
     "• *cash <nama> <jumlah> <tgl>* — dengan tanggal (contoh: cash Ahmad 120 3/11)",
+    "• *cash <nama> <jumlah> utang* — bayar utang lama (contoh: cash Ratna 50 utang)",
     "• *status* — ringkasan semua penyewa",
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",

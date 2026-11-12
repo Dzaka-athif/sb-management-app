@@ -19,14 +19,26 @@ describe("parseAmount", () => {
 
 describe("parseCommand", () => {
   it("parses cash with and without date", () => {
-    expect(parseCommand("cash Ahmad 120", today)).toEqual({ type: "cash", name: "Ahmad", amount: 120, date: null });
+    expect(parseCommand("cash Ahmad 120", today)).toEqual({ type: "cash", name: "Ahmad", amount: 120, date: null, oldDebt: false });
     expect(parseCommand("CASH Ahmad Fauzi $120 3/11", today)).toEqual({
       type: "cash",
       name: "Ahmad Fauzi",
       amount: 120,
       date: "2026-11-03",
+      oldDebt: false,
     });
     expect(parseCommand("tunai siti 400", today)).toMatchObject({ type: "cash", name: "siti", amount: 400 });
+  });
+
+  it("parses cash for the old debt", () => {
+    expect(parseCommand("cash Ratna 50 utang", today)).toEqual({ type: "cash", name: "Ratna", amount: 50, date: null, oldDebt: true });
+    expect(parseCommand("cash Ratna 50 3/11 hutang lama", today)).toEqual({
+      type: "cash",
+      name: "Ratna",
+      amount: 50,
+      date: "2026-11-03",
+      oldDebt: true,
+    });
   });
 
   it("reports invalid cash commands", () => {

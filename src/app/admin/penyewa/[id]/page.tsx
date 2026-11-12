@@ -12,7 +12,7 @@ import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
-import { cancelPaymentAction, moveOutAction, sendReminderAction } from "../../actions";
+import { cancelPaymentAction, moveOutAction, sendReminderAction, setPaymentPurposeAction } from "../../actions";
 import { RenterForm } from "../RenterForm";
 
 export const metadata = { title: "Ubah penyewa" };
@@ -92,6 +92,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                     <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
                   </div>
                   <div className="text-sm text-muted">
+                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Utang lama · </span> : null}
                     {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
                     {p.bukti_url ? (
                       <>
@@ -104,6 +105,22 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                   </div>
                 </div>
                 {p.status === "disetujui" ? (
+                  <div className="flex flex-wrap items-start gap-2">
+                  {renter.utang_lama > 0 || p.untuk === "utang_lama" ? (
+                    <ActionForm
+                      action={setPaymentPurposeAction}
+                      submitLabel={p.untuk === "utang_lama" ? "Pindah ke sewa" : "Pindah ke utang lama"}
+                      variant="secondary"
+                      confirmText={
+                        p.untuk === "utang_lama"
+                          ? "Hitung pembayaran ini untuk sewa?"
+                          : "Hitung pembayaran ini untuk utang lama (bukan sewa)?"
+                      }
+                    >
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="untuk" value={p.untuk === "utang_lama" ? "sewa" : "utang_lama"} />
+                    </ActionForm>
+                  ) : null}
                   <ActionForm
                     action={cancelPaymentAction}
                     submitLabel="Batalkan"
@@ -112,6 +129,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                   >
                     <input type="hidden" name="id" value={p.id} />
                   </ActionForm>
+                  </div>
                 ) : null}
               </li>
             ))}

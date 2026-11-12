@@ -7,6 +7,7 @@ import { isDateStr, nextMondayOnOrAfter, parseLooseDate, type DateStr } from "..
 import {
   FREQUENCIES,
   HOUSES,
+  PAYMENT_PURPOSES,
   type BotSession,
   type Payment,
   type ReminderLog,
@@ -45,6 +46,7 @@ export const COLUMNS = {
     "catatan",
     "frekuensi_sebelumnya",
     "frekuensi_berlaku_mulai",
+    "utang_lama",
   ],
   [TABS.pembayaran]: [
     "id",
@@ -61,6 +63,7 @@ export const COLUMNS = {
     "dibuat_pada",
     "disetujui_pada",
     "catatan",
+    "untuk",
   ],
   [TABS.logPengingat]: ["id", "penyewa_id", "tanggal", "jenis", "jumlah", "periode", "status", "catatan", "dibuat_pada"],
   [TABS.logWa]: ["id", "wa_message_id", "arah", "no_wa", "jenis", "isi", "status", "catatan", "dibuat_pada"],
@@ -156,6 +159,7 @@ function schemas(today: DateStr) {
           return (FREQUENCIES as readonly string[]).includes(s) ? (s as Renter["frekuensi"]) : null;
         }),
       frekuensi_berlaku_mulai: optDateField("frekuensi_berlaku_mulai", today),
+      utang_lama: optMoneyField("utang_lama").transform((n) => Math.abs(n ?? 0)),
     })
     .transform((r): Renter => {
       // mulai_tagih defaults to the first Monday on/after move-in, and must be a Monday.
@@ -178,6 +182,7 @@ function schemas(today: DateStr) {
     dibuat_pada: str,
     disetujui_pada: str,
     catatan: str,
+    untuk: enumField(PAYMENT_PURPOSES, "untuk", "sewa"),
   });
 
   const reminder = z.object({

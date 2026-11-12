@@ -180,6 +180,7 @@ Renters are identified by their **WhatsApp number** (the `no_wa` column). The ad
 | `status` | Overview: every renter, overdue amounts first |
 | `status <nama>` | One renter's status |
 | `bantuan` | Command list |
+| `cash <nama> <jumlah> utang` | Cash towards the renter's separate old debt (§4.6) |
 | `mode penyewa` / `mode admin` | Only when the admin's number is also a renter's `no_wa`: switch to the renter flows (§5.1) and back. Renter mode lasts 7 days. Approval buttons always act as admin. |
 
 - Name matching is fuzzy. If several renters match, the bot replies with a numbered list and the admin replies with the number.
@@ -376,3 +377,4 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Renters can change their own payment frequency** over WhatsApp (`frekuensi …`), with a YA confirmation; it applies immediately (§4.3). The admin form has a matching "Berlaku segera" checkbox (added 2026-11-12).
 - **One number can be admin and renter** (for testing, or an admin who rents a room): `mode penyewa` / `mode admin` switches the bot side (§5.2, added 2026-11-12).
 - **"Lunas s/d" before the first payment** is the Sunday before `mulai_tagih` (go-live renters, and new renters' free days), unless opening debt is unpaid or that Sunday is before the move-in date (added 2026-11-12).
+- **Old debt (`utang_lama`) is tracked apart from rent** (added 2026-11-12): a per-renter amount (Penyewa column `utang_lama`) paid by payments marked `untuk = utang_lama` (Pembayaran column `untuk`, default `sewa`). Old-debt payments never count towards rent, the old debt never makes a renter late, and it has no reminders. It shows on the renter page, in status replies, on the admin list and in the Rekap tab. For a transfer screenshot from a renter with old debt, the AI suggests how much goes to the old debt (from the caption and the transfer reference) and stores it as `utang:<amount>` in `catatan`; approving applies it, splitting the payment into a rent payment and an old-debt payment when needed. The admin can change the split on the website queue, move an approved payment between rent and old debt on the renter page, or record cash with `cash <nama> <jumlah> utang`.

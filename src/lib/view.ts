@@ -17,6 +17,8 @@ export interface PublicRenterRow {
   overdue: number;
   overdueWeeks: number;
   credit: number;
+  /** Remaining old debt (separate from rent), 0 if none. */
+  oldDebt: number;
   status: DisplayStatus;
   /** Last few billed weeks up to the current one, oldest first (for the row's week strip). */
   recentWeeks: { start: DateStr; end: DateStr; state: StatusResult["weeks"][number]["state"]; amount: number; paid: number }[];
@@ -59,6 +61,7 @@ export function buildOverview(snap: Snapshot, today: DateStr) {
       overdue: s.overdue,
       overdueWeeks: s.overdueWeeks,
       credit: s.credit,
+      oldDebt: s.oldDebt?.remaining ?? 0,
       status: s.status,
       recentWeeks: s.weeks
         .filter((w) => w.start <= mondayOf(today))

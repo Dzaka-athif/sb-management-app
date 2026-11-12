@@ -39,6 +39,11 @@ export interface Renter {
   tanggal_keluar: DateStr | null;
   /** Opening balance at go-live: negative = owes, positive = credit. */
   saldo_awal: number;
+  /**
+   * Old debt tracked apart from rent (dollars, ≥ 0). Paid by payments marked
+   * `untuk: "utang_lama"`; never makes the renter late and has no reminders.
+   */
+  utang_lama: number;
   status: RenterStatus;
   catatan: string;
 }
@@ -46,6 +51,10 @@ export interface Renter {
 export type PaymentMethod = "transfer" | "tunai";
 export type PaymentStatus = "menunggu" | "disetujui" | "ditolak";
 export type PaymentSource = "wa" | "web";
+/** What a payment pays for: rent (default) or the separate old debt. */
+export const PAYMENT_PURPOSES = ["sewa", "utang_lama"] as const;
+export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
+export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = { sewa: "Sewa", utang_lama: "Utang lama" };
 
 export interface Payment {
   id: string;
@@ -62,6 +71,7 @@ export interface Payment {
   dibuat_pada: string;
   disetujui_pada: string;
   catatan: string;
+  untuk: PaymentPurpose;
 }
 
 export interface ReminderLog {

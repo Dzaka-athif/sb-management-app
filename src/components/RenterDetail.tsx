@@ -47,7 +47,7 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
             </div>
           ) : null}
         </div>
-        {s.pendingCount > 0 || s.openingOutstanding > 0 || renter.tanggal_keluar ? (
+        {s.pendingCount > 0 || s.openingOutstanding > 0 || renter.tanggal_keluar || s.oldDebt ? (
           <ul className="divide-y divide-line border-t border-line text-[0.95rem]">
             {s.pendingCount > 0 ? (
               <li className="flex justify-between gap-3 px-5 py-2.5 sm:px-6">
@@ -59,6 +59,23 @@ export function StatusBlock({ renter, status, room }: { renter: Renter; status: 
               <li className="flex justify-between gap-3 px-5 py-2.5 sm:px-6">
                 <span className="text-muted">Termasuk tunggakan sebelumnya</span>
                 <span className="tabular font-medium text-late">{formatMoney(s.openingOutstanding)}</span>
+              </li>
+            ) : null}
+            {s.oldDebt ? (
+              <li className="flex justify-between gap-3 px-5 py-2.5 sm:px-6">
+                <span className="text-muted">
+                  Utang lama <span className="text-sm">(terpisah dari sewa)</span>
+                </span>
+                <span className="tabular text-right font-medium">
+                  {s.oldDebt.remaining > 0 ? (
+                    <span className="text-late">sisa {formatMoney(s.oldDebt.remaining)}</span>
+                  ) : (
+                    <span className="text-ok">lunas</span>
+                  )}
+                  <span className="block text-sm font-normal text-muted">
+                    dibayar {formatMoney(s.oldDebt.paid)} dari {formatMoney(s.oldDebt.total)}
+                  </span>
+                </span>
               </li>
             ) : null}
             {renter.tanggal_keluar ? (
@@ -211,7 +228,10 @@ export function PaymentHistory({ payments, showStatus = true }: { payments: Paym
                 </svg>
               </span>
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{p.metode === "tunai" ? "Tunai" : "Transfer"}</div>
+                <div className="font-medium">
+                  {p.untuk === "utang_lama" ? "Utang lama · " : ""}
+                  {p.metode === "tunai" ? "Tunai" : "Transfer"}
+                </div>
                 <div className="text-sm text-muted">{formatDate(p.tanggal_bayar)}</div>
               </div>
               <div className="text-right">

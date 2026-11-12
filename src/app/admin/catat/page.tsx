@@ -5,7 +5,9 @@ import { checkboxCls, inputCls, selectCls } from "@/components/styles";
 import { FormCard, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readSnapshot } from "@/lib/db/store";
+import { oldDebtStatus } from "@/lib/billing/engine";
 import { todaySydney } from "@/lib/dates";
+import { formatMoney } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
 import { recordPaymentAction } from "../actions";
 
@@ -28,6 +30,10 @@ async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/ca
   const sp = await searchParams;
   const preselect = typeof sp.penyewa === "string" ? sp.penyewa : "";
   const snap = await readSnapshot();
+  const withOldDebt = snap.renters
+    .map((r) => ({ r, d: oldDebtStatus(r, snap.payments) }))
+    .filter(({ d }) => d && d.remaining > 0)
+    .map(({ r, d }) => `${r.nama.split(" ")[0]} ${formatMoney(d!.remaining)}`);
   const renters = [...snap.renters].sort(
     (a, b) => (a.status === b.status ? a.nama.localeCompare(b.nama) : a.status === "aktif" ? -1 : 1),
   );
@@ -46,7 +52,20 @@ async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/ca
               ))}
             </select>
           </RowField>
-          <RowField label="Jumlah ($)" hint="Dipakai untuk minggu tertua yang belum lunas lebih dulu.">
+          <RowField
+            label="Untuk"
+            hint={
+              withOldDebt.length
+                ? `Pilih “Utang lama” untuk mencicil tunggakan lama (${withOldDebt.join(", ")}).`
+                : "“Utang lama” hanya untuk penyewa yang punya utang lama di data penyewa."
+            }
+          >
+            <select name="untuk" defaultValue="sewa" className={selectCls}>
+              <option value="sewa">Sewa</option>
+              <option value="utang_lama">Utang lama</option>
+            </select>
+          </RowField>
+          <RowField label="Jumlah ($)" hint="Untuk sewa: dipakai untuk minggu tertua yang belum lunas lebih dulu.">
             <input name="jumlah" required inputMode="decimal" placeholder="120" className={inputCls} />
           </RowField>
           <RowField label="Tanggal bayar">

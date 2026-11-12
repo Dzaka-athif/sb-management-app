@@ -69,6 +69,32 @@ export interface StatusResult {
   weeks: Week[];
   periods: Period[];
   opening: { amount: number; paid: number } | null;
+  /** Old debt kept apart from rent; null when the renter has none. */
+  oldDebt: OldDebt | null;
+}
+
+export interface OldDebt {
+  total: number;
+  paid: number;
+  remaining: number;
+}
+
+/**
+ * Old debt (`utang_lama`) is separate from rent: only payments marked
+ * `untuk: "utang_lama"` reduce it, and it never affects the rent status.
+ */
+export function oldDebtStatus(renter: Renter, payments: Payment[]): OldDebt | null {
+  const totalCents = toCents(renter.utang_lama || 0);
+  let paidCents = 0;
+  for (const p of payments) {
+    if (p.penyewa_id === renter.id && p.status === "disetujui" && p.untuk === "utang_lama") paidCents += toCents(p.jumlah);
+  }
+  if (totalCents <= 0 && paidCents <= 0) return null;
+  return {
+    total: toDollars(totalCents),
+    paid: toDollars(paidCents),
+    remaining: toDollars(Math.max(0, totalCents - paidCents)),
+  };
 }
 
 const MAX_WEEKS = 52 * 10;
@@ -230,6 +256,7 @@ function sumApprovedCents(payments: Payment[], renterId: string, asOf?: DateStr)
   let total = 0;
   for (const p of payments) {
     if (p.penyewa_id !== renterId || p.status !== "disetujui") continue;
+    if (p.untuk === "utang_lama") continue; // old debt is tracked separately (oldDebtStatus)
     if (asOf && p.tanggal_bayar > asOf) continue;
     total += toCents(p.jumlah);
   }
@@ -325,6 +352,7 @@ export function computeStatus(
     weeks,
     periods,
     opening,
+    oldDebt: oldDebtStatus(renter, payments),
   };
 }
 

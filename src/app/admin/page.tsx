@@ -4,11 +4,12 @@ import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { Card, Notice, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { computeStatus } from "@/lib/billing/engine";
+import { computeStatus, oldDebtStatus } from "@/lib/billing/engine";
 import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
+import { suggestedOldDebtPart } from "@/lib/payments";
 import { roomLabel } from "@/lib/view";
 import { approveAction, rejectAction } from "./actions";
 
@@ -34,6 +35,9 @@ async function Queue() {
   const pending = snap.payments
     .filter((p) => p.status === "menunggu")
     .sort((a, b) => a.dibuat_pada.localeCompare(b.dibuat_pada));
+  const oldDebt = new Map(
+    snap.renters.map((r) => [r.id, oldDebtStatus(r, snap.payments)?.remaining ?? 0] as const).filter(([, v]) => v > 0),
+  );
 
   return (
     <div className="space-y-10">
@@ -112,6 +116,21 @@ async function Queue() {
                       <Field label="Ubah jumlah (opsional)" hint={`Kosongkan untuk ${formatMoney(p.jumlah)}`}>
                         <input name="jumlah" inputMode="decimal" placeholder={String(p.jumlah)} className={inputCls} />
                       </Field>
+                      {oldDebt.get(p.penyewa_id) ? (
+                        <Field
+                          label="Bagian untuk utang lama ($)"
+                          hint={`Sisa utang lama ${formatMoney(oldDebt.get(p.penyewa_id)!)}. ${
+                            suggestedOldDebtPart(p) !== null ? "Diisi dari saran AI. " : ""
+                          }0 = semua untuk sewa.`}
+                        >
+                          <input
+                            name="utang"
+                            inputMode="decimal"
+                            defaultValue={String(suggestedOldDebtPart(p) ?? 0)}
+                            className={inputCls}
+                          />
+                        </Field>
+                      ) : null}
                     </ActionForm>
                     <ActionForm
                       action={rejectAction}

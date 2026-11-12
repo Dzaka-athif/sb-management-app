@@ -23,8 +23,8 @@ describe("buildRekapGrid", () => {
 
   it("has name/room/rate, one column per week to current + 4, then summary columns", () => {
     expect(header.slice(0, 3)).toEqual(["Nama", "Kamar", "Tarif"]);
-    expect(header.slice(3, -3)).toEqual(["9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Des", "14 Des", "21 Des"]);
-    expect(header.slice(-3)).toEqual(["Lunas s/d", "Tunggakan", "Status"]);
+    expect(header.slice(3, -4)).toEqual(["9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Des", "14 Des", "21 Des"]);
+    expect(header.slice(-4)).toEqual(["Lunas s/d", "Tunggakan", "Status", "Utang lama"]);
     expect(grid[0].every((c) => c.bold)).toBe(true);
   });
 
@@ -49,9 +49,9 @@ describe("buildRekapGrid", () => {
 
   it("fills summary columns", () => {
     const ahmad = grid.find((r) => r[0].value === "Ahmad")!;
-    expect(ahmad.slice(-3).map((c) => c.value)).toEqual(["15 Nov 2026", 40, "Terlambat"]);
+    expect(ahmad.slice(-4).map((c) => c.value)).toEqual(["15 Nov 2026", 40, "Terlambat", ""]);
     const citra = grid.find((r) => r[0].value === "Citra")!;
-    expect(citra.at(-1)!.value).toBe("Keluar");
+    expect(citra.at(-2)!.value).toBe("Keluar");
   });
 
   it("lists renters with an unknown room under 'Lainnya'", () => {

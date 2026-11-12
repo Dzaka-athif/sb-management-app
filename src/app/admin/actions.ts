@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { frequencyChangeEffectiveDate, immediateFrequencyChange } from "@/lib/billing/engine";
+import { frequencyChangeEffectiveDate, immediateFrequencyChange, oldDebtStatus } from "@/lib/billing/engine";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { parseMoney } from "@/lib/db/schema";
 import {
@@ -16,11 +16,11 @@ import {
 } from "@/lib/db/store";
 import { isDateStr, nextMondayOnOrAfter, todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
-import { approvePayment, recordApprovedPayment, rejectPayment } from "@/lib/payments";
+import { approvePayment, recordApprovedPayment, rejectPayment, setPaymentPurpose } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob, sendReminderNow } from "@/lib/reminders";
-import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, type Renter } from "@/lib/types";
+import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, PAYMENT_PURPOSES, PAYMENT_PURPOSE_LABEL, type PaymentPurpose, type Renter } from "@/lib/types";
 
 export interface ActionState {
   ok: boolean;
@@ -60,6 +60,19 @@ function firstIssue(e: z.ZodError): string {
   return `${i.path.join(".") || "Input"}: ${i.message}`;
 }
 
+function parsePurpose(v: FormDataEntryValue | null): PaymentPurpose | undefined {
+  const s = String(v ?? "");
+  return (PAYMENT_PURPOSES as readonly string[]).includes(s) ? (s as PaymentPurpose) : undefined;
+}
+
+/** Remaining old debt for a renter, or null if they have none. */
+async function oldDebtRemaining(renterId: string): Promise<number | null> {
+  const snap = await readSnapshot();
+  const renter = snap.renters.find((r) => r.id === renterId);
+  if (!renter) return null;
+  return oldDebtStatus(renter, snap.payments)?.remaining ?? null;
+}
+
 // ---------------- Approval queue ----------------
 
 export async function approveAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -68,12 +81,19 @@ export async function approveAction(_prev: ActionState, formData: FormData): Pro
   const rawAmount = String(formData.get("jumlah") ?? "").trim();
   const amount = rawAmount ? parseMoney(rawAmount) : undefined;
   if (rawAmount && (amount === null || amount === undefined || amount <= 0)) return fail("Jumlah tidak valid");
+  const rawPart = String(formData.get("utang") ?? "").trim();
+  const part = rawPart ? parseMoney(rawPart) : undefined;
+  if (rawPart && (part === null || part === undefined || part < 0)) return fail("Bagian utang lama tidak valid");
   try {
-    const r = await approvePayment(id, amount ?? undefined);
+    const r = await approvePayment(id, amount ?? undefined, part ?? undefined);
     invalidateFromAction();
-    return done(
-      `Disetujui: ${formatMoney(r.payment.jumlah)} dari ${r.renter.nama}. ${r.receiptSent ? "Kuitansi terkirim." : "Kuitansi tidak terkirim."}`,
-    );
+    const what =
+      r.oldDebtPart <= 0
+        ? formatMoney(r.payment.jumlah)
+        : r.payment.untuk === "utang_lama"
+          ? `${formatMoney(r.payment.jumlah)} (utang lama)`
+          : `${formatMoney(r.payment.jumlah)} sewa + ${formatMoney(r.oldDebtPart)} utang lama`;
+    return done(`Disetujui: ${what} dari ${r.renter.nama}. ${r.receiptSent ? "Kuitansi terkirim." : "Kuitansi tidak terkirim."}`);
   } catch (err) {
     return fail(errorMessage(err));
   }
@@ -100,6 +120,7 @@ const paymentSchema = z.object({
   metode: z.enum(["tunai", "transfer"]),
   catatan: z.string().optional().default(""),
   kirim_kuitansi: z.string().optional(),
+  untuk: z.enum(PAYMENT_PURPOSES).optional().default("sewa"),
 });
 
 export async function recordPaymentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -107,8 +128,14 @@ export async function recordPaymentAction(_prev: ActionState, formData: FormData
   const parsed = paymentSchema.safeParse(fd(formData));
   if (!parsed.success) return fail(firstIssue(parsed.error));
   const v = parsed.data;
+  if (v.untuk === "utang_lama") {
+    const remaining = await oldDebtRemaining(v.penyewa_id);
+    if (!remaining) return fail("Penyewa ini tidak punya utang lama. Isi dulu kolom Utang lama di data penyewa.");
+    if (v.jumlah > remaining) return fail(`Jumlah melebihi sisa utang lama (${formatMoney(remaining)}).`);
+  }
   try {
     const r = await recordApprovedPayment({
+      purpose: v.untuk,
       renterId: v.penyewa_id,
       amount: v.jumlah,
       date: v.tanggal_bayar,
@@ -119,8 +146,23 @@ export async function recordPaymentAction(_prev: ActionState, formData: FormData
     });
     invalidateFromAction();
     return done(
-      `Tercatat: ${formatMoney(v.jumlah)} (${v.metode}) dari ${r.renter.nama}.${v.kirim_kuitansi === "on" ? (r.receiptSent ? " Kuitansi terkirim." : " Kuitansi tidak terkirim.") : ""}`,
+      `Tercatat: ${formatMoney(v.jumlah)} (${v.metode}${v.untuk === "utang_lama" ? ", utang lama" : ""}) dari ${r.renter.nama}.${v.kirim_kuitansi === "on" ? (r.receiptSent ? " Kuitansi terkirim." : " Kuitansi tidak terkirim.") : ""}`,
     );
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+/** Move an approved payment between rent and old debt. */
+export async function setPaymentPurposeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const purpose = parsePurpose(formData.get("untuk"));
+  if (!purpose) return fail("Tujuan pembayaran tidak valid");
+  try {
+    const r = await setPaymentPurpose(id, purpose);
+    invalidateFromAction();
+    return done(`${formatMoney(r.payment.jumlah)} sekarang dihitung untuk ${PAYMENT_PURPOSE_LABEL[purpose].toLowerCase()}.`);
   } catch (err) {
     return fail(errorMessage(err));
   }
@@ -182,6 +224,7 @@ const renterSchema = z.object({
   tanggal_masuk: date,
   mulai_tagih: optDate,
   saldo_awal: z.string().optional(),
+  utang_lama: z.string().optional(),
   catatan: z.string().optional().default(""),
   frekuensi_segera: z.string().optional(),
 });
@@ -199,6 +242,8 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
   if (tarif === null || tarif < 0) return fail("Tarif tidak valid");
   const saldo = v.saldo_awal ? parseMoney(v.saldo_awal) : 0;
   if (saldo === null) return fail("Saldo awal harus berupa angka (negatif = masih berutang)");
+  const utangLama = v.utang_lama ? parseMoney(v.utang_lama) : 0;
+  if (utangLama === null || utangLama < 0) return fail("Utang lama harus berupa angka positif (contoh: 200)");
 
   const mulai = nextMondayOnOrAfter(v.mulai_tagih ?? v.tanggal_masuk);
   const dupPhone = v.no_wa && snap.renters.find((r) => r.no_wa === v.no_wa && r.id !== v.id && r.status === "aktif");
@@ -215,6 +260,7 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
       tanggal_masuk: v.tanggal_masuk,
       mulai_tagih: mulai,
       saldo_awal: saldo,
+      utang_lama: utangLama,
       catatan: v.catatan,
     };
     let freqNote = "";
@@ -255,6 +301,7 @@ export async function saveRenterAction(_prev: ActionState, formData: FormData): 
     mulai_tagih: mulai,
     tanggal_keluar: null,
     saldo_awal: saldo,
+    utang_lama: utangLama,
     status: "aktif",
     catatan: v.catatan,
   });

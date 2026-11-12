@@ -5,7 +5,8 @@ import { parseLooseDate, type DateStr } from "../dates";
 import type { Frequency } from "../types";
 
 export type Command =
-  | { type: "cash"; name: string; amount: number; date: DateStr | null }
+  /** `oldDebt`: the trailing word "utang" sends it to the separate old debt. */
+  | { type: "cash"; name: string; amount: number; date: DateStr | null; oldDebt: boolean }
   /** `frekuensi` (show options) or `frekuensi <pilihan>`; value null = not recognised. */
   | { type: "frequency"; value: Frequency | null; given: string }
   | { type: "cash_invalid"; reason: string }
@@ -82,6 +83,15 @@ export function parseCommand(input: string, today: DateStr): Command {
 
   if (verb === "cash" || verb === "tunai") {
     const tokens = [...rest];
+    // Optional trailing "utang" / "hutang" / "utang lama": pay the separate old debt.
+    let oldDebt = false;
+    if (tokens.length && /^lama$/i.test(tokens[tokens.length - 1]) && /^h?utang$/i.test(tokens[tokens.length - 2] ?? "")) {
+      tokens.splice(-2, 2);
+      oldDebt = true;
+    } else if (tokens.length && /^h?utang$/i.test(tokens[tokens.length - 1])) {
+      tokens.pop();
+      oldDebt = true;
+    }
     if (tokens.length < 2) return { type: "cash_invalid", reason: "format" };
     let date: DateStr | null = null;
     const last = tokens[tokens.length - 1];
@@ -98,7 +108,7 @@ export function parseCommand(input: string, today: DateStr): Command {
     tokens.pop();
     const name = tokens.join(" ").trim();
     if (!name) return { type: "cash_invalid", reason: "format" };
-    return { type: "cash", name, amount, date };
+    return { type: "cash", name, amount, date, oldDebt };
   }
 
   return { type: "unknown", text };

@@ -17,6 +17,7 @@ export function fxRenter(overrides: Partial<Renter> = {}): Renter {
     saldo_awal: 0,
     status: "aktif",
     catatan: "",
+    utang_lama: 0,
     ...overrides,
   };
 }
@@ -39,6 +40,7 @@ export function fxPayment(penyewa_id: string, jumlah: number, tanggal_bayar: str
     dibuat_pada: "",
     disetujui_pada: "",
     catatan: "",
+    untuk: "sewa",
     ...overrides,
   };
 }

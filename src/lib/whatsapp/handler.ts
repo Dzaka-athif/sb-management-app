@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { readReceipt, type ReceiptReading } from "../ai/receipt";
-import { computeStatus, currentFrequency, immediateFrequencyChange, type StatusResult } from "../billing/engine";
+import { computeStatus, currentFrequency, immediateFrequencyChange, oldDebtStatus, type StatusResult } from "../billing/engine";
 import { storeProof } from "../blob";
 import { todaySydney, type DateStr } from "../dates";
 import { addPayment, clearBotSession, getBotSession, readSnapshot, setBotSession, updateRenter } from "../db/store";
@@ -16,7 +16,7 @@ import {
   statusSummaryLines,
   TEXT,
 } from "../messages";
-import { approvePayment, recordApprovedPayment, rejectPayment } from "../payments";
+import { approvePayment, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment } from "../payments";
 import { samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type Renter, type Room, type Snapshot } from "../types";
@@ -41,8 +41,8 @@ export interface IncomingMessage {
 }
 
 type AdminSession =
-  | { kind: "cash_pick"; candidates: string[]; amount: number; date: DateStr | null }
-  | { kind: "cash_confirm"; renterId: string; amount: number; date: DateStr | null }
+  | { kind: "cash_pick"; candidates: string[]; amount: number; date: DateStr | null; oldDebt?: boolean }
+  | { kind: "cash_confirm"; renterId: string; amount: number; date: DateStr | null; oldDebt?: boolean }
   | { kind: "edit_amount"; paymentId: string };
 
 type RenterSession =
@@ -315,7 +315,18 @@ async function handleProofImage(
 
   const hash = crypto.createHash("sha256").update(media.bytes).digest("hex").slice(0, 16);
   const buktiUrl = await storeProof(media.bytes, media.mime, renter.id);
-  const reading = await readReceipt(media.bytes, media.mime, today);
+  // With old debt, the AI also suggests how much of the transfer pays it (admin confirms).
+  const st = computeStatus(renter, snap.payments, today);
+  const split =
+    st.oldDebt && st.oldDebt.remaining > 0
+      ? {
+          caption: image.caption ?? "",
+          oldDebtRemaining: st.oldDebt.remaining,
+          rentOverdue: st.overdue,
+          nextRent: st.nextDue?.remaining ?? 0,
+        }
+      : undefined;
+  const reading = await readReceipt(media.bytes, media.mime, today, split);
 
   const captionAmount = image.caption ? firstAmount(image.caption) : null;
   const amount = reading.amount ?? captionAmount;
@@ -372,6 +383,16 @@ function findDuplicate(
   return null;
 }
 
+/** Admin-facing line for the AI's rent / old-debt suggestion. */
+function splitLine(amount: number, reading: ReceiptReading | null): string {
+  if (!reading || reading.oldDebtPart === null) return "";
+  const part = reading.oldDebtPart;
+  const why = reading.splitReason ? ` (${reading.splitReason})` : "";
+  if (part <= 0) return `🤖 Saran AI: semua untuk sewa${why}. Penyewa ini punya utang lama; ubah pembagian di website bila perlu.`;
+  if (part >= amount) return `🤖 Saran AI: semua ${formatMoney(amount)} untuk *utang lama*${why}. *Setujui* = ikuti saran.`;
+  return `🤖 Saran AI: ${formatMoney(amount - part)} sewa + ${formatMoney(part)} *utang lama*${why}. *Setujui* = ikuti saran.`;
+}
+
 async function createPendingPayment(input: {
   renter: Renter;
   snap: Snapshot;
@@ -392,6 +413,7 @@ async function createPendingPayment(input: {
     reference ? `ref:${reference}` : "",
     reading?.senderName ? `pengirim:${reading.senderName}` : "",
     duplicate ? `kemungkinan duplikat dari ${duplicate.id}` : "",
+    reading?.oldDebtPart ? `${OLD_DEBT_MARKER}${reading.oldDebtPart}` : "",
     input.note,
   ].filter(Boolean);
 
@@ -408,6 +430,7 @@ async function createPendingPayment(input: {
     sumber: "wa",
     disetujui_pada: "",
     catatan: notes.join(" | "),
+    untuk: "sewa",
   });
 
   const lines = [
@@ -422,6 +445,7 @@ async function createPendingPayment(input: {
     reference ? `Referensi: ${reference}` : "",
     duplicate ? `⚠️ Kemungkinan duplikat dari pembayaran ${duplicate.id} (${formatMoney(duplicate.jumlah)}, ${duplicate.status})` : "",
     amount <= 0 ? "Jumlah belum diketahui — pilih *Ubah jumlah*." : `Dicatat: ${formatMoney(amount)}`,
+    splitLine(amount, reading),
     `ID: ${payment.id}`,
     input.adminImage ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
   ].filter(Boolean);
@@ -461,7 +485,7 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
 
   switch (cmd.type) {
     case "cash":
-      return startCash(from, cmd.name, cmd.amount, cmd.date, today);
+      return startCash(from, cmd.name, cmd.amount, cmd.date, today, cmd.oldDebt);
     case "cash_invalid":
       await sendText(
         from,
@@ -505,7 +529,7 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
       const snap = await readSnapshot();
       const renter = snap.renters.find((r) => r.id === renterId);
       if (!renter) break;
-      await askCashConfirm(from, snap, renter, session.amount, session.date, today);
+      await askCashConfirm(from, snap, renter, session.amount, session.date, today, !!session.oldDebt);
       return true;
     }
     case "cash_confirm": {
@@ -517,10 +541,11 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
           date: session.date ?? today,
           method: "tunai",
           source: "wa",
+          purpose: session.oldDebt ? "utang_lama" : "sewa",
         });
         await sendText(
           from,
-          `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
+          `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (utang lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
             (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."),
         );
         return true;
@@ -549,14 +574,14 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
   return false;
 }
 
-async function startCash(from: string, name: string, amount: number, date: DateStr | null, today: DateStr) {
+async function startCash(from: string, name: string, amount: number, date: DateStr | null, today: DateStr, oldDebt = false) {
   const snap = await readSnapshot();
   const matches = matchRenters(name, snap.renters);
   if (matches.length === 0) {
     await sendText(from, `Penyewa "${name}" tidak ditemukan. Ketik *status* untuk melihat daftar nama.`);
     return;
   }
-  if (matches.length === 1) return askCashConfirm(from, snap, matches[0], amount, date, today);
+  if (matches.length === 1) return askCashConfirm(from, snap, matches[0], amount, date, today, oldDebt);
 
   const list = matches.slice(0, 9);
   await setBotSession(from, {
@@ -564,6 +589,7 @@ async function startCash(from: string, name: string, amount: number, date: DateS
     candidates: list.map((r) => r.id),
     amount,
     date,
+    oldDebt,
   } satisfies AdminSession);
   await sendText(
     from,
@@ -580,10 +606,25 @@ async function askCashConfirm(
   amount: number,
   date: DateStr | null,
   today: DateStr,
+  oldDebt = false,
 ) {
-  await setBotSession(from, { kind: "cash_confirm", renterId: renter.id, amount, date } satisfies AdminSession);
+  if (oldDebt) {
+    const remaining = oldDebtStatus(renter, snap.payments)?.remaining ?? 0;
+    if (remaining <= 0) {
+      await sendText(from, `${renter.nama} tidak punya utang lama. Isi dulu kolom Utang lama di website, atau catat tanpa kata "utang".`);
+      return;
+    }
+    if (amount > remaining) {
+      await sendText(from, `Jumlah melebihi sisa utang lama ${renter.nama} (${formatMoney(remaining)}).`);
+      return;
+    }
+  }
+  await setBotSession(from, { kind: "cash_confirm", renterId: renter.id, amount, date, oldDebt } satisfies AdminSession);
   const when = date && date !== today ? ` pada ${formatDate(date)}` : "";
-  await sendText(from, `Catat tunai ${formatMoney(amount)} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`);
+  await sendText(
+    from,
+    `Catat tunai ${formatMoney(amount)}${oldDebt ? " untuk *utang lama*" : ""} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`,
+  );
 }
 
 async function handleAdminButton(from: string, buttonId: string) {
@@ -623,12 +664,18 @@ async function handleAdminButton(from: string, buttonId: string) {
   await sendText(from, TEXT.adminHelp);
 }
 
+function approvedSummary(o: { payment: Payment; oldDebtPart: number }): string {
+  if (o.oldDebtPart <= 0) return formatMoney(o.payment.jumlah);
+  if (o.payment.untuk === "utang_lama") return `${formatMoney(o.payment.jumlah)} (utang lama)`;
+  return `${formatMoney(o.payment.jumlah)} sewa + ${formatMoney(o.oldDebtPart)} utang lama`;
+}
+
 async function doApprove(from: string, paymentId: string, amount?: number) {
   try {
     const outcome = await approvePayment(paymentId, amount);
     await sendText(
       from,
-      `✅ Disetujui: ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama}. ` +
+      `✅ Disetujui: ${approvedSummary(outcome)} dari ${outcome.renter.nama}. ` +
         (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."),
     );
   } catch (err) {
