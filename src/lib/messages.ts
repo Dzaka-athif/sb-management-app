@@ -22,7 +22,7 @@ function bullet(text: string): string {
 export function statusSummaryLines(s: StatusResult): string[] {
   const lines: string[] = [];
   if (s.status === "keluar") lines.push(bullet("Status: sudah keluar"));
-  lines.push(bullet(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum ada"}`));
+  lines.push(bullet(`Lunas s/d: ${s.paidUntil ? formatDate(s.paidUntil) : "belum lunas"}`));
   if (s.overdue > 0) lines.push(bullet(`Tunggakan: *${formatMoney(s.overdue)}* (${s.overdueWeeks} minggu)`));
   else lines.push(bullet("Tunggakan: tidak ada"));
   if (s.credit > 0) lines.push(bullet(`Kredit: ${formatMoney(s.credit)}`));
