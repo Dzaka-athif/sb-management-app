@@ -12,7 +12,7 @@ import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
-import { cancelPaymentAction, moveOutAction, sendReminderAction, setPaymentPurposeAction } from "../../actions";
+import { cancelPaymentAction, moveOutAction, resendReceiptAction, sendReminderAction, setPaymentPurposeAction } from "../../actions";
 import { RenterForm } from "../RenterForm";
 
 export const metadata = { title: "Ubah penyewa" };
@@ -119,6 +119,17 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                     >
                       <input type="hidden" name="id" value={p.id} />
                       <input type="hidden" name="untuk" value={p.untuk === "utang_lama" ? "sewa" : "utang_lama"} />
+                    </ActionForm>
+                  ) : null}
+                  {renter.no_wa && p.catatan.indexOf("bagian tunggakan lama dari ") !== 0 ? (
+                    <ActionForm
+                      action={resendReceiptAction}
+                      submitLabel="Kirim ulang kuitansi"
+                      pendingLabel="Mengirim…"
+                      variant="secondary"
+                      confirmText={`Kirim ulang kuitansi ${formatMoney(p.jumlah)} ke ${renter.nama} (dengan data terbaru), dan pemberitahuannya ke pengurus?`}
+                    >
+                      <input type="hidden" name="id" value={p.id} />
                     </ActionForm>
                   ) : null}
                   <ActionForm

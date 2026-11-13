@@ -175,6 +175,19 @@ export function receiptText(
   );
 }
 
+/**
+ * Mark a receipt as a corrected re-send: a line right after the greeting says
+ * it replaces the earlier receipt.
+ */
+export function markReceiptUpdated(text: string, lang: Lang): string {
+  const note =
+    lang === "en"
+      ? "_Updated receipt: this replaces the previous one._"
+      : "_Kuitansi diperbarui: menggantikan kuitansi sebelumnya._";
+  const cut = text.indexOf("\n\n");
+  return cut < 0 ? `${note}\n\n${text}` : `${text.slice(0, cut)}\n\n${note}${text.slice(cut)}`;
+}
+
 /** Receipt for a payment towards the separate old arrears (not rent). */
 export function oldDebtReceiptText(
   renter: Renter,

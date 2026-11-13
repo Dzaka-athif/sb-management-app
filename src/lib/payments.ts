@@ -4,7 +4,7 @@ import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
-import { langOf, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText, statusSummaryLines } from "./messages";
+import { langOf, markReceiptUpdated, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText, statusSummaryLines } from "./messages";
 import { regenerateRekap } from "./rekap";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
@@ -31,15 +31,21 @@ export function suggestedOldDebtPart(p: Payment): number | null {
   return m ? Number(m[1]) : null;
 }
 
-async function sendReceipt(renter: Renter, payment: Payment, allPayments: Payment[], oldDebtPayment?: Payment) {
+async function sendReceipt(
+  renter: Renter,
+  payment: Payment,
+  allPayments: Payment[],
+  oldDebtPayment?: Payment,
+  opts: { updated?: boolean } = {},
+) {
   const today = todaySydney();
-  const before = allPayments.filter((p) => p.id !== payment.id && p.status === "disetujui");
+  const before = allPayments.filter((p) => p.id !== payment.id && p.id !== oldDebtPayment?.id && p.status === "disetujui");
   const after = computeStatus(
     renter,
     [...before, { ...payment, status: "disetujui" }, ...(oldDebtPayment ? [oldDebtPayment] : [])],
     today,
   );
-  const text =
+  let text =
     payment.untuk === "utang_lama"
       ? oldDebtReceiptText(renter, payment.jumlah, payment.metode, payment.tanggal_bayar, after)
       : receiptText(
@@ -51,6 +57,7 @@ async function sendReceipt(renter: Renter, payment: Payment, allPayments: Paymen
           after,
           oldDebtPayment?.jumlah,
         );
+  if (opts.updated) text = markReceiptUpdated(text, langOf(renter));
   let sent = false;
   if (renter.no_wa) {
     const total = payment.jumlah + (oldDebtPayment?.jumlah ?? 0);
@@ -94,15 +101,26 @@ export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
  * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
  * confirmed. Never throws: a failed notice must not undo an approval.
  */
-async function notifyPaymentWatchers(renter: Renter, rooms: Room[], amount: number, payment: Payment, after: StatusResult) {
+async function notifyPaymentWatchers(
+  renter: Renter,
+  rooms: Room[],
+  amount: number,
+  payment: Payment,
+  after: StatusResult,
+  opts: { updated?: boolean } = {},
+) {
   if (isTestRenter(renter)) return;
-  const phones = env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
+  // A corrected re-send also goes to the admins, so they see what was sent.
+  const phones = opts.updated
+    ? [...new Set([...env.paymentNotifyPhones, ...env.adminPhones])]
+    : env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
   if (!phones.length) return;
   const room = rooms.find((r) => r.id === renter.kamar_id);
   const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
   const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
   const status = statusSummaryLines(after).join("\n");
-  const text = ["💰 *Pembayaran diterima*", `Penyewa: ${who}`, `Jumlah: ${how}`, `Tanggal: ${formatDate(payment.tanggal_bayar)}`, "", status].join("\n");
+  const title = opts.updated ? "💰 *Pembayaran diterima (diperbarui)*" : "💰 *Pembayaran diterima*";
+  const text = [title, `Penyewa: ${who}`, `Jumlah: ${how}`, `Tanggal: ${formatDate(payment.tanggal_bayar)}`, "", status].join("\n");
   const name = env.waTemplates.paymentInfo;
   await Promise.all(
     phones.map((p) =>
@@ -286,6 +304,30 @@ export async function correctApprovedAmount(paymentId: string, amount: number): 
   const receipt = await sendReceipt(renter, fixed, snap.payments);
   await refreshRekap();
   return { payment: fixed, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: payment.untuk === "utang_lama" ? amount : 0 };
+}
+
+/**
+ * Re-send an approved payment's receipt (marked as updated) to the renter and
+ * the "payment received" notice to the notify-only numbers and admins, using
+ * the renter's current data. For after the admin corrects a renter's dates or
+ * rate. Nothing in the sheet changes.
+ */
+export async function resendPaymentNotices(paymentId: string): Promise<PaymentOutcome> {
+  const snap = await readSnapshot();
+  const payment = snap.payments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (payment.status !== "disetujui") throw new Error(`Pembayaran ${payment.status}`);
+  const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
+  if (!renter) throw new Error("Penyewa tidak ditemukan");
+  const oldDebtPayment = snap.payments.find(
+    (p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${payment.id}`,
+  );
+  const receipt = await sendReceipt(renter, payment, snap.payments, oldDebtPayment, { updated: true });
+  const total = payment.jumlah + (oldDebtPayment?.jumlah ?? 0);
+  await notifyPaymentWatchers(renter, snap.rooms, total, payment, computeStatus(renter, snap.payments, todaySydney()), {
+    updated: true,
+  });
+  return { payment, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: oldDebtPayment?.jumlah ?? 0 };
 }
 
 /**

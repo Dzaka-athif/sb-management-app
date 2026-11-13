@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeStatus } from "./billing/engine";
-import { receiptTemplateParams, reminderTemplateParams, reminderText, renterText, statusReplyText } from "./messages";
+import { computeStatus, describeCoverage } from "./billing/engine";
+import { markReceiptUpdated, receiptTemplateParams, receiptText, reminderTemplateParams, reminderText, renterText, statusReplyText } from "./messages";
 import { fxPayment, fxRenter } from "./test-fixtures";
 
 describe("renter message language", () => {
@@ -65,5 +65,23 @@ describe("salam and closing", () => {
     const text = renterText({ sapaan: "Mas", nama: "Dzaka (uji coba)", bahasa: "id" }).rejected();
     expect(text).toContain("Assalamualaikum wr wb, Mas Dzaka,");
     expect(text).toContain("Alhamdulillahi jazakumullohu khoiro.");
+  });
+});
+
+describe("updated receipt", () => {
+  it("puts the 'updated' line right after the greeting and keeps the rest", () => {
+    const today = "2026-11-13";
+    const r = fxRenter({ nama: "Joko", tarif_mingguan: 60, tanggal_masuk: "2026-09-21", mulai_tagih: "2026-09-21" });
+    const p = fxPayment(r.id, 480, "2026-11-13", { metode: "transfer" });
+    const text = markReceiptUpdated(
+      receiptText(r, 480, "transfer", p.tanggal_bayar, describeCoverage(r, [], 480, today), computeStatus(r, [p], today)),
+      "id",
+    );
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Assalamualaikum wr wb, Bapak Joko,");
+    expect(lines[2]).toBe("_Kuitansi diperbarui: menggantikan kuitansi sebelumnya._");
+    expect(text).toContain("Lunas s/d: 15 Nov 2026");
+    expect(text).toContain("21 Sep");
+    expect(markReceiptUpdated("Hi", "en")).toBe("_Updated receipt: this replaces the previous one._\n\nHi");
   });
 });

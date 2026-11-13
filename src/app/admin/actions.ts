@@ -16,7 +16,7 @@ import {
 } from "@/lib/db/store";
 import { isDateStr, nextMondayOnOrAfter, todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
-import { approvePayment, recordApprovedPayment, rejectPayment, setPaymentPurpose } from "@/lib/payments";
+import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNotices, setPaymentPurpose } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob, sendReminderNow } from "@/lib/reminders";
@@ -163,6 +163,20 @@ export async function setPaymentPurposeAction(_prev: ActionState, formData: Form
     const r = await setPaymentPurpose(id, purpose);
     invalidateFromAction();
     return done(`${formatMoney(r.payment.jumlah)} sekarang dihitung untuk ${PAYMENT_PURPOSE_LABEL[purpose].toLowerCase()}.`);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+/** Re-send a payment's receipt (marked updated) to the renter and the notice to admins. */
+export async function resendReceiptAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const r = await resendPaymentNotices(String(formData.get("id") ?? ""));
+    invalidateFromAction();
+    return r.receiptSent
+      ? done(`Kuitansi baru terkirim ke ${r.renter.nama}; pemberitahuan dikirim ulang ke pengurus.`)
+      : fail(`Kuitansi ke ${r.renter.nama} tidak terkirim${r.renter.no_wa ? "" : " (tidak ada nomor WA)"}.`);
   } catch (err) {
     return fail(errorMessage(err));
   }
