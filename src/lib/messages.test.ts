@@ -80,26 +80,8 @@ describe("updated receipt", () => {
     const lines = text.split("\n");
     expect(lines[0]).toBe("Assalamualaikum wr wb, Bapak Joko,");
     expect(lines[2]).toBe("_Kuitansi diperbarui: menggantikan kuitansi sebelumnya._");
-    expect(lines[6]).toBe("Pembayaran ini melunasi sewa sampai *15 Nov 2026*.");
     expect(text).toContain("Lunas s/d: 15 Nov 2026");
     expect(text).toContain("21 Sep");
     expect(markReceiptUpdated("Hi", "en")).toBe("_Updated receipt: this replaces the previous one._\n\nHi");
-  });
-});
-
-describe("receipt 'paid up to' line", () => {
-  const today = "2026-11-20";
-  const r = fxRenter({ tarif_mingguan: 80, mulai_tagih: "2026-11-09" });
-  const receipt = (amount: number, renter = r) => {
-    const p = fxPayment(renter.id, amount, today);
-    return receiptText(renter, amount, "tunai", today, describeCoverage(renter, [], amount, today), computeStatus(renter, [p], today));
-  };
-  it("names the last week the payment fully paid, even with a partial week after it", () => {
-    expect(receipt(200)).toContain("Pembayaran ini melunasi sewa sampai *22 Nov 2026*.");
-    expect(receipt(200)).toContain("kurang $40");
-    expect(receipt(160, { ...r, bahasa: "en" })).toContain("This payment pays your rent up to *22 Nov 2026*.");
-  });
-  it("leaves the line out when no week is fully paid", () => {
-    expect(receipt(50)).not.toContain("melunasi sewa sampai");
   });
 });

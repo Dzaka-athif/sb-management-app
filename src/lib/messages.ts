@@ -145,17 +145,9 @@ export function receiptText(
     : en
       ? `Your rent payment of *${formatMoney(amount)}* (${m}) was received on ${date}.`
       : `Pembayaran sewa sebesar *${formatMoney(amount)}* (${m}) telah diterima pada ${date}.`;
-  // The last week this payment fully paid (FIFO: the covered weeks are the frontier).
-  const lastPaid = coverage.weeks.filter((w) => w.state === "lunas").at(-1);
-  const until = lastPaid
-    ? en
-      ? `This payment pays your rent up to *${formatDate(lastPaid.end, lang)}*.`
-      : `Pembayaran ini melunasi sewa sampai *${formatDate(lastPaid.end, lang)}*.`
-    : null;
   return blocks(
     greeting(renter),
     intro,
-    until,
     covered.length ? [en ? "This rent payment covers:" : "Pembayaran sewa ini menutupi:", ...covered] : null,
     [
       en ? "Status now:" : "Status sekarang:",
