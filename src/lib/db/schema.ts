@@ -8,6 +8,7 @@ import {
   FREQUENCIES,
   HOUSES,
   PAYMENT_PURPOSES,
+  WA_DELIVERY,
   type BotSession,
   type Payment,
   type ReminderLog,
@@ -67,7 +68,7 @@ export const COLUMNS = {
     "untuk",
   ],
   [TABS.logPengingat]: ["id", "penyewa_id", "tanggal", "jenis", "jumlah", "periode", "status", "catatan", "dibuat_pada"],
-  [TABS.logWa]: ["id", "wa_message_id", "arah", "no_wa", "jenis", "isi", "status", "catatan", "dibuat_pada"],
+  [TABS.logWa]: ["id", "wa_message_id", "arah", "no_wa", "jenis", "isi", "status", "catatan", "dibuat_pada", "status_wa", "status_wa_pada"],
   [TABS.sesi]: ["no_wa", "state", "kedaluwarsa"],
 } as const;
 
@@ -209,6 +210,11 @@ function schemas(today: DateStr) {
     status: enumField(["ok", "error"] as const, "status", "ok"),
     catatan: str,
     dibuat_pada: str,
+    status_wa: z.any().transform((v): WaLog["status_wa"] => {
+      const s = String(v ?? "").trim().toLowerCase();
+      return (WA_DELIVERY as readonly string[]).includes(s) ? (s as WaLog["status_wa"]) : "";
+    }),
+    status_wa_pada: str,
   });
 
   const session = z.object({ no_wa: str, state: str, kedaluwarsa: str });

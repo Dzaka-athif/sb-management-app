@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WaLog } from "./types";
-import { groupWaLogs } from "./wa-log-view";
+import { groupWaLogs, nextDelivery } from "./wa-log-view";
 
 function log(no_wa: string, dibuat_pada: string, overrides: Partial<WaLog> = {}): WaLog {
   return {
@@ -13,6 +13,8 @@ function log(no_wa: string, dibuat_pada: string, overrides: Partial<WaLog> = {})
     status: "ok",
     catatan: "",
     dibuat_pada,
+    status_wa: "",
+    status_wa_pada: "",
     ...overrides,
   };
 }
@@ -50,5 +52,22 @@ describe("groupWaLogs", () => {
       "2026-11-12T03:00:00Z",
       "2026-11-12T04:00:00Z",
     ]);
+  });
+});
+
+describe("nextDelivery", () => {
+  it("moves ticks forward only, even when Meta's updates arrive out of order", () => {
+    expect(nextDelivery("", "sent")).toBe("sent");
+    expect(nextDelivery("sent", "delivered")).toBe("delivered");
+    expect(nextDelivery("", "read")).toBe("read");
+    expect(nextDelivery("read", "delivered")).toBeNull();
+    expect(nextDelivery("delivered", "sent")).toBeNull();
+    expect(nextDelivery("delivered", "delivered")).toBeNull();
+  });
+  it("lets failed replace anything short of read, and ignores unknown states", () => {
+    expect(nextDelivery("sent", "failed")).toBe("failed");
+    expect(nextDelivery("read", "failed")).toBeNull();
+    expect(nextDelivery("failed", "delivered")).toBeNull();
+    expect(nextDelivery("", "deleted")).toBeNull();
   });
 });

@@ -108,7 +108,8 @@ function Thread({ thread: t }: { thread: WaThread }) {
             ) : null}
           </span>
           <span className="block truncate text-sm text-muted">
-            +{t.phone} · {last ? `${last.arah === "masuk" ? "" : "Bot: "}${last.isi.replace(/\s+/g, " ")}` : ""}
+            +{t.phone} · {last && last.arah === "keluar" ? <Ticks m={last} compact /> : null}
+            {last ? `${last.arah === "masuk" ? "" : "Bot: "}${last.isi.replace(/\s+/g, " ")}` : ""}
           </span>
         </span>
         <span className="shrink-0 text-right text-sm text-muted">
@@ -141,12 +142,42 @@ function Bubble({ m }: { m: WaLog }) {
         }`}
       >
         <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{m.isi}</div>
-        <div className="mt-1 text-xs text-muted">
-          {incoming ? "Masuk" : "Bot"}
-          {m.jenis !== "text" ? ` · ${m.jenis}` : ""} · {formatTs(m.dibuat_pada)}
+        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted">
+          <span>
+            {incoming ? "Masuk" : "Bot"}
+            {m.jenis !== "text" ? ` · ${m.jenis}` : ""} · {formatTs(m.dibuat_pada)}
+          </span>
+          {!incoming ? <Ticks m={m} /> : null}
         </div>
         {m.status === "error" ? <div className="mt-1 text-sm text-late-ink">Gagal: {m.catatan}</div> : null}
       </div>
     </div>
+  );
+}
+
+const TICK_LABEL = { sent: "Terkirim", delivered: "Diterima", read: "Dibaca" } as const;
+
+/**
+ * WhatsApp-style ticks for a bot message: ✓ sent, ✓✓ delivered, blue ✓✓ read.
+ * Meta only reports "read" when the person has read receipts on, like in
+ * WhatsApp itself. Messages logged before ticks were tracked show nothing.
+ */
+function Ticks({ m, compact = false }: { m: WaLog; compact?: boolean }) {
+  if (m.status_wa === "" || m.status_wa === "failed") return null;
+  const label = TICK_LABEL[m.status_wa];
+  const when = m.status_wa_pada ? ` ${formatTs(m.status_wa_pada)}` : "";
+  const double = m.status_wa !== "sent";
+  return (
+    <span
+      title={`${label}${when}`}
+      className={`inline-flex items-center gap-1 align-[-2px] ${m.status_wa === "read" ? "text-[#2a9fd8]" : "text-muted"}`}
+    >
+      <svg viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-3 w-[1.1rem] shrink-0">
+        <path d={double ? "M1 6.5 4 9.5 10.5 2.5" : "M4 6.5 7 9.5 13.5 2.5"} />
+        {double ? <path d="M7.5 9.5 14 2.5" /> : null}
+      </svg>
+      {compact ? null : <span>{label.toLowerCase()}{m.status_wa === "sent" ? "" : when}</span>}
+      {compact ? <span className="sr-only">{label}</span> : null}
+    </span>
   );
 }

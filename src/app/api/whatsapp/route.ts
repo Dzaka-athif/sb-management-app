@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { invalidateFromRoute } from "@/lib/db/cached";
-import { addWaLog, waMessageSeen } from "@/lib/db/store";
+import { addWaLog, updateWaDelivery, waMessageSeen } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { describeIncoming, handleIncoming, type IncomingMessage } from "@/lib/whatsapp/handler";
 import { verifySignature } from "@/lib/whatsapp/signature";
@@ -27,13 +27,22 @@ interface WebhookBody {
       field?: string;
       value?: {
         messages?: IncomingMessage[];
-        statuses?: unknown[];
+        statuses?: StatusUpdate[];
       };
     }[];
   }[];
 }
 
-/** Incoming messages. Replies 200 immediately; processing continues in `after()`. */
+/** Meta's delivery update for a message the bot sent. */
+interface StatusUpdate {
+  id?: string;
+  status?: string;
+  /** Unix seconds, as a string. */
+  timestamp?: string;
+  errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
+}
+
+/** Incoming messages and delivery updates. Replies 200 immediately; processing continues in `after()`. */
 export async function POST(request: Request) {
   const raw = await request.text();
   if (!verifySignature(raw, request.headers.get("x-hub-signature-256"))) {
@@ -48,10 +57,20 @@ export async function POST(request: Request) {
   }
 
   const messages: IncomingMessage[] = [];
+  const statuses: StatusUpdate[] = [];
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
       for (const m of change.value?.messages ?? []) if (m?.id && m?.from) messages.push(m);
+      for (const s of change.value?.statuses ?? []) if (s?.id && s?.status) statuses.push(s);
     }
+  }
+
+  if (statuses.length) {
+    after(async () => {
+      let changed = false;
+      for (const s of statuses) changed = (await recordStatus(s)) || changed;
+      if (changed) invalidateFromRoute();
+    });
   }
 
   if (messages.length) {
@@ -100,5 +119,24 @@ async function processOne(msg: IncomingMessage) {
     } catch {
       // ignore logging failures
     }
+  }
+}
+
+/**
+ * Store a delivery tick on the outgoing message's log row. The "sent" update
+ * can beat the bot's own log write, so a missing row is retried once.
+ */
+async function recordStatus(s: StatusUpdate): Promise<boolean> {
+  const seconds = Number(s.timestamp);
+  const at = Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : new Date().toISOString();
+  const e = s.errors?.[0];
+  const error = e ? [e.code, e.title, e.error_data?.details].filter(Boolean).join(" ") : undefined;
+  try {
+    if (await updateWaDelivery(s.id!, s.status!, at, error)) return true;
+    await new Promise((r) => setTimeout(r, 4000));
+    return await updateWaDelivery(s.id!, s.status!, at, error);
+  } catch (err) {
+    console.error("WhatsApp: failed to record status", s.id, s.status, err);
+    return false;
   }
 }

@@ -98,7 +98,15 @@ export interface WaLog {
   status: "ok" | "error";
   catatan: string;
   dibuat_pada: string;
+  /** Delivery state Meta reported for an outgoing message ("" = none yet / incoming). */
+  status_wa: WaDelivery | "";
+  /** When `status_wa` was last updated (ISO). */
+  status_wa_pada: string;
 }
+
+/** WhatsApp delivery ticks: ✓ sent, ✓✓ delivered, blue ✓✓ read. */
+export const WA_DELIVERY = ["sent", "delivered", "read", "failed"] as const;
+export type WaDelivery = (typeof WA_DELIVERY)[number];
 
 /** Short-lived conversational state for the bot (e.g. "awaiting YA"). */
 export interface BotSession {

@@ -1,5 +1,21 @@
 import { normalizePhone } from "./phone";
-import type { Renter, WaLog } from "./types";
+import { WA_DELIVERY, type Renter, type WaDelivery, type WaLog } from "./types";
+
+const RANK: Record<WaLog["status_wa"], number> = { "": 0, sent: 1, delivered: 2, read: 3, failed: 0 };
+
+/**
+ * The delivery state to store after Meta reports `incoming`. Webhooks can
+ * arrive out of order, so ticks only move forward (sent → delivered → read);
+ * "failed" replaces anything short of read. Returns null when nothing changes.
+ */
+export function nextDelivery(current: WaLog["status_wa"], incoming: string): WaDelivery | null {
+  if (!(WA_DELIVERY as readonly string[]).includes(incoming)) return null;
+  const s = incoming as WaDelivery;
+  if (s === current) return null;
+  if (s === "failed") return current === "read" ? null : "failed";
+  if (current === "failed") return null;
+  return RANK[s] > RANK[current] ? s : null;
+}
 
 /** One WhatsApp contact's messages, for the admin log page. */
 export interface WaThread {
