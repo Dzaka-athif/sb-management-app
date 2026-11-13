@@ -1,20 +1,45 @@
 import { normalizePhone } from "./phone";
-import { WA_DELIVERY, type Renter, type WaDelivery, type WaLog } from "./types";
-
-const RANK: Record<WaLog["status_wa"], number> = { "": 0, sent: 1, delivered: 2, read: 3, failed: 0 };
+import type { Renter, WaDelivery, WaLog } from "./types";
 
 /**
- * The delivery state to store after Meta reports `incoming`. Webhooks can
- * arrive out of order, so ticks only move forward (sent → delivered → read);
- * "failed" replaces anything short of read. Returns null when nothing changes.
+ * The tick to show for a bot message: the furthest state Meta reported.
+ * `status_wa` may also hold "delivered"/"read" from the first release, which
+ * kept every tick in that one cell.
  */
-export function nextDelivery(current: WaLog["status_wa"], incoming: string): WaDelivery | null {
-  if (!(WA_DELIVERY as readonly string[]).includes(incoming)) return null;
-  const s = incoming as WaDelivery;
-  if (s === current) return null;
-  if (s === "failed") return current === "read" ? null : "failed";
-  if (current === "failed") return null;
-  return RANK[s] > RANK[current] ? s : null;
+export function deliveryOf(m: WaLog): { state: WaDelivery; at: string } | null {
+  if (m.arah !== "keluar") return null;
+  if (m.status === "error") return { state: "failed", at: "" };
+  if (m.wa_dibaca) return { state: "read", at: m.wa_dibaca };
+  if (m.status_wa === "read") return { state: "read", at: m.status_wa_pada };
+  if (m.wa_diterima) return { state: "delivered", at: m.wa_diterima };
+  if (m.status_wa === "delivered") return { state: "delivered", at: m.status_wa_pada };
+  if (m.status_wa) return { state: "sent", at: m.status_wa_pada };
+  return null;
+}
+
+/**
+ * The cells to write for one Meta delivery update. Every tick writes only its
+ * own cells, so updates that arrive together can't erase each other. Returns
+ * an empty list when there is nothing new to write.
+ */
+export function deliveryCells(
+  m: WaLog,
+  status: string,
+  at: string,
+  error?: string,
+): Partial<Pick<WaLog, "status_wa" | "status_wa_pada" | "wa_diterima" | "wa_dibaca" | "status" | "catatan">> {
+  switch (status) {
+    case "sent":
+      return m.status_wa ? {} : { status_wa: "sent", status_wa_pada: at };
+    case "delivered":
+      return m.wa_diterima ? {} : { wa_diterima: at };
+    case "read":
+      return m.wa_dibaca ? {} : { wa_dibaca: at };
+    case "failed":
+      return m.status === "error" ? {} : { status: "error", catatan: [m.catatan, error || "gagal terkirim"].filter(Boolean).join(" | ") };
+    default:
+      return {};
+  }
 }
 
 /** One WhatsApp contact's messages, for the admin log page. */

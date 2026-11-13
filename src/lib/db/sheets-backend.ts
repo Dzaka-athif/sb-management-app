@@ -5,6 +5,13 @@ import type { Cell } from "./schema";
 
 const q = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
 
+/** 0-based column index → A1 letters (0 → A, 25 → Z, 26 → AA). */
+function columnLetter(col: number): string {
+  let s = "";
+  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
 function hexToColor(hex: string): sheets_v4.Schema$Color {
   const h = hex.replace("#", "");
   return {
@@ -69,6 +76,18 @@ export class SheetsBackend implements Backend {
       range: `${q(tab)}!A${sheetRow}`,
       valueInputOption: "RAW",
       requestBody: { values: [row] },
+    });
+  }
+
+  async updateCells(tab: string, rowIndex: number, cells: { col: number; value: string | number }[]): Promise<void> {
+    if (!cells.length) return;
+    const sheetRow = rowIndex + 2;
+    await this.api.spreadsheets.values.batchUpdate({
+      spreadsheetId: this.spreadsheetId,
+      requestBody: {
+        valueInputOption: "RAW",
+        data: cells.map((c) => ({ range: `${q(tab)}!${columnLetter(c.col)}${sheetRow}`, values: [[c.value]] })),
+      },
     });
   }
 

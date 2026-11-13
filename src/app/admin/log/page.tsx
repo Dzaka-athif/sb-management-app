@@ -6,7 +6,7 @@ import { readReminderLogs, readSnapshot, readWaLogs } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { WaLog } from "@/lib/types";
-import { groupWaLogs, type WaThread } from "@/lib/wa-log-view";
+import { deliveryOf, groupWaLogs, type WaThread } from "@/lib/wa-log-view";
 
 export const metadata = { title: "Log" };
 
@@ -163,20 +163,21 @@ const TICK_LABEL = { sent: "Terkirim", delivered: "Diterima", read: "Dibaca" } a
  * WhatsApp itself. Messages logged before ticks were tracked show nothing.
  */
 function Ticks({ m, compact = false }: { m: WaLog; compact?: boolean }) {
-  if (m.status_wa === "" || m.status_wa === "failed") return null;
-  const label = TICK_LABEL[m.status_wa];
-  const when = m.status_wa_pada ? ` ${formatTs(m.status_wa_pada)}` : "";
-  const double = m.status_wa !== "sent";
+  const d = deliveryOf(m);
+  if (!d || d.state === "failed") return null;
+  const label = TICK_LABEL[d.state];
+  const when = d.at ? ` ${formatTs(d.at)}` : "";
+  const double = d.state !== "sent";
   return (
     <span
       title={`${label}${when}`}
-      className={`inline-flex items-center gap-1 align-[-2px] ${m.status_wa === "read" ? "text-[#2a9fd8]" : "text-muted"}`}
+      className={`inline-flex items-center gap-1 align-[-2px] ${d.state === "read" ? "text-[#2a9fd8]" : "text-muted"}`}
     >
       <svg viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-3 w-[1.1rem] shrink-0">
         <path d={double ? "M1 6.5 4 9.5 10.5 2.5" : "M4 6.5 7 9.5 13.5 2.5"} />
         {double ? <path d="M7.5 9.5 14 2.5" /> : null}
       </svg>
-      {compact ? null : <span>{label.toLowerCase()}{m.status_wa === "sent" ? "" : when}</span>}
+      {compact ? null : <span>{label.toLowerCase()}{d.state === "sent" ? "" : when}</span>}
       {compact ? <span className="sr-only">{label}</span> : null}
     </span>
   );

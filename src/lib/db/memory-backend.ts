@@ -63,6 +63,18 @@ export class MemoryBackend implements Backend {
     this.save(data);
   }
 
+  async updateCells(tab: string, rowIndex: number, cells: { col: number; value: string | number }[]): Promise<void> {
+    const data = this.load();
+    const rows = (data.tabs[tab] ??= []);
+    while (rows.length <= rowIndex) rows.push([]);
+    const row = rows[rowIndex];
+    for (const c of cells) {
+      while (row.length < c.col) row.push("");
+      row[c.col] = c.value;
+    }
+    this.save(data);
+  }
+
   async clearRow(tab: string, rowIndex: number): Promise<void> {
     const data = this.load();
     const rows = data.tabs[tab];

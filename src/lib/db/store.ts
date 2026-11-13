@@ -11,7 +11,7 @@ import type {
   WaLog,
 } from "../types";
 import type { Backend } from "./backend";
-import { nextDelivery } from "../wa-log-view";
+import { deliveryCells } from "../wa-log-view";
 import { MemoryBackend } from "./memory-backend";
 import {
   COLUMNS,
@@ -137,31 +137,27 @@ export async function readWaLogs(): Promise<WaLog[]> {
   const b = await getBackend();
   return parseWaLogs((await b.readTabs([TABS.logWa]))[TABS.logWa], todaySydney());
 }
-export async function addWaLog(log: Omit<WaLog, "id" | "dibuat_pada" | "status_wa" | "status_wa_pada">) {
+export async function addWaLog(log: Omit<WaLog, "id" | "dibuat_pada" | "status_wa" | "status_wa_pada" | "wa_diterima" | "wa_dibaca">) {
   const isi = log.isi.length > 500 ? `${log.isi.slice(0, 497)}...` : log.isi;
-  await insert(TABS.logWa, { ...log, isi, id: newId("W"), dibuat_pada: nowIso(), status_wa: "", status_wa_pada: "" });
+  await insert(TABS.logWa, { ...log, isi, id: newId("W"), dibuat_pada: nowIso() });
 }
 /**
  * Record a delivery update from Meta (sent / delivered / read / failed) on
- * the outgoing message's log row. Returns false if the row isn't logged yet.
+ * the outgoing message's log row, writing only that tick's own cells.
+ * Returns false if the row isn't logged yet.
  */
 export async function updateWaDelivery(waMessageId: string, status: string, at: string, error?: string): Promise<boolean> {
   if (!waMessageId) return false;
   const b = await getBackend();
   const rows = (await b.readTabs([TABS.logWa]))[TABS.logWa];
-  const logs = parseWaLogs(rows, todaySydney());
-  const log = logs.find((l) => l.arah === "keluar" && l.wa_message_id === waMessageId);
-  if (!log) return false;
-  const next = nextDelivery(log.status_wa, status);
-  if (!next) return true;
-  const idx = rows.findIndex((r) => String(r[0] ?? "").trim() === log.id);
+  const idx = rows.findIndex((r) => String(r[1] ?? "").trim() === waMessageId && String(r[2] ?? "").trim() === "keluar");
   if (idx < 0) return false;
-  const patch: Partial<WaLog> = { status_wa: next, status_wa_pada: at };
-  if (next === "failed") {
-    patch.status = "error";
-    patch.catatan = [log.catatan, error || "gagal terkirim"].filter(Boolean).join(" | ");
-  }
-  await b.updateRow(TABS.logWa, idx, recordToRow(TABS.logWa, { ...rowToRecord(TABS.logWa, rows[idx]), ...patch }));
+  const [log] = parseWaLogs([rows[idx]], todaySydney());
+  if (!log) return false;
+  const patch = deliveryCells(log, status, at, error) as Record<string, string>;
+  const cols: readonly string[] = COLUMNS[TABS.logWa];
+  const cells = Object.entries(patch).map(([k, value]) => ({ col: cols.indexOf(k), value }));
+  if (cells.length) await b.updateCells(TABS.logWa, idx, cells);
   return true;
 }
 /** True if an incoming WhatsApp message id was already processed (Meta retries). */

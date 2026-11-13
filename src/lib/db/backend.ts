@@ -20,6 +20,8 @@ export interface Backend {
   /** `rowIndex` is 0-based among data rows. */
   updateRow(tab: string, rowIndex: number, row: (string | number)[]): Promise<void>;
   clearRow(tab: string, rowIndex: number): Promise<void>;
+  /** Write only the given cells of one row (0-based row among data rows, 0-based column). */
+  updateCells(tab: string, rowIndex: number, cells: { col: number; value: string | number }[]): Promise<void>;
   /** Replace the whole Rekap tab with a formatted grid. */
   writeGrid(tab: string, grid: RekapCell[][], frozenRows: number, frozenCols: number): Promise<void>;
   /** Create missing tabs and header rows. Returns a list of what was done. */

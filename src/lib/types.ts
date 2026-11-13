@@ -98,10 +98,15 @@ export interface WaLog {
   status: "ok" | "error";
   catatan: string;
   dibuat_pada: string;
-  /** Delivery state Meta reported for an outgoing message ("" = none yet / incoming). */
-  status_wa: WaDelivery | "";
-  /** When `status_wa` was last updated (ISO). */
+  /**
+   * Delivery ticks Meta reported for an outgoing message. Each tick has its own
+   * cell so simultaneous webhooks never overwrite each other: "sent" + time,
+   * then the delivered and read times. A failure sets `status` = "error".
+   */
+  status_wa: string;
   status_wa_pada: string;
+  wa_diterima: string;
+  wa_dibaca: string;
 }
 
 /** WhatsApp delivery ticks: ✓ sent, ✓✓ delivered, blue ✓✓ read. */
