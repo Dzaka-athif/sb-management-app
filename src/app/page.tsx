@@ -30,7 +30,11 @@ async function Overview() {
   const [all, ...houses] = summaries;
   // Everyone counted in "Belum dibayar", including moved-out renters who still owe.
   const late = rows.filter((r) => r.overdue > 0);
+  const withOldDebt = rows.filter((r) => r.oldDebt > 0);
   const oldDebtTotal = rows.reduce((sum, r) => sum + r.oldDebt, 0);
+  const unpaidTotal = Math.round((all.totalOverdue + oldDebtTotal) * 100) / 100;
+  const names = (list: typeof rows) =>
+    list.length ? ` · ${list.map((r) => r.nama.split(" ")[0] + (r.status === "keluar" ? " (keluar)" : "")).join(", ")}` : "";
 
   return (
     <>
@@ -40,21 +44,23 @@ async function Overview() {
         <Panel className="grid grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
           <Summary
             label="Belum dibayar"
-            value={formatMoney(all.totalOverdue)}
-            tone={all.totalOverdue > 0 ? "late" : "ok"}
+            value={formatMoney(unpaidTotal)}
+            tone={unpaidTotal > 0 ? "late" : "ok"}
             note={
-              [
-                late.length > 0
-                  ? `${late.length} penyewa: ${late
-                      .map((r) => r.nama.split(" ")[0] + (r.status === "keluar" ? " (keluar)" : ""))
-                      .join(", ")}`
-                  : oldDebtTotal > 0
-                    ? "Tidak ada tunggakan baru"
-                    : "Alhamdulillah, semua lunas",
-                oldDebtTotal > 0 ? `+ tunggakan lama ${formatMoney(oldDebtTotal)}` : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")
+              unpaidTotal > 0 ? (
+                <>
+                  <div>
+                    Tunggakan baru <span className="tabular font-medium text-ink-2">{formatMoney(all.totalOverdue)}</span>
+                    {names(late)}
+                  </div>
+                  <div>
+                    Tunggakan lama <span className="tabular font-medium text-ink-2">{formatMoney(oldDebtTotal)}</span>
+                    {names(withOldDebt)}
+                  </div>
+                </>
+              ) : (
+                "Alhamdulillah, semua lunas"
+              )
             }
           />
           <Summary label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} note="Pembayaran yang sudah disetujui" />
