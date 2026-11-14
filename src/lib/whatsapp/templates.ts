@@ -26,18 +26,42 @@ async function graph<T>(path: string, init?: { method?: string; body?: unknown }
   return data;
 }
 
-/** The WhatsApp Business Account id: WA_BUSINESS_ACCOUNT_ID, else read from the token's grants. */
+/**
+ * The WhatsApp Business Account id: WA_BUSINESS_ACCOUNT_ID, else read from the
+ * token's grants, else from the businesses the token can see.
+ */
 export async function businessAccountId(): Promise<string> {
   if (process.env.WA_BUSINESS_ACCOUNT_ID) return process.env.WA_BUSINESS_ACCOUNT_ID;
-  const d = await graph<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
-    `/debug_token?input_token=${encodeURIComponent(env.waAccessToken)}`,
-  );
-  const scopes = d.data?.granular_scopes ?? [];
-  const id =
-    scopes.find((s) => s.scope === "whatsapp_business_management")?.target_ids?.[0] ??
-    scopes.find((s) => s.scope === "whatsapp_business_messaging")?.target_ids?.[0];
-  if (!id) throw new Error("WhatsApp Business Account id not found in the token; set WA_BUSINESS_ACCOUNT_ID");
-  return id;
+  const tried: string[] = [];
+
+  try {
+    const d = await graph<{ data?: { scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+      `/debug_token?input_token=${encodeURIComponent(env.waAccessToken)}`,
+    );
+    const granular = d.data?.granular_scopes ?? [];
+    const id =
+      granular.find((s) => s.scope === "whatsapp_business_management")?.target_ids?.[0] ??
+      granular.find((s) => s.scope === "whatsapp_business_messaging")?.target_ids?.[0];
+    if (id) return id;
+    tried.push(`token scopes: ${(d.data?.scopes ?? []).join(", ") || "-"}`);
+  } catch (err) {
+    tried.push(`debug_token: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  try {
+    const biz = await graph<{ data: { id: string }[] }>(`/me/businesses?fields=id`);
+    for (const b of biz.data) {
+      for (const edge of ["owned_whatsapp_business_accounts", "client_whatsapp_business_accounts"]) {
+        const w = await graph<{ data: { id: string }[] }>(`/${b.id}/${edge}?fields=id`).catch(() => ({ data: [] }));
+        if (w.data[0]) return w.data[0].id;
+      }
+    }
+    tried.push(`businesses: ${biz.data.length}`);
+  } catch (err) {
+    tried.push(`businesses: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  throw new Error(`WhatsApp Business Account id not found (${tried.join("; ")}); set WA_BUSINESS_ACCOUNT_ID`);
 }
 
 export interface TemplateInfo {
