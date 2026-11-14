@@ -12,7 +12,7 @@ const NAV = [
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <div className="lg:-mx-6 lg:grid lg:grid-cols-[11.5rem_minmax(0,1fr)] lg:gap-10">
+    <div className="min-[1200px]:-mx-6 lg:grid lg:grid-cols-[11.5rem_minmax(0,1fr)] lg:gap-10">
       <aside className="-mt-2 mb-6 sm:-mt-4 lg:mt-0 lg:mb-0">
         <div className="lg:sticky lg:top-6">
           <p className="mb-2 hidden px-3 text-xs font-semibold tracking-wide text-muted uppercase lg:block">Admin</p>

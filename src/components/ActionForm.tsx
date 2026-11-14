@@ -39,7 +39,8 @@ export function ActionForm({
   confirmText?: string;
   className?: string;
   resetOnSuccess?: boolean;
-  layout?: "inline" | "footer";
+  /** "button": only hidden inputs as children, so the button sits flush (e.g. in a row of buttons). */
+  layout?: "inline" | "footer" | "button";
   /** Extra control shown left of the submit button in the footer (e.g. a cancel link). */
   secondary?: ReactNode;
 }) {
@@ -81,7 +82,7 @@ export function ActionForm({
       ) : (
         <>
           {children}
-          <div className={children ? "mt-4" : ""}>{button}</div>
+          <div className={children && layout !== "button" ? "mt-4" : ""}>{button}</div>
           {message ? <div className="mt-3">{message}</div> : null}
         </>
       )}

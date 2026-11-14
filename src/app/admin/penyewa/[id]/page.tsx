@@ -52,26 +52,146 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
   return (
     <div className="space-y-8">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
-          Catat pembayaran
-        </Link>
-        <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
-          Lihat halaman publik
-        </Link>
-        {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
-          <ActionForm
-            action={sendReminderAction}
-            submitLabel="Kirim pengingat"
-            pendingLabel="Mengirim…"
-            variant="secondary"
-            confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
-          >
-            <input type="hidden" name="id" value={renter.id} />
-          </ActionForm>
-        ) : null}
-        {renter.no_wa ? <span className="tabular px-2 text-muted">WA +{renter.no_wa}</span> : null}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
+            Catat pembayaran
+          </Link>
+          <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
+            Lihat halaman publik
+          </Link>
+          {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
+            <ActionForm
+              action={sendReminderAction}
+              submitLabel="Kirim pengingat"
+              pendingLabel="Mengirim…"
+              variant="secondary"
+              confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
+              layout="button"
+            >
+              <input type="hidden" name="id" value={renter.id} />
+            </ActionForm>
+          ) : null}
+        </div>
+        {renter.no_wa ? <p className="tabular text-sm text-muted">WhatsApp +{renter.no_wa}</p> : null}
       </div>
+
+      <Panel className="overflow-hidden">
+        <div className="border-b border-line px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold">Semua pembayaran</h2>
+        </div>
+        {payments.length === 0 ? (
+          <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {payments.map((p) => {
+              const summary = (
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="tabular text-lg font-semibold">{formatMoney(p.jumlah)}</span>
+                    <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
+                  </div>
+                  <div className="text-sm text-muted">
+                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Tunggakan lama · </span> : null}
+                    {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
+                  </div>
+                </div>
+              );
+              if (p.status !== "disetujui") {
+                return (
+                  <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6">
+                    {summary}
+                    {p.bukti_url ? <ProofLink id={p.id} /> : null}
+                  </li>
+                );
+              }
+              const splitPart = p.catatan.indexOf("bagian tunggakan lama dari ") === 0;
+              return (
+                <li key={p.id}>
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+                      {summary}
+                      <span className="flex shrink-0 items-center gap-3">
+                        {p.bukti_url ? <ProofLink id={p.id} /> : null}
+                        <span className={`${buttonCls("secondary")} !h-9 !px-3 text-sm`}>
+                          Kelola
+                          <svg viewBox="0 0 20 20" fill="currentColor" className="size-4 transition-transform group-open:rotate-180" aria-hidden="true">
+                            <path fillRule="evenodd" d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+                          </svg>
+                        </span>
+                      </span>
+                    </summary>
+                    <div className="grid gap-3 bg-paper/70 px-4 py-4 sm:grid-cols-2 sm:px-6">
+                      {renter.no_wa && !splitPart ? (
+                        <ActionCard title="Kirim ulang kuitansi" text="Kuitansi baru dengan data terbaru ke penyewa. Pengurus dan admin juga menerima pemberitahuan “diperbarui”.">
+                          <ActionForm
+                            action={resendReceiptAction}
+                            submitLabel="Kirim ulang kuitansi"
+                            pendingLabel="Mengirim…"
+                            variant="secondary"
+                            confirmText={`Kirim ulang kuitansi ${formatMoney(p.jumlah)} ke ${renter.nama} (dengan data terbaru), dan pemberitahuannya ke pengurus dan admin?`}
+                          >
+                            <input type="hidden" name="id" value={p.id} />
+                          </ActionForm>
+                        </ActionCard>
+                      ) : null}
+                      {env.paymentNotifyContacts.length && !splitPart ? (
+                        <ActionCard title="Info ke pengurus" text="Hanya pemberitahuan “Pembayaran diterima” ke nomor yang dicentang. Penyewa tidak dikirimi apa-apa.">
+                          <ActionForm
+                            action={sendPaymentInfoAction}
+                            submitLabel="Kirim info"
+                            pendingLabel="Mengirim…"
+                            variant="secondary"
+                            confirmText={`Kirim info pembayaran ${formatMoney(p.jumlah)} (${renter.nama}) ke nomor yang dicentang? Penyewa tidak dikirimi apa-apa.`}
+                          >
+                            <input type="hidden" name="id" value={p.id} />
+                            <div className="flex flex-wrap gap-x-4 gap-y-2">
+                              {env.paymentNotifyContacts.map((c) => (
+                                <label key={c.phone} className="inline-flex items-center gap-2">
+                                  <input type="checkbox" name="phone" value={c.phone} defaultChecked className="size-4 accent-brand" />
+                                  {c.name || `+${c.phone}`}
+                                </label>
+                              ))}
+                            </div>
+                          </ActionForm>
+                        </ActionCard>
+                      ) : null}
+                      {renter.utang_lama > 0 || p.untuk === "utang_lama" ? (
+                        <ActionCard
+                          title={p.untuk === "utang_lama" ? "Dihitung untuk tunggakan lama" : "Dihitung untuk sewa"}
+                          text={p.untuk === "utang_lama" ? "Pindahkan bila pembayaran ini sebenarnya untuk sewa." : "Pindahkan bila pembayaran ini sebenarnya untuk tunggakan lama."}
+                        >
+                          <ActionForm
+                            action={setPaymentPurposeAction}
+                            submitLabel={p.untuk === "utang_lama" ? "Pindah ke sewa" : "Pindah ke tunggakan lama"}
+                            variant="secondary"
+                            confirmText={p.untuk === "utang_lama" ? "Hitung pembayaran ini untuk sewa?" : "Hitung pembayaran ini untuk tunggakan lama (bukan sewa)?"}
+                          >
+                            <input type="hidden" name="id" value={p.id} />
+                            <input type="hidden" name="untuk" value={p.untuk === "utang_lama" ? "sewa" : "utang_lama"} />
+                          </ActionForm>
+                        </ActionCard>
+                      ) : null}
+                      <ActionCard title="Batalkan pembayaran" text="Untuk pembayaran yang salah catat. Tetap tersimpan di Sheet dengan status ditolak.">
+                        <ActionForm
+                          action={cancelPaymentAction}
+                          submitLabel="Batalkan"
+                          variant="danger"
+                          confirmText="Batalkan pembayaran ini? (tetap tersimpan di Sheet dengan status ditolak)"
+                        >
+                          <input type="hidden" name="id" value={p.id} />
+                        </ActionForm>
+                      </ActionCard>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+
+      <WeekGrid renter={renter} status={status} />
 
       <FormCard
         title="Data penyewa"
@@ -83,99 +203,6 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
       >
         <RenterForm rooms={snap.rooms} renter={renter} />
       </FormCard>
-
-      <Panel className="overflow-hidden">
-        <div className="border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold">Semua pembayaran</h2>
-        </div>
-        {payments.length === 0 ? (
-          <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {payments.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <span className="tabular text-lg font-semibold">{formatMoney(p.jumlah)}</span>
-                    <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
-                  </div>
-                  <div className="text-sm text-muted">
-                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Tunggakan lama · </span> : null}
-                    {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
-                    {p.bukti_url ? (
-                      <>
-                        {" · "}
-                        <a href={`/api/admin/bukti/${p.id}`} target="_blank" rel="noreferrer" className="font-medium text-brand underline underline-offset-2">
-                          lihat bukti
-                        </a>
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-                {p.status === "disetujui" ? (
-                  <div className="flex flex-wrap items-start gap-2">
-                  {renter.utang_lama > 0 || p.untuk === "utang_lama" ? (
-                    <ActionForm
-                      action={setPaymentPurposeAction}
-                      submitLabel={p.untuk === "utang_lama" ? "Pindah ke sewa" : "Pindah ke tunggakan lama"}
-                      variant="secondary"
-                      confirmText={
-                        p.untuk === "utang_lama"
-                          ? "Hitung pembayaran ini untuk sewa?"
-                          : "Hitung pembayaran ini untuk tunggakan lama (bukan sewa)?"
-                      }
-                    >
-                      <input type="hidden" name="id" value={p.id} />
-                      <input type="hidden" name="untuk" value={p.untuk === "utang_lama" ? "sewa" : "utang_lama"} />
-                    </ActionForm>
-                  ) : null}
-                  {renter.no_wa && p.catatan.indexOf("bagian tunggakan lama dari ") !== 0 ? (
-                    <ActionForm
-                      action={resendReceiptAction}
-                      submitLabel="Kirim ulang kuitansi"
-                      pendingLabel="Mengirim…"
-                      variant="secondary"
-                      confirmText={`Kirim ulang kuitansi ${formatMoney(p.jumlah)} ke ${renter.nama} (dengan data terbaru), dan pemberitahuannya ke pengurus?`}
-                    >
-                      <input type="hidden" name="id" value={p.id} />
-                    </ActionForm>
-                  ) : null}
-                  {env.paymentNotifyContacts.length && p.catatan.indexOf("bagian tunggakan lama dari ") !== 0 ? (
-                    <ActionForm
-                      action={sendPaymentInfoAction}
-                      submitLabel="Kirim info ke pengurus"
-                      pendingLabel="Mengirim…"
-                      variant="secondary"
-                      confirmText={`Kirim info pembayaran ${formatMoney(p.jumlah)} (${renter.nama}) ke nomor yang dicentang? Penyewa tidak dikirimi apa-apa.`}
-                    >
-                      <input type="hidden" name="id" value={p.id} />
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        {env.paymentNotifyContacts.map((c) => (
-                          <label key={c.phone} className="inline-flex items-center gap-1.5">
-                            <input type="checkbox" name="phone" value={c.phone} defaultChecked className="size-4 accent-brand" />
-                            {c.name || `+${c.phone}`}
-                          </label>
-                        ))}
-                      </span>
-                    </ActionForm>
-                  ) : null}
-                  <ActionForm
-                    action={cancelPaymentAction}
-                    submitLabel="Batalkan"
-                    variant="secondary"
-                    confirmText="Batalkan pembayaran ini? (tetap tersimpan di Sheet dengan status ditolak)"
-                  >
-                    <input type="hidden" name="id" value={p.id} />
-                  </ActionForm>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <WeekGrid renter={renter} status={status} />
 
       <FormCard
         className="border-late/30"
@@ -210,3 +237,22 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
 }
 
 const PAYMENT_STATUS = { menunggu: "menunggu verifikasi", disetujui: "disetujui", ditolak: "dibatalkan" } as const;
+
+function ProofLink({ id }: { id: string }) {
+  return (
+    <a href={`/api/admin/bukti/${id}`} target="_blank" rel="noreferrer" className="pt-2 text-sm font-medium text-brand underline underline-offset-2">
+      Lihat bukti
+    </a>
+  );
+}
+
+/** One action in a payment's "Kelola" panel: title, what it does, then its button. */
+function ActionCard({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col rounded-xl border border-line bg-white p-4">
+      <h3 className="font-semibold">{title}</h3>
+      <p className="mt-1 flex-1 text-sm leading-snug text-muted">{text}</p>
+      <div className="mt-3">{children}</div>
+    </div>
+  );
+}
