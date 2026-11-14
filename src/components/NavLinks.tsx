@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 export interface NavItem {
   href: string;
@@ -65,8 +65,8 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
 
 /**
  * Admin section navigation. Wide screens: a Catalyst-style sidebar with a thin
- * bar beside the current page. Phones and tablets: a "Menu" button that opens a
- * vertical list, so nothing scrolls sideways.
+ * bar beside the current page. Phones and tablets: a row of tabs that scrolls
+ * sideways inside itself (the page doesn't), so every page is one tap away.
  */
 interface TabNavProps {
   items: NavItem[];
@@ -93,79 +93,34 @@ function TabNavLinks({
   trailing,
   pathname,
 }: TabNavProps & { pathname: string }) {
-  const [open, setOpen] = useState(false);
-  const [openedAt, setOpenedAt] = useState(pathname);
-  // Close the phone menu after navigating (adjust state during render, no effect needed).
-  if (open && openedAt !== pathname) {
-    setOpen(false);
-    setOpenedAt(pathname);
-  }
   const activeIndex = items.findIndex((n, i) =>
     isActive(pathname, n.href, i === 0),
   );
-  const current = activeIndex >= 0 ? items[activeIndex] : null;
 
   return (
     <nav aria-label={label}>
-      {/* Phones and tablets */}
-      <div className="rounded-xl border border-line bg-white px-4 lg:hidden">
-        <button
-          type="button"
-          onClick={() => {
-            setOpen((o) => !o);
-            setOpenedAt(pathname);
-          }}
-          aria-expanded={open}
-          aria-controls="admin-menu"
-          className="flex w-full items-center justify-between gap-3 py-3 text-left"
-        >
-          <span className="font-semibold">{current?.label ?? "Admin"}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 py-1.5 font-medium">
-            Menu
-            <svg
-              viewBox="0 0 16 16"
-              fill="currentColor"
-              aria-hidden="true"
-              className={`size-4 transition-transform ${open ? "rotate-180" : ""}`}
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </span>
-        </button>
-        {open ? (
-          <ul
-            id="admin-menu"
-            className="-mx-4 border-t border-line"
-          >
-            {items.map((n, i) => {
-              const active = i === activeIndex;
-              return (
-                <li
-                  key={n.href}
-                  className="border-b border-line last:border-b-0"
+      {/* Phones and tablets: one row of tabs that scrolls sideways inside itself (one tap per page) */}
+      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+        <ul className="flex w-max items-center gap-1.5 py-1">
+          {items.map((n, i) => {
+            const active = i === activeIndex;
+            return (
+              <li key={n.href}>
+                <Link
+                  href={n.href}
+                  aria-current={active ? "page" : undefined}
+                  ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
+                  className={`block rounded-full px-3.5 py-2 text-[0.95rem] font-medium whitespace-nowrap transition-colors ${
+                    active ? "bg-ink text-white" : "border border-line bg-white text-ink-2 active:bg-paper"
+                  }`}
                 >
-                  <Link
-                    href={n.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={`flex items-center border-l-4 px-4 py-3.5 text-lg ${
-                      active
-                        ? "border-brand bg-brand-soft font-semibold text-ink"
-                        : "border-transparent text-ink-2 active:bg-paper"
-                    }`}
-                  >
-                    {n.label}
-                  </Link>
-                </li>
-              );
-            })}
-            {trailing ? <li className="px-4 py-2">{trailing}</li> : null}
-          </ul>
-        ) : null}
+                  {n.label}
+                </Link>
+              </li>
+            );
+          })}
+          {trailing ? <li className="[&_button]:rounded-full [&_button]:px-3.5 [&_button]:py-2 [&_button]:whitespace-nowrap">{trailing}</li> : null}
+        </ul>
       </div>
 
       {/* Wide screens: sidebar */}

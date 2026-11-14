@@ -73,7 +73,14 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
             </ActionForm>
           ) : null}
         </div>
-        {renter.no_wa ? <p className="tabular text-sm text-muted">WhatsApp +{renter.no_wa}</p> : null}
+        {renter.no_wa ? (
+          <p className="tabular text-sm text-muted">
+            WhatsApp +{renter.no_wa} ·{" "}
+            <Link href={`/admin/log?no=${renter.no_wa}`} className="font-medium text-brand underline underline-offset-2">
+              Lihat chat WhatsApp
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       <Panel className="overflow-hidden">

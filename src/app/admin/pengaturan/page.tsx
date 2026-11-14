@@ -52,14 +52,38 @@ function ToolCard({ title, text, children }: { title: string; text: string; chil
 async function Settings() {
   await requireAdmin();
   await connection();
+  // Same conditions as the rows below; the list folds away when everything is ready.
+  const checks = [
+    !env.demoMode,
+    env.waEnabled,
+    !!env.waVerifyToken && !!env.waAppSecret,
+    env.adminPhones.length > 0,
+    env.paymentNotifyPhones.length > 0,
+    !!env.anthropicApiKey,
+    !!env.blobToken,
+    !!env.cronSecret,
+    !env.publicBaseUrl.includes("localhost"),
+  ];
+  const allReady = checks.every(Boolean);
   return (
     <div className="space-y-10">
       <Panel className="overflow-hidden">
-        <div className="border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold">Integrasi</h2>
-          <p className="mt-0.5 text-[0.95rem] text-muted">Diatur lewat environment variable di Vercel.</p>
-        </div>
-        <ul className="divide-y divide-line">
+        <details open={!allReady} className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
+            <span>
+              <h2 className="text-lg font-semibold">Integrasi</h2>
+              <p className="mt-0.5 text-[0.95rem] text-muted">
+                {allReady ? `Semua ${checks.length} siap. Diatur lewat environment variable di Vercel.` : "Diatur lewat environment variable di Vercel."}
+              </p>
+            </span>
+            <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+              {allReady ? null : <span className="rounded-md bg-out-soft px-2.5 py-1 text-out-ink">{checks.filter((c) => !c).length} belum</span>}
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4 transition-transform group-open:rotate-180">
+                <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+              </svg>
+            </span>
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">
           <Row
             label="Google Sheet"
             ok={!env.demoMode}
@@ -86,6 +110,7 @@ async function Settings() {
           <Row label="Jadwal pengingat" ok={!!env.cronSecret} detail="CRON_SECRET" />
           <Row label="Alamat website" ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
+        </details>
       </Panel>
 
       <Suspense fallback={<Skeleton rows={3} />}>

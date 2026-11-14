@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card, PageTitle, Skeleton } from "@/components/ui";
+import { inputCls } from "@/components/styles";
+import { buttonCls, Card, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readReminderLogs, readSnapshot, readWaLogs } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
+import { normalizePhone } from "@/lib/phone";
 import type { WaLog } from "@/lib/types";
 import { deliveryOf, displayText, groupWaLogs, type WaThread } from "@/lib/wa-log-view";
 
@@ -21,83 +24,131 @@ function formatTs(iso: string): string {
   return d.toLocaleString("id-ID", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function LogPage() {
+export default function LogPage({ searchParams }: PageProps<"/admin/log">) {
   return (
     <>
-      <PageTitle sub={`${LIMIT} pengingat terbaru dan ${PER_THREAD} pesan terakhir per orang. Data lengkap ada di tab LogPengingat dan LogWA.`}>
+      <PageTitle sub={`${PER_THREAD} pesan terakhir per orang dan ${LIMIT} pengingat terbaru. Data lengkap ada di tab LogWA dan LogPengingat.`}>
         Log
       </PageTitle>
       <Suspense fallback={<Skeleton rows={4} />}>
-        <Logs />
+        <Logs searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Logs() {
+function param(v: string | string[] | undefined): string {
+  return (Array.isArray(v) ? v[0] : v) ?? "";
+}
+
+async function Logs({ searchParams }: { searchParams: PageProps<"/admin/log">["searchParams"] }) {
   await requireAdmin();
   await connection();
+  const sp = await searchParams;
+  const q = param(sp.q).trim();
+  const failedOnly = param(sp.gagal) === "1";
+  const only = normalizePhone(param(sp.no));
   const [reminders, wa, snap] = await Promise.all([readReminderLogs(), readWaLogs(), readSnapshot()]);
   const name = new Map(snap.renters.map((r) => [r.id, r.nama]));
   const recentReminders = [...reminders].reverse().slice(0, LIMIT);
   const threads = groupWaLogs(wa, snap.renters, env.adminPhones, PER_THREAD, env.contactNames);
+  const ql = q.toLowerCase();
+  const qDigits = q.replace(/\D/g, "");
+  const shown = threads.filter(
+    (t) =>
+      (!only || t.phone === only) &&
+      (!failedOnly || t.errors > 0) &&
+      (!ql || t.names.some((n) => n.toLowerCase().includes(ql)) || (qDigits.length >= 3 && t.phone.includes(qDigits))),
+  );
+  const filtered = !!(q || failedOnly || only);
+  const failedTotal = threads.reduce((n, t) => n + t.errors, 0);
 
   return (
     <div className="space-y-10">
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Pengingat terkirim</h2>
-        {recentReminders.length === 0 ? (
-          <p className="text-muted">Belum ada pengingat.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {recentReminders.map((l) => (
-              <li key={l.id} className="py-3">
-                <div className="flex flex-wrap justify-between gap-2">
-                  <span className="font-semibold">
-                    {l.jenis === "ringkasan_admin" ? "Ringkasan admin" : (name.get(l.penyewa_id) ?? l.penyewa_id)}
-                  </span>
-                  <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status}</span>
-                </div>
-                <div className="text-sm text-muted">
-                  {formatDate(l.tanggal)}
-                  {l.jumlah ? ` · ${formatMoney(l.jumlah)}` : ""}
-                  {l.periode ? ` · ${l.periode}` : ""}
-                  {l.catatan ? ` · ${l.catatan}` : ""}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Pesan WhatsApp</h2>
-          {threads.length ? <span className="text-sm text-muted">{threads.length} orang</span> : null}
+          {threads.length ? <span className="text-sm text-muted">{filtered ? `${shown.length} dari ${threads.length}` : threads.length} orang</span> : null}
         </div>
-        {threads.length === 0 ? (
+        <form method="get" className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Cari nama atau nomor…"
+            aria-label="Cari pesan"
+            className={`${inputCls} sm:max-w-xs`}
+          />
+          <label className="inline-flex items-center gap-2 text-ink-2">
+            <input type="checkbox" name="gagal" value="1" defaultChecked={failedOnly} className="size-4 accent-brand" />
+            Hanya yang gagal{failedTotal ? ` (${failedTotal})` : ""}
+          </label>
+          <span className="flex items-center gap-3">
+            <button type="submit" className={`${buttonCls("secondary")} !h-9 !px-3 text-sm`}>
+              Terapkan
+            </button>
+            {filtered ? (
+              <Link href="/admin/log" className="text-sm font-medium text-brand underline underline-offset-2">
+                Tampilkan semua
+              </Link>
+            ) : null}
+          </span>
+        </form>
+        {shown.length === 0 ? (
           <Card>
-            <p className="text-muted">Belum ada pesan.</p>
+            <p className="text-muted">{filtered ? "Tidak ada pesan yang cocok." : "Belum ada pesan."}</p>
           </Card>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
-            {threads.map((t) => (
+            {shown.map((t) => (
               <li key={t.phone}>
-                <Thread thread={t} />
+                <Thread thread={t} open={!!only} />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <Card>
+        <details>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <h2 className="text-lg font-semibold">Pengingat terkirim</h2>
+            <span className="text-sm text-muted">{recentReminders.length ? `${recentReminders.length} terbaru · lihat` : "belum ada"}</span>
+          </summary>
+          {recentReminders.length === 0 ? (
+            <p className="mt-3 text-muted">Belum ada pengingat.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {recentReminders.map((l) => (
+                <li key={l.id} className="py-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="font-semibold">
+                      {l.jenis === "ringkasan_admin" ? "Ringkasan admin" : (name.get(l.penyewa_id) ?? l.penyewa_id)}
+                    </span>
+                    <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status}</span>
+                  </div>
+                  <div className="text-sm text-muted">
+                    {formatDate(l.tanggal)}
+                    {l.jumlah ? ` · ${formatMoney(l.jumlah)}` : ""}
+                    {l.periode ? ` · ${l.periode}` : ""}
+                    {l.catatan ? ` · ${l.catatan}` : ""}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      </Card>
     </div>
   );
 }
 
 /** One person's chat, collapsed until tapped. */
-function Thread({ thread: t }: { thread: WaThread }) {
+function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean }) {
   const title = t.names.length ? t.names.join(" / ") : "Nomor tidak dikenal";
   const last = t.messages[t.messages.length - 1];
   return (
-    <details className="group">
+    <details className="group" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-paper/60 sm:px-5">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

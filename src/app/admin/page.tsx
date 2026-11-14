@@ -1,24 +1,35 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
-import { Card, Notice, PageTitle, Skeleton } from "@/components/ui";
+import { buttonCls, Card, Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { computeStatus, oldDebtStatus } from "@/lib/billing/engine";
-import { readSnapshot } from "@/lib/db/store";
-import { todaySydney } from "@/lib/dates";
+import { readSnapshot, readWaLogs } from "@/lib/db/store";
+import { addDays, todaySydney } from "@/lib/dates";
 import { env } from "@/lib/env";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatRange } from "@/lib/format";
 import { suggestedOldDebtPart } from "@/lib/payments";
 import { roomLabel } from "@/lib/view";
-import { approveAction, rejectAction } from "./actions";
+import { listTemplates } from "@/lib/whatsapp/templates";
+import { approveAction, rejectAction, sendReminderAction } from "./actions";
 
-export const metadata = { title: "Antrian verifikasi" };
+export const metadata = { title: "Beranda" };
 
 export default function AdminHome() {
   return (
     <>
-      <PageTitle sub="Bukti transfer dari WhatsApp yang menunggu persetujuan.">Antrian verifikasi</PageTitle>
+      <PageTitle
+        sub="Yang perlu ditindaklanjuti, bukti transfer yang menunggu, dan pembayaran terbaru."
+        action={
+          <Link href="/admin/catat" className={buttonCls("primary")}>
+            Catat bayar
+          </Link>
+        }
+      >
+        Beranda
+      </PageTitle>
       <Suspense fallback={<Skeleton rows={3} />}>
         <Queue />
       </Suspense>
@@ -38,6 +49,19 @@ async function Queue() {
   const oldDebt = new Map(
     snap.renters.map((r) => [r.id, oldDebtStatus(r, snap.payments)?.remaining ?? 0] as const).filter(([, v]) => v > 0),
   );
+  const wa = await readWaLogs().catch(() => []);
+  // dibuat_pada is an ISO timestamp, so comparing with a date string works.
+  const weekAgo = addDays(today, -7);
+  const failedSends = wa.filter((l) => l.arah === "keluar" && l.status === "error" && l.dibuat_pada >= weekAgo).length;
+  const late = snap.renters
+    .map((r) => ({ r, s: computeStatus(r, snap.payments, today) }))
+    .filter(({ s }) => s.overdue > 0 && !s.movedOut)
+    .sort((a, b) => b.s.overdue - a.s.overdue);
+  const recent = snap.payments
+    .filter((p) => p.status === "disetujui" && p.catatan.indexOf("bagian tunggakan lama dari ") !== 0)
+    .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar) || b.dibuat_pada.localeCompare(a.dibuat_pada))
+    .slice(0, 8);
+  const renterName = new Map(snap.renters.map((r) => [r.id, r]));
 
   return (
     <div className="space-y-10">
@@ -63,13 +87,68 @@ async function Queue() {
         </Card>
       ) : null}
 
-      {pending.length === 0 ? (
-        <div className="rounded-xl border border-line bg-white px-4 py-12 text-center">
-          <p className="text-lg font-medium">Tidak ada pembayaran yang menunggu verifikasi.</p>
-          <p className="mt-1 text-muted">Alhamdulillah, semua sudah diperiksa.</p>
+      <Panel className="overflow-hidden">
+        <div className="border-b border-line px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold">Perlu tindakan</h2>
         </div>
-      ) : (
-        pending.map((p) => {
+        <ul className="divide-y divide-line">
+          {pending.length ? (
+            <AttentionRow tone="wait" title={`${pending.length} bukti transfer menunggu verifikasi`} text="Periksa jumlahnya, lalu Setujui atau Tolak.">
+              <a href="#antrian" className={buttonCls("secondary")}>
+                Lihat
+              </a>
+            </AttentionRow>
+          ) : null}
+          {late.map(({ r, s }) => (
+            <AttentionRow
+              key={r.id}
+              tone="late"
+              title={`${r.nama} terlambat ${formatMoney(s.overdue)}`}
+              text={`${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end)}` : ""}`}
+            >
+              {r.no_wa ? (
+                <ActionForm
+                  action={sendReminderAction}
+                  submitLabel="Kirim pengingat"
+                  pendingLabel="Mengirim…"
+                  variant="secondary"
+                  layout="button"
+                  confirmText={`Kirim pengingat WhatsApp ke ${r.nama} sekarang?`}
+                >
+                  <input type="hidden" name="id" value={r.id} />
+                </ActionForm>
+              ) : null}
+              <Link href={`/admin/penyewa/${r.id}`} className={buttonCls("secondary")}>
+                Buka
+              </Link>
+            </AttentionRow>
+          ))}
+          {failedSends ? (
+            <AttentionRow tone="late" title={`${failedSends} pesan WhatsApp gagal terkirim (7 hari terakhir)`} text="Lihat siapa dan alasannya di Log.">
+              <Link href="/admin/log?gagal=1" className={buttonCls("secondary")}>
+                Lihat
+              </Link>
+            </AttentionRow>
+          ) : null}
+          <Suspense fallback={null}>
+            <TemplateAttention />
+          </Suspense>
+          {!pending.length && !late.length && !failedSends ? (
+            <li className="px-4 py-4 text-ink-2 sm:px-6">Alhamdulillah, tidak ada yang perlu ditindaklanjuti.</li>
+          ) : null}
+          {oldDebt.size ? (
+            <li className="px-4 py-3 text-sm text-muted sm:px-6">
+              Tunggakan lama (dicicil terpisah):{" "}
+              {[...oldDebt].map(([id, v]) => `${renterName.get(id)?.nama.split(" ")[0] ?? id} ${formatMoney(v)}`).join(", ")}
+            </li>
+          ) : null}
+        </ul>
+      </Panel>
+
+      {pending.length === 0 ? null : (
+        <section id="antrian" className="scroll-mt-6 space-y-4">
+          <h2 className="text-lg font-semibold">Menunggu verifikasi</h2>
+          {pending.map((p) => {
           const renter = snap.renters.find((r) => r.id === p.penyewa_id);
           const status = renter ? computeStatus(renter, snap.payments, today) : null;
           const lowConfidence = p.ai_keyakinan !== null && p.ai_keyakinan < 0.7;
@@ -146,8 +225,75 @@ async function Queue() {
               </div>
             </Card>
           );
-        })
+          })}
+        </section>
       )}
+
+      <Panel className="overflow-hidden">
+        <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold">Pembayaran terbaru</h2>
+          <span className="text-sm text-muted">Kelola di halaman penyewa</span>
+        </div>
+        {recent.length === 0 ? (
+          <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {recent.map((p) => {
+              const r = renterName.get(p.penyewa_id);
+              return (
+                <li key={p.id}>
+                  <Link href={`/admin/penyewa/${p.penyewa_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{r?.nama ?? p.penyewa_id}</span>
+                      <span className="block text-sm text-muted">
+                        {formatDate(p.tanggal_bayar)} · {p.metode === "tunai" ? "Tunai" : "Transfer"}
+                        {p.untuk === "utang_lama" ? " · tunggakan lama" : ""} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
+                      </span>
+                    </span>
+                    <span className="tabular shrink-0 text-lg font-semibold">{formatMoney(p.jumlah)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
     </div>
+  );
+}
+
+function AttentionRow({ tone, title, text, children }: { tone: "late" | "wait"; title: string; text: string; children?: React.ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <span className="flex min-w-0 items-start gap-3">
+        <span className={`mt-2 size-2 shrink-0 rounded-full ${tone === "late" ? "bg-late" : "bg-wait"}`} aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-muted">{text}</span>
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-wrap items-center gap-2 pl-5 sm:pl-0">{children}</span>
+    </li>
+  );
+}
+
+/** Templates Meta hasn't approved (yet): the bot can't use them outside the 24-hour window. */
+async function TemplateAttention() {
+  if (!env.waEnabled) return null;
+  const templates = await listTemplates().catch(() => null);
+  if (!templates) return null;
+  const notApproved = templates.filter((t) => t.status !== "APPROVED");
+  if (!notApproved.length) return null;
+  const rejected = notApproved.some((t) => t.status === "REJECTED");
+  return (
+    <AttentionRow
+      tone={rejected ? "late" : "wait"}
+      title={`${notApproved.length} template WhatsApp belum disetujui Meta`}
+      text={notApproved.map((t) => `${t.name} (${t.language}): ${t.status === "PENDING" ? "dalam review" : t.status.toLowerCase()}`).join(", ")}
+    >
+      <Link href="/admin/pengaturan" className={buttonCls("secondary")}>
+        Lihat
+      </Link>
+    </AttentionRow>
   );
 }

@@ -5,11 +5,12 @@ import { checkboxCls, inputCls, selectCls } from "@/components/styles";
 import { FormCard, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readSnapshot } from "@/lib/db/store";
-import { oldDebtStatus } from "@/lib/billing/engine";
+import { computeStatus, oldDebtStatus } from "@/lib/billing/engine";
 import { todaySydney } from "@/lib/dates";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatRange } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
 import { recordPaymentAction } from "../actions";
+import { RecordFields, type RenterOption } from "./RecordFields";
 
 export const metadata = { title: "Catat pembayaran" };
 
@@ -37,37 +38,37 @@ async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/ca
   const renters = [...snap.renters].sort(
     (a, b) => (a.status === b.status ? a.nama.localeCompare(b.nama) : a.status === "aktif" ? -1 : 1),
   );
+  const today = todaySydney();
+  const options: RenterOption[] = renters.map((r) => {
+    const st = computeStatus(r, snap.payments, today, 8);
+    const queue = [
+      ...(st.openingOutstanding > 0 ? [{ label: "Tunggakan sebelumnya", remaining: st.openingOutstanding }] : []),
+      ...st.weeks
+        .filter((w) => w.paid < w.amount)
+        .slice(0, 12)
+        .map((w) => ({ label: formatRange(w.start, w.end), remaining: Math.round((w.amount - w.paid) * 100) / 100 })),
+    ];
+    return {
+      id: r.id,
+      label: `${r.nama} (${roomLabel(r, snap.rooms)})${r.status === "keluar" ? " — keluar" : ""}`,
+      tarif: r.tarif_mingguan,
+      overdue: st.overdue,
+      overdueWeeks: st.overdueWeeks,
+      credit: st.credit,
+      paidUntil: st.paidUntil,
+      oldDebt: st.oldDebt?.remaining ?? 0,
+      queue,
+    };
+  });
+  const oldDebtHint = withOldDebt.length
+    ? `Pilih “Tunggakan lama” untuk mencicil tunggakan lama (${withOldDebt.join(", ")}).`
+    : "“Tunggakan lama” hanya untuk penyewa yang punya tunggakan lama di data penyewa.";
 
   return (
     <FormCard className="max-w-3xl">
       <ActionForm action={recordPaymentAction} submitLabel="Simpan pembayaran" resetOnSuccess layout="footer">
         <div className="divide-y divide-line">
-          <RowField label="Penyewa">
-            <select name="penyewa_id" required defaultValue={preselect} className={selectCls}>
-              <option value="">— Pilih penyewa —</option>
-              {renters.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.nama} ({roomLabel(r, snap.rooms)}){r.status === "keluar" ? " — keluar" : ""}
-                </option>
-              ))}
-            </select>
-          </RowField>
-          <RowField
-            label="Untuk"
-            hint={
-              withOldDebt.length
-                ? `Pilih “Tunggakan lama” untuk mencicil tunggakan lama (${withOldDebt.join(", ")}).`
-                : "“Tunggakan lama” hanya untuk penyewa yang punya tunggakan lama di data penyewa."
-            }
-          >
-            <select name="untuk" defaultValue="sewa" className={selectCls}>
-              <option value="sewa">Sewa</option>
-              <option value="utang_lama">Tunggakan lama</option>
-            </select>
-          </RowField>
-          <RowField label="Jumlah ($)" hint="Untuk sewa: dipakai untuk minggu tertua yang belum lunas lebih dulu.">
-            <input name="jumlah" required inputMode="decimal" placeholder="120" className={inputCls} />
-          </RowField>
+          <RecordFields renters={options} preselect={preselect} oldDebtHint={oldDebtHint} />
           <RowField label="Tanggal bayar">
             <input type="date" name="tanggal_bayar" required defaultValue={todaySydney()} className={inputCls} />
           </RowField>

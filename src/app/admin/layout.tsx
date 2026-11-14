@@ -2,7 +2,7 @@ import { TabNav } from "@/components/NavLinks";
 import { logout } from "../login/actions";
 
 const NAV = [
-  { href: "/admin", label: "Antrian" },
+  { href: "/admin", label: "Beranda" },
   { href: "/admin/catat", label: "Catat bayar" },
   { href: "/admin/penyewa", label: "Penyewa" },
   { href: "/admin/kamar", label: "Kamar" },
