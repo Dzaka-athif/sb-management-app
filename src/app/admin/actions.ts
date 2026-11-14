@@ -22,7 +22,7 @@ import { env } from "@/lib/env";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob, sendReminderNow } from "@/lib/reminders";
-import { createMissingTemplates } from "@/lib/whatsapp/templates";
+import { createMissingTemplates, syncTemplateTexts } from "@/lib/whatsapp/templates";
 import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, PAYMENT_PURPOSES, PAYMENT_PURPOSE_LABEL, type PaymentPurpose, type Renter } from "@/lib/types";
 
 export interface ActionState {
@@ -404,6 +404,18 @@ export async function createTemplatesAction(): Promise<ActionState> {
     const failed = results.filter((r) => r.result.startsWith("gagal"));
     const summary = results.map((r) => `${r.name} (${r.language}): ${r.result}`).join("; ");
     return failed.length ? fail(summary) : done(summary || "Semua template sudah ada.");
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+export async function syncTemplatesAction(): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const results = await syncTemplateTexts();
+    refresh();
+    const summary = results.map((r) => `${r.name} (${r.language}): ${r.result}`).join("; ");
+    return results.some((r) => r.result.startsWith("gagal")) ? fail(summary) : done(summary || "Semua template sudah sama dengan teks bot.");
   } catch (err) {
     return fail(errorMessage(err));
   }

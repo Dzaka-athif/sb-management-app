@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
 import { APP_TEMPLATES, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
-import { createTemplatesAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
+import { createTemplatesAction, regenerateRekapAction, syncTemplatesAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
 
@@ -208,6 +208,7 @@ async function Templates() {
   const usedNames = new Set(used.map((u) => u.name));
   const others = templates.filter((t) => !usedNames.has(t.name));
   const missingAppTemplates = !error && APP_TEMPLATES.some((a) => !find(a.name, a.language));
+  const differs = error ? [] : templates.filter(textDiffersFromBot);
 
   return (
     <Panel className="overflow-hidden">
@@ -273,6 +274,21 @@ async function Templates() {
           ) : null}
         </ul>
       )}
+      {differs.length ? (
+        <div className="border-t border-line px-4 py-4 sm:px-6">
+          <p className="mb-3 text-[0.95rem] text-ink-2">
+            Teks bot sudah berubah untuk: {differs.map((t) => `${t.name} (${t.language})`).join(", ")}. Ajukan teks baru ke Meta supaya pesan template sama dengan
+            pesan biasa. Meta mereview ulang dan hanya mengizinkan sekitar satu perubahan per template per hari.
+          </p>
+          <ActionForm
+            action={syncTemplatesAction}
+            submitLabel="Samakan template dengan teks bot"
+            pendingLabel="Mengajukan…"
+            variant="secondary"
+            confirmText="Ajukan teks bot ke Meta untuk template yang berbeda?"
+          />
+        </div>
+      ) : null}
       {missingAppTemplates ? (
         <div className="border-t border-line px-4 py-4 sm:px-6">
           <ActionForm

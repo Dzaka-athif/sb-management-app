@@ -4,7 +4,7 @@ import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
-import { fillTemplate, langOf, markReceiptUpdated, receiptTemplateParams, renterText, templateLink } from "./messages";
+import { fillTemplate, langOf, markReceiptUpdated, receiptTemplateParams, renterText, statusLine, templateLink } from "./messages";
 import { regenerateRekap } from "./rekap";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
@@ -88,11 +88,11 @@ export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
  * confirmed. Never throws: a failed notice must not undo an approval.
  */
 /** The "Pembayaran diterima" notice: same words as the info_pembayaran template. */
-function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: Payment) {
+function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: Payment, after: StatusResult) {
   const room = rooms.find((r) => r.id === renter.kamar_id);
   const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
   const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
-  const params = [who, how, formatDate(payment.tanggal_bayar)];
+  const params = [who, how, formatDate(payment.tanggal_bayar), statusLine(after, "id", payment.untuk === "utang_lama")];
   const name = env.waTemplates.paymentInfo;
   return {
     body: fillTemplate("info_pembayaran", "id", params),
@@ -115,7 +115,7 @@ async function notifyPaymentWatchers(
     ? [...new Set([...env.paymentNotifyPhones, ...env.adminPhones])]
     : env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
   if (!phones.length) return;
-  const n = paymentNotice(renter, rooms, amount, payment);
+  const n = paymentNotice(renter, rooms, amount, payment, after);
   const text = opts.updated ? `_Diperbarui: menggantikan pemberitahuan sebelumnya._\n\n${n.body}` : n.body;
   await Promise.all(
     phones.map((p) => sendNotice(p, text, n.fallback, n.link).catch((err) => console.error("payment notice failed", p, err))),
@@ -136,7 +136,13 @@ export async function sendPaymentInfo(paymentId: string, phones: string[]): Prom
   const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
   if (!renter) throw new Error("Penyewa tidak ditemukan");
   const oldDebtPayment = snap.payments.find((p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${payment.id}`);
-  const n = paymentNotice(renter, snap.rooms, payment.jumlah + (oldDebtPayment?.jumlah ?? 0), payment);
+  const n = paymentNotice(
+    renter,
+    snap.rooms,
+    payment.jumlah + (oldDebtPayment?.jumlah ?? 0),
+    payment,
+    computeStatus(renter, snap.payments, todaySydney()),
+  );
   const sent = await Promise.all(
     allowed.map(async (phone) => ({ phone, ok: (await sendNotice(phone, n.body, n.fallback, n.link)).ok })),
   );

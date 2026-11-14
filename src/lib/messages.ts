@@ -377,7 +377,7 @@ export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> 
     en: "Assalamualaikum wr wb, {{1}},\n\nYour payment of {{2}} was received on {{3}}.\n\nStatus now: {{4}}.\n\nAlhamdulillahi jazakumullohu khoiro.",
   },
   info_pembayaran: {
-    id: "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nPesan otomatis dari sistem Rumah Sabilillah.",
+    id: "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\nStatus: {{4}}\n\nPesan otomatis dari sistem Rumah Sabilillah.",
   },
   notifikasi_admin: {
     id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
@@ -399,7 +399,12 @@ export const TEMPLATE_LINKS: Record<TemplateName, { text: Partial<Record<Lang, s
 /** The template's text with its {{n}} filled, as the renter would see it. */
 export function fillTemplate(name: TemplateName, lang: Lang, params: string[]): string {
   const body = TEMPLATE_TEXT[name][lang] ?? TEMPLATE_TEXT[name].id ?? "";
-  return body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => params[Number(n) - 1] ?? "");
+  // A line whose value is missing (e.g. an older log row with fewer values) is left out.
+  return body
+    .split("\n")
+    .filter((line) => [...line.matchAll(/\{\{(\d+)\}\}/g)].every((m) => params[Number(m[1]) - 1] !== undefined))
+    .join("\n")
+    .replace(/\{\{(\d+)\}\}/g, (_, n: string) => params[Number(n) - 1] ?? "");
 }
 
 /** The template's link button for sending as a normal message: label and full URL. */
@@ -435,15 +440,11 @@ export function reminderTemplateParams(renter: Renter, s: StatusResult): string[
  * kuitansi_pembayaran: {{1}} name, {{2}} amount + method, {{3}} date,
  * {{4}} one-line status ("paid up to 22 Nov 2026" / "lunas s/d …, sisa tunggakan lama $160").
  */
-export function receiptTemplateParams(
-  renter: Renter,
-  amount: number,
-  method: PaymentMethod,
-  paidOn: string,
-  after: StatusResult,
-  forOldDebt: boolean,
-): string[] {
-  const lang = langOf(renter);
+/**
+ * One-line status after a payment: "lunas s/d 15 Nov 2026, tunggakan $80",
+ * or for an old-debt payment "sisa tunggakan lama $160".
+ */
+export function statusLine(after: StatusResult, lang: Lang, forOldDebt: boolean): string {
   const en = lang === "en";
   const old = after.oldDebt?.remaining ?? 0;
   const parts: string[] = [];
@@ -454,6 +455,19 @@ export function receiptTemplateParams(
     if (after.overdue > 0) parts.push(`${en ? "overdue" : "tunggakan"} ${formatMoney(after.overdue)}`);
     if (old > 0) parts.push(`${en ? "old arrears" : "tunggakan lama"} ${formatMoney(old)}`);
   }
+  return parts.join(", ");
+}
+
+export function receiptTemplateParams(
+  renter: Renter,
+  amount: number,
+  method: PaymentMethod,
+  paidOn: string,
+  after: StatusResult,
+  forOldDebt: boolean,
+): string[] {
+  const lang = langOf(renter);
+  const en = lang === "en";
   const what = forOldDebt ? (en ? ", old arrears" : ", tunggakan lama") : "";
-  return [greetingName(renter), `${formatMoney(amount)} (${methodWord(method, lang)}${what})`, formatDate(paidOn, lang), parts.join(", ")];
+  return [greetingName(renter), `${formatMoney(amount)} (${methodWord(method, lang)}${what})`, formatDate(paidOn, lang), statusLine(after, lang, forOldDebt)];
 }

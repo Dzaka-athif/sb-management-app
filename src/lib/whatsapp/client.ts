@@ -80,21 +80,38 @@ function templateLogText(t: TemplateFallback, withButton: boolean): string {
 
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
-  const send = async (withButton: boolean) => {
+  const send = (params: string[], withButton: boolean) => {
     const components: Record<string, unknown>[] = [];
-    if (t.params.length) {
-      components.push({ type: "body", parameters: t.params.map((text) => ({ type: "text", text: templateParam(text) })) });
+    if (params.length) {
+      components.push({ type: "body", parameters: params.map((text) => ({ type: "text", text: templateParam(text) })) });
     }
     if (withButton && t.urlParam) {
       components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.urlParam }] });
     }
-    const r = await post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
-    await logOut(to, `template:${t.name}`, templateLogText(t, withButton), r);
-    return r;
+    return post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
   };
-  const r = await send(true);
-  // The template may not have its link button (yet): Meta rejects the extra parameter, so send without it.
-  if (!r.ok && t.urlParam) return send(false);
+  let params = t.params;
+  let withButton = !!t.urlParam;
+  let r = await send(params, withButton);
+  if (!r.ok) {
+    // Meta's approved version may not match the bot's yet (an edit still in review, or not made):
+    // fewer {{n}} values, or no link button. Retry the way Meta has it; only the final try is logged.
+    const { metaTemplateShape } = await import("./templates");
+    const shape = await metaTemplateShape(t.name, t.lang).catch(() => null);
+    if (shape) {
+      const fitted = params.slice(0, shape.params);
+      const button = withButton && shape.urlButton;
+      if (fitted.length !== params.length || button !== withButton) {
+        params = fitted;
+        withButton = button;
+        r = await send(params, withButton);
+      }
+    } else if (withButton) {
+      withButton = false;
+      r = await send(params, withButton);
+    }
+  }
+  await logOut(to, `template:${t.name}`, templateLogText({ ...t, params }, withButton), r);
   return r;
 }
 

@@ -100,4 +100,12 @@ describe("bot messages match the templates", () => {
     expect(templateLink("kuitansi_pembayaran", "en", "https://x.test", r.id)).toEqual({ text: "View rent status", url: "https://x.test/penyewa/P-ABC" });
     expect(templateLink("ringkasan_mingguan", "id", "https://x.test")).toEqual({ text: "Lihat ringkasan", url: "https://x.test/" });
   });
+
+  it("puts the status in the payment notice, and leaves the line out when a value is missing", () => {
+    const four = fillTemplate("info_pembayaran", "id", ["Yoga Pratama (SB7 – Kamar Depan 2)", "$80 (transfer)", "14 Nov 2026", "lunas s/d 15 Nov 2026"]);
+    expect(four).toContain("Tanggal bayar: 14 Nov 2026\nStatus: lunas s/d 15 Nov 2026\n");
+    const three = fillTemplate("info_pembayaran", "id", ["Yoga Pratama (SB7 – Kamar Depan 2)", "$80 (transfer)", "14 Nov 2026"]);
+    expect(three).not.toContain("Status");
+    expect(three).toContain("Tanggal bayar: 14 Nov 2026\n\nPesan otomatis");
+  });
 });

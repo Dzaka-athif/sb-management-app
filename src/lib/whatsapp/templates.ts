@@ -150,6 +150,39 @@ function linkButton(name: string, language: string) {
   };
 }
 
+/** Example values Meta needs for {{n}} that a template didn't have before. */
+const NEW_EXAMPLES: Record<string, Record<number, string>> = {
+  info_pembayaran: { 4: "lunas s/d 15 Nov 2026" },
+};
+
+/**
+ * Submit the bot's text (TEMPLATE_TEXT) for every template whose body on Meta
+ * differs, keeping its buttons. Meta re-reviews each edit and allows about one
+ * edit per template per day.
+ */
+export async function syncTemplateTexts(): Promise<{ name: string; language: string; result: string }[]> {
+  const out: { name: string; language: string; result: string }[] = [];
+  for (const t of await listTemplates()) {
+    if (!textDiffersFromBot(t)) continue;
+    const ours = TEMPLATE_TEXT[t.name as TemplateName][t.language as Lang]!;
+    const count = Math.max(0, ...[...ours.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
+    const body = (t.components ?? []).find((c) => c.type === "BODY");
+    const old = ((body?.example as { body_text?: string[][] } | undefined)?.body_text?.[0] ?? []).slice(0, count);
+    const example = Array.from({ length: count }, (_, i) => old[i] ?? NEW_EXAMPLES[t.name]?.[i + 1] ?? "contoh");
+    const components = (t.components ?? []).map((c) =>
+      c.type === "BODY" ? { type: "BODY", text: ours, ...(count ? { example: { body_text: [example] } } : {}) } : c,
+    );
+    try {
+      await graph(`/${t.id}`, { method: "POST", body: { components } });
+      out.push({ name: t.name, language: t.language, result: "diubah, menunggu review Meta" });
+    } catch (err) {
+      out.push({ name: t.name, language: t.language, result: `gagal: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  }
+  shapeCache = null;
+  return out;
+}
+
 /** True if the bot's copy of this template's text (TEMPLATE_TEXT) differs from Meta's. */
 export function textDiffersFromBot(t: TemplateInfo): boolean {
   const ours = t.name in TEMPLATE_TEXT ? TEMPLATE_TEXT[t.name as TemplateName][t.language as Lang] : undefined;
@@ -188,6 +221,22 @@ export async function listTemplates(): Promise<TemplateInfo[]> {
     `/${waba}/message_templates?fields=name,language,status,category,rejected_reason,components&limit=200`,
   );
   return d.data;
+}
+
+let shapeCache: { at: number; list: TemplateInfo[] } | null = null;
+
+/**
+ * How Meta's approved version of a template is shaped: how many {{n}} values
+ * its body takes and whether it has a URL button with a value. Cached for 5 minutes.
+ */
+export async function metaTemplateShape(name: string, language: string): Promise<{ params: number; urlButton: boolean } | null> {
+  if (!shapeCache || Date.now() - shapeCache.at > 5 * 60_000) shapeCache = { at: Date.now(), list: await listTemplates() };
+  const t = shapeCache.list.find((x) => x.name === name && x.language === language);
+  if (!t) return null;
+  const body = (t.components ?? []).find((c) => c.type === "BODY")?.text ?? "";
+  const params = Math.max(0, ...[...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
+  const urlButton = (t.components ?? []).some((c) => c.type === "BUTTONS" && (c.buttons ?? []).some((b) => b.type === "URL" && (b.url ?? "").includes("{{1}}")));
+  return { params, urlButton };
 }
 
 /** A template this app defines in code (created with `createMissingTemplates`). */
