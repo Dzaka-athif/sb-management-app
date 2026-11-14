@@ -832,7 +832,7 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
       const s = computeStatus(r, snap.payments, today);
       return [`${BADGE[s.status]} *${r.nama}* (${roomLabel(snap, r)})`, ...statusSummaryLines(s), renterLink(r)].join("\n");
     });
-    await sendText(from, blocks.join("\n\n"));
+    await sendText(from, [...blocks, ringkasanLink()].join("\n\n"));
     return;
   }
 
@@ -859,17 +859,20 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
     return `${badge} ${r.nama} (${house}) — ${detail}`;
   });
 
-  await sendText(
-    from,
-    [
-      `*Ringkasan ${formatDate(today)}*`,
-      `Terlambat: ${lateCount} orang, total ${formatMoney(totalOverdue)}`,
-      totalOld > 0 ? `Tunggakan lama: ${formatMoney(totalOld)}` : "",
-      "",
-      ...lines,
-      "",
-      env.publicBaseUrl,
-    ]
-      .filter((l, i, arr) => l !== "" || (i > 0 && arr[i - 1] !== "")).join("\n").slice(0, 4000),
-  );
+  const body = [
+    `*Ringkasan ${formatDate(today)}*`,
+    `Terlambat: ${lateCount} orang, total ${formatMoney(totalOverdue)}`,
+    totalOld > 0 ? `Tunggakan lama: ${formatMoney(totalOld)}` : "",
+    "",
+    ...lines,
+  ]
+    .filter((l, i, arr) => l !== "" || (i > 0 && arr[i - 1] !== ""))
+    .join("\n");
+  // Trim the list, never the link, if the message gets too long for WhatsApp.
+  const footer = `\n\n${ringkasanLink()}`;
+  await sendText(from, body.slice(0, 4000 - footer.length) + footer);
+}
+
+function ringkasanLink(): string {
+  return `🔗 Ringkasan lengkap: ${env.publicBaseUrl}`;
 }
