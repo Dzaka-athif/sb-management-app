@@ -70,10 +70,12 @@ export function buildOverview(snap: Snapshot, today: DateStr) {
     };
   });
 
-  const order: Record<DisplayStatus, number> = { terlambat: 0, menunggu: 1, lunas: 2, keluar: 3 };
+  // Moved-out renters who still owe sit after the late/pending ones, before the paid-up ones.
+  const order = (r: PublicRenterRow) =>
+    r.status === "keluar" ? (r.overdue > 0 || r.oldDebt > 0 ? 1.5 : 3) : { terlambat: 0, menunggu: 1, lunas: 2 }[r.status];
   rows.sort(
     (a, b) =>
-      order[a.status] - order[b.status] ||
+      order(a) - order(b) ||
       b.overdue - a.overdue ||
       a.rumah.localeCompare(b.rumah) ||
       a.nama.localeCompare(b.nama),

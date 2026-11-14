@@ -28,6 +28,11 @@ const AVATAR: Record<DisplayStatus, string> = {
   keluar: "bg-out-soft text-out-ink",
 };
 
+/** Moved-out renters stay in the default list while they still owe rent or old debt. */
+function owesMoney(r: PublicRenterRow) {
+  return r.overdue > 0 || r.oldDebt > 0;
+}
+
 function initials(name: string) {
   const parts = name.replace(/[()]/g, " ").split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
@@ -70,10 +75,11 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
     return rows.filter(
       (r) =>
         (house === "Semua" || r.rumah === house) &&
-        (status === "semua" ? r.status !== "keluar" || q !== "" : r.status === status) &&
+        (status === "semua" ? r.status !== "keluar" || owesMoney(r) || q !== "" : r.status === status) &&
         (!q || r.nama.toLowerCase().includes(q)),
     );
   }, [rows, house, status, query]);
+  const hiddenOut = rows.some((r) => r.status === "keluar" && !owesMoney(r));
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-white">
@@ -191,9 +197,9 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
           </table>
         </>
       )}
-      {status === "semua" && !query ? (
+      {status === "semua" && !query && hiddenOut ? (
         <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
-          Penyewa yang sudah keluar disembunyikan. Pilih status “Keluar” untuk melihatnya.
+          Penyewa yang sudah keluar dan sudah lunas disembunyikan. Pilih status “Keluar” untuk melihat semuanya.
         </p>
       ) : null}
     </div>

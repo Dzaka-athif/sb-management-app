@@ -28,7 +28,8 @@ async function Overview() {
   const today = todaySydney();
   const { rows, summaries } = buildOverview(snap, today);
   const [all, ...houses] = summaries;
-  const late = rows.filter((r) => r.status !== "keluar" && r.overdue > 0);
+  // Everyone counted in "Belum dibayar", including moved-out renters who still owe.
+  const late = rows.filter((r) => r.overdue > 0);
   const oldDebtTotal = rows.reduce((sum, r) => sum + r.oldDebt, 0);
 
   return (
@@ -43,8 +44,10 @@ async function Overview() {
             tone={all.totalOverdue > 0 ? "late" : "ok"}
             note={
               [
-                all.lateCount > 0
-                  ? `${all.lateCount} penyewa: ${late.map((r) => r.nama.split(" ")[0]).join(", ")}`
+                late.length > 0
+                  ? `${late.length} penyewa: ${late
+                      .map((r) => r.nama.split(" ")[0] + (r.status === "keluar" ? " (keluar)" : ""))
+                      .join(", ")}`
                   : oldDebtTotal > 0
                     ? "Tidak ada tunggakan baru"
                     : "Alhamdulillah, semua lunas",
