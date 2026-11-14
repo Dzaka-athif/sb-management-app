@@ -12,7 +12,15 @@ import { readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { roomLabel } from "@/lib/view";
-import { cancelPaymentAction, moveOutAction, resendReceiptAction, sendReminderAction, setPaymentPurposeAction } from "../../actions";
+import { env } from "@/lib/env";
+import {
+  cancelPaymentAction,
+  moveOutAction,
+  resendReceiptAction,
+  sendPaymentInfoAction,
+  sendReminderAction,
+  setPaymentPurposeAction,
+} from "../../actions";
 import { RenterForm } from "../RenterForm";
 
 export const metadata = { title: "Ubah penyewa" };
@@ -130,6 +138,25 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
                       confirmText={`Kirim ulang kuitansi ${formatMoney(p.jumlah)} ke ${renter.nama} (dengan data terbaru), dan pemberitahuannya ke pengurus?`}
                     >
                       <input type="hidden" name="id" value={p.id} />
+                    </ActionForm>
+                  ) : null}
+                  {env.paymentNotifyContacts.length && p.catatan.indexOf("bagian tunggakan lama dari ") !== 0 ? (
+                    <ActionForm
+                      action={sendPaymentInfoAction}
+                      submitLabel="Kirim info ke pengurus"
+                      pendingLabel="Mengirim…"
+                      variant="secondary"
+                      confirmText={`Kirim info pembayaran ${formatMoney(p.jumlah)} (${renter.nama}) ke nomor yang dicentang? Penyewa tidak dikirimi apa-apa.`}
+                    >
+                      <input type="hidden" name="id" value={p.id} />
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        {env.paymentNotifyContacts.map((c) => (
+                          <label key={c.phone} className="inline-flex items-center gap-1.5">
+                            <input type="checkbox" name="phone" value={c.phone} defaultChecked className="size-4 accent-brand" />
+                            {c.name || `+${c.phone}`}
+                          </label>
+                        ))}
+                      </span>
                     </ActionForm>
                   ) : null}
                   <ActionForm

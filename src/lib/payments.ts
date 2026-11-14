@@ -87,6 +87,20 @@ export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
  * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
  * confirmed. Never throws: a failed notice must not undo an approval.
  */
+/** The "Pembayaran diterima" notice: same words as the info_pembayaran template. */
+function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: Payment) {
+  const room = rooms.find((r) => r.id === renter.kamar_id);
+  const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
+  const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
+  const params = [who, how, formatDate(payment.tanggal_bayar)];
+  const name = env.waTemplates.paymentInfo;
+  return {
+    body: fillTemplate("info_pembayaran", "id", params),
+    fallback: name ? { name, lang: "id" as const, params, urlParam: renter.id } : null,
+    link: templateLink("info_pembayaran", "id", env.publicBaseUrl, renter.id),
+  };
+}
+
 async function notifyPaymentWatchers(
   renter: Renter,
   rooms: Room[],
@@ -101,22 +115,32 @@ async function notifyPaymentWatchers(
     ? [...new Set([...env.paymentNotifyPhones, ...env.adminPhones])]
     : env.paymentNotifyPhones.filter((p) => !env.adminPhones.includes(p));
   if (!phones.length) return;
-  const room = rooms.find((r) => r.id === renter.kamar_id);
-  const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
-  const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
-  // Same words as the info_pembayaran template (with a note when it corrects an earlier one).
-  const params = [who, how, formatDate(payment.tanggal_bayar)];
-  const body = fillTemplate("info_pembayaran", "id", params);
-  const text = opts.updated ? `_Diperbarui: menggantikan pemberitahuan sebelumnya._\n\n${body}` : body;
-  const name = env.waTemplates.paymentInfo;
-  const link = templateLink("info_pembayaran", "id", env.publicBaseUrl, renter.id);
+  const n = paymentNotice(renter, rooms, amount, payment);
+  const text = opts.updated ? `_Diperbarui: menggantikan pemberitahuan sebelumnya._\n\n${n.body}` : n.body;
   await Promise.all(
-    phones.map((p) =>
-      sendNotice(p, text, name ? { name, lang: "id", params, urlParam: renter.id } : null, link).catch((err) =>
-        console.error("payment notice failed", p, err),
-      ),
-    ),
+    phones.map((p) => sendNotice(p, text, n.fallback, n.link).catch((err) => console.error("payment notice failed", p, err))),
   );
+}
+
+/**
+ * Send the "Pembayaran diterima" notice for one approved payment to chosen
+ * notify-only numbers, e.g. one they missed. Nothing goes to the renter.
+ */
+export async function sendPaymentInfo(paymentId: string, phones: string[]): Promise<{ renter: Renter; sent: { phone: string; ok: boolean }[] }> {
+  const allowed = phones.filter((p) => env.paymentNotifyPhones.includes(p));
+  if (!allowed.length) throw new Error("Pilih minimal satu nomor pemberitahuan");
+  const snap = await readSnapshot();
+  const payment = snap.payments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (payment.status !== "disetujui") throw new Error(`Pembayaran ${payment.status}`);
+  const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
+  if (!renter) throw new Error("Penyewa tidak ditemukan");
+  const oldDebtPayment = snap.payments.find((p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${payment.id}`);
+  const n = paymentNotice(renter, snap.rooms, payment.jumlah + (oldDebtPayment?.jumlah ?? 0), payment);
+  const sent = await Promise.all(
+    allowed.map(async (phone) => ({ phone, ok: (await sendNotice(phone, n.body, n.fallback, n.link)).ok })),
+  );
+  return { renter, sent };
 }
 
 async function refreshRekap() {

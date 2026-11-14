@@ -17,7 +17,8 @@ import {
 } from "@/lib/db/store";
 import { isDateStr, nextMondayOnOrAfter, todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
-import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNotices, setPaymentPurpose } from "@/lib/payments";
+import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNotices, sendPaymentInfo, setPaymentPurpose } from "@/lib/payments";
+import { env } from "@/lib/env";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob, sendReminderNow } from "@/lib/reminders";
@@ -179,6 +180,24 @@ export async function resendReceiptAction(_prev: ActionState, formData: FormData
     return r.receiptSent
       ? done(`Kuitansi baru terkirim ke ${r.renter.nama}; pemberitahuan dikirim ulang ke pengurus.`)
       : fail(`Kuitansi ke ${r.renter.nama} tidak terkirim${r.renter.no_wa ? "" : " (tidak ada nomor WA)"}.`);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+/** Send one payment's "Pembayaran diterima" notice to the ticked notify-only numbers. */
+export async function sendPaymentInfoAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const phones = formData.getAll("phone").map(String);
+    const r = await sendPaymentInfo(String(formData.get("id") ?? ""), phones);
+    const name = (p: string) => env.contactNames.get(p) ?? `+${p}`;
+    const ok = r.sent.filter((x) => x.ok).map((x) => name(x.phone));
+    const bad = r.sent.filter((x) => !x.ok).map((x) => name(x.phone));
+    invalidateFromAction();
+    return bad.length
+      ? fail(`Gagal ke ${bad.join(", ")}${ok.length ? `; terkirim ke ${ok.join(", ")}` : ""}.`)
+      : done(`Info pembayaran ${r.renter.nama} terkirim ke ${ok.join(", ")}.`);
   } catch (err) {
     return fail(errorMessage(err));
   }
