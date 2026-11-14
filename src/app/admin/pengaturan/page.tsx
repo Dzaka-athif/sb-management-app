@@ -6,7 +6,7 @@ import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
-import { APP_TEMPLATES, listTemplates, type TemplateInfo } from "@/lib/whatsapp/templates";
+import { APP_TEMPLATES, listTemplates, templateText, type TemplateInfo } from "@/lib/whatsapp/templates";
 import { createTemplatesAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
@@ -192,7 +192,15 @@ async function Templates() {
       ) : (
         <ul className="divide-y divide-line">
           {used.map((u) => {
+            // Text from Meta; an app-defined template not created yet shows the text it will be submitted with.
             const def = APP_TEMPLATES.find((a) => a.name === u.name);
+            const texts = u.languages
+              .map((lang) => {
+                const t = find(u.name, lang);
+                const text = t ? templateText(t) : def?.language === lang ? def.body : "";
+                return { lang, text };
+              })
+              .filter((x) => x.text);
             return (
               <li key={u.name} className="px-4 py-3.5 sm:px-6">
                 <div className="font-semibold break-words">{u.name}</div>
@@ -211,10 +219,17 @@ async function Templates() {
                     );
                   })}
                 </div>
-                {def ? (
+                {texts.length ? (
                   <details className="mt-2 text-sm">
                     <summary className="cursor-pointer text-muted">Lihat isi template</summary>
-                    <p className="mt-1 rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{def.body}</p>
+                    <div className="mt-1 space-y-2">
+                      {texts.map(({ lang, text }) => (
+                        <div key={lang}>
+                          {texts.length > 1 ? <div className="text-xs font-medium uppercase text-muted">{lang}</div> : null}
+                          <p className="rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
+                        </div>
+                      ))}
+                    </div>
                   </details>
                 ) : null}
               </li>

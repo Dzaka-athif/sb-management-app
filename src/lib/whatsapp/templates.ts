@@ -97,12 +97,21 @@ export interface TemplateInfo {
   status: string;
   category: string;
   rejected_reason?: string;
+  components?: { type: string; text?: string; format?: string }[];
+}
+
+/** The template's text as Meta has it (header, body and footer). */
+export function templateText(t: TemplateInfo): string {
+  return (t.components ?? [])
+    .filter((c) => c.text && ["HEADER", "BODY", "FOOTER"].includes(c.type))
+    .map((c) => c.text)
+    .join("\n\n");
 }
 
 export async function listTemplates(): Promise<TemplateInfo[]> {
   const waba = await businessAccountId();
   const d = await graph<{ data: TemplateInfo[] }>(
-    `/${waba}/message_templates?fields=name,language,status,category,rejected_reason&limit=200`,
+    `/${waba}/message_templates?fields=name,language,status,category,rejected_reason,components&limit=200`,
   );
   return d.data;
 }
