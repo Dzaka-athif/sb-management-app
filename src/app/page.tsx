@@ -37,7 +37,7 @@ async function Overview() {
       <PageTitle sub={`Per ${formatDateLong(today)} · ketuk nama untuk melihat detail`}>Status sewa</PageTitle>
       <div className="space-y-8">
         {/* One summary card (after Mercury's account summary), cells split by hairlines. */}
-        <Panel className="grid grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
+        <Panel className="grid auto-rows-fr grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
           <Summary
             label="Belum dibayar"
             value={formatMoney(unpaidTotal)}
