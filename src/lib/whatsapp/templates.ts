@@ -1,4 +1,5 @@
 import "server-only";
+import { getBotSession, setBotSession } from "../db/store";
 import { env } from "../env";
 
 /**
@@ -26,13 +27,31 @@ async function graph<T>(path: string, init?: { method?: string; body?: unknown }
   return data;
 }
 
+/** Where the account id seen in Meta's webhooks is kept (SesiBot tab). */
+const WABA_KEY = "meta#waba";
+const TEN_YEARS_MINUTES = 10 * 365 * 24 * 60;
+let rememberedWaba = "";
+
 /**
- * The WhatsApp Business Account id: WA_BUSINESS_ACCOUNT_ID, else read from the
- * token's grants, else from the businesses the token can see.
+ * Every Meta webhook carries the WhatsApp Business Account id as `entry.id`.
+ * Keep it, since the token alone doesn't reveal it.
+ */
+export async function rememberBusinessAccountId(id: string): Promise<void> {
+  if (!/^\d+$/.test(id) || id === rememberedWaba) return;
+  const saved = await getBotSession<{ id: string }>(WABA_KEY);
+  if (saved?.id !== id) await setBotSession(WABA_KEY, { id }, TEN_YEARS_MINUTES);
+  rememberedWaba = id;
+}
+
+/**
+ * The WhatsApp Business Account id: WA_BUSINESS_ACCOUNT_ID, else the one seen
+ * in Meta's webhooks, else read from the token's grants or businesses.
  */
 export async function businessAccountId(): Promise<string> {
   if (process.env.WA_BUSINESS_ACCOUNT_ID) return process.env.WA_BUSINESS_ACCOUNT_ID;
-  const tried: string[] = [];
+  const saved = await getBotSession<{ id: string }>(WABA_KEY);
+  if (saved?.id) return saved.id;
+  const tried: string[] = ["no webhook seen yet"];
 
   try {
     const d = await graph<{ data?: { app_id?: string; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(

@@ -4,6 +4,7 @@ import { addWaLog, updateWaDelivery, waMessageSeen } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { alertFailedSend, describeIncoming, handleIncoming, type IncomingMessage } from "@/lib/whatsapp/handler";
 import { verifySignature } from "@/lib/whatsapp/signature";
+import { rememberBusinessAccountId } from "@/lib/whatsapp/templates";
 
 /** Screenshot → AI → Sheet work runs after the response; allow time for it. */
 export const maxDuration = 60;
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
 interface WebhookBody {
   object?: string;
   entry?: {
+    /** The WhatsApp Business Account id. */
+    id?: string;
     changes?: {
       field?: string;
       value?: {
@@ -65,6 +68,11 @@ export async function POST(request: Request) {
       for (const m of change.value?.messages ?? []) if (m?.id && m?.from) messages.push(m);
       for (const s of change.value?.statuses ?? []) if (s?.id && s?.status) statuses.push(s);
     }
+  }
+
+  const wabaId = body.entry?.[0]?.id;
+  if (wabaId) {
+    after(() => rememberBusinessAccountId(wabaId).catch((err) => console.error("WhatsApp: could not keep account id", err)));
   }
 
   if (statuses.length) {
