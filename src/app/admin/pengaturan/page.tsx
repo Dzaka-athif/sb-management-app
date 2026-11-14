@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { AutoRefresh } from "@/components/AutoRefresh";
+import { SyncControls } from "@/components/AutoRefresh";
 import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -154,10 +154,12 @@ async function Templates() {
     <div className="border-b border-line px-4 py-4 sm:px-6">
       <h2 className="text-lg font-semibold">Template WhatsApp</h2>
       <p className="mt-0.5 text-[0.95rem] text-muted">
-        Dikirim bila penerima belum membalas bot dalam 24 jam. Status langsung dari Meta, diperbarui tiap menit
-        (terakhir {new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}).
+        Dikirim bila penerima belum membalas bot dalam 24 jam. Status langsung dari Meta (terakhir diperiksa{" "}
+        {new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "medium" })}).
       </p>
-      <AutoRefresh seconds={60} />
+      <div className="mt-3">
+        <SyncControls seconds={60} storageKey="sb.templates.autoSync" />
+      </div>
     </div>
   );
   if (!env.waEnabled) {
