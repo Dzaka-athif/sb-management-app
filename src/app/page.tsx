@@ -28,13 +28,9 @@ async function Overview() {
   const today = todaySydney();
   const { rows, summaries } = buildOverview(snap, today);
   const [all, ...houses] = summaries;
-  // Everyone counted in "Belum dibayar", including moved-out renters who still owe.
-  const late = rows.filter((r) => r.overdue > 0);
-  const withOldDebt = rows.filter((r) => r.oldDebt > 0);
+  // "Belum dibayar" counts everyone, including moved-out renters who still owe.
   const oldDebtTotal = rows.reduce((sum, r) => sum + r.oldDebt, 0);
   const unpaidTotal = Math.round((all.totalOverdue + oldDebtTotal) * 100) / 100;
-  const names = (list: typeof rows) =>
-    list.length ? ` · ${list.map((r) => r.nama.split(" ")[0] + (r.status === "keluar" ? " (keluar)" : "")).join(", ")}` : "";
 
   return (
     <>
@@ -49,14 +45,8 @@ async function Overview() {
             note={
               unpaidTotal > 0 ? (
                 <>
-                  <div>
-                    Tunggakan baru <span className="tabular font-medium text-ink-2">{formatMoney(all.totalOverdue)}</span>
-                    {names(late)}
-                  </div>
-                  <div>
-                    Tunggakan lama <span className="tabular font-medium text-ink-2">{formatMoney(oldDebtTotal)}</span>
-                    {names(withOldDebt)}
-                  </div>
+                  <span className="whitespace-nowrap">Baru {formatMoney(all.totalOverdue)}</span> ·{" "}
+                  <span className="whitespace-nowrap">Lama {formatMoney(oldDebtTotal)}</span>
                 </>
               ) : (
                 "Alhamdulillah, semua lunas"
