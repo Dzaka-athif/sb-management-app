@@ -6,7 +6,7 @@ import { readReminderLogs, readSnapshot, readWaLogs } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { WaLog } from "@/lib/types";
-import { deliveryOf, groupWaLogs, type WaThread } from "@/lib/wa-log-view";
+import { deliveryOf, displayText, groupWaLogs, type WaThread } from "@/lib/wa-log-view";
 
 export const metadata = { title: "Log" };
 
@@ -109,7 +109,7 @@ function Thread({ thread: t }: { thread: WaThread }) {
           </span>
           <span className="block truncate text-sm text-muted">
             +{t.phone} · {last && last.arah === "keluar" ? <Ticks m={last} compact /> : null}
-            {last ? `${last.arah === "masuk" ? "" : "Bot: "}${last.isi.replace(/\s+/g, " ")}` : ""}
+            {last ? `${last.arah === "masuk" ? "" : "Bot: "}${displayText(last).replace(/\s+/g, " ")}` : ""}
           </span>
         </span>
         <span className="shrink-0 text-right text-sm text-muted">
@@ -141,7 +141,7 @@ function Bubble({ m }: { m: WaLog }) {
           m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-brand-soft ring-brand/15"
         }`}
       >
-        <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{m.isi}</div>
+        <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{displayText(m)}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted">
           <span>
             {incoming ? "Masuk" : "Bot"}

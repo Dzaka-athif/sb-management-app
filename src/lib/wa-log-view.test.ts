@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WaLog } from "./types";
-import { deliveryCells, deliveryOf, groupWaLogs } from "./wa-log-view";
+import { displayText, deliveryCells, deliveryOf, groupWaLogs } from "./wa-log-view";
 
 function log(no_wa: string, dibuat_pada: string, overrides: Partial<WaLog> = {}): WaLog {
   return {
@@ -92,5 +92,24 @@ describe("delivery ticks", () => {
     expect(failed.status).toBe("error");
     expect(failed.catatan).toBe("131026 Message undeliverable");
     expect(deliveryOf(failed)?.state).toBe("failed");
+  });
+});
+
+describe("displayText", () => {
+  const out = (o: Partial<WaLog> = {}) => log("61400000001", "2026-11-14T07:22:00Z", { arah: "keluar", ...o });
+  it("fills old template rows that only kept the values", () => {
+    const m = { ...out(), jenis: "template:info_pembayaran", isi: "Yoga Pratama (SB7 – Kamar Depan 2) | $80 (transfer) | 14 Nov 2026" };
+    expect(displayText(m)).toBe(
+      "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: Yoga Pratama (SB7 – Kamar Depan 2)\nJumlah: $80 (transfer)\nTanggal bayar: 14 Nov 2026\n\nPesan otomatis dari sistem Rumah Sabilillah.",
+    );
+  });
+  it("leaves normal and already-filled rows alone", () => {
+    expect(displayText({ ...out(), jenis: "text", isi: "a | b" })).toBe("a | b");
+    const filled = { ...out(), jenis: "template:info_pembayaran", isi: "Pembayaran sewa telah diterima.\n\nPenyewa: X" };
+    expect(displayText(filled)).toBe(filled.isi);
+  });
+  it("uses English for English values", () => {
+    const m = { ...out(), jenis: "template:kuitansi_pembayaran", isi: "Brother Omar | $80 (transfer) | 14 Nov 2026 | paid up to 15 Nov 2026" };
+    expect(displayText(m)).toContain("Your payment of $80 (transfer) was received on 14 Nov 2026.");
   });
 });

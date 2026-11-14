@@ -1,5 +1,18 @@
+import { fillTemplate, TEMPLATE_TEXT, type TemplateName } from "./messages";
 import { normalizePhone } from "./phone";
 import type { Renter, WaDelivery, WaLog } from "./types";
+
+/**
+ * The message text as the recipient saw it. Template rows logged before
+ * 14 Nov 2026 only kept the values ("a | b | c"); fill them into the template.
+ */
+export function displayText(m: WaLog): string {
+  const name = m.jenis.startsWith("template:") ? m.jenis.slice("template:".length) : "";
+  if (!(name in TEMPLATE_TEXT) || m.isi.includes("\n")) return m.isi;
+  const params = m.isi.split(" | ");
+  const english = /\b(Brother|Sister|paid|arrears|overdue|earlier)\b/.test(m.isi) && !!TEMPLATE_TEXT[name as TemplateName].en;
+  return fillTemplate(name as TemplateName, english ? "en" : "id", params);
+}
 
 /**
  * The tick to show for a bot message: the furthest state Meta reported.

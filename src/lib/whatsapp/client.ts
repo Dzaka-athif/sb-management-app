@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "../env";
 import { addWaLog, lastIncomingAt } from "../db/store";
+import { fillTemplate, TEMPLATE_LINKS, TEMPLATE_TEXT, templateLink, type TemplateName } from "../messages";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
 
@@ -67,6 +68,16 @@ function templateParam(text: string): string {
   return text.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 1000) || "-";
 }
 
+/** What the recipient sees, for the WA log: the filled template text and its button. */
+function templateLogText(t: TemplateFallback, withButton: boolean): string {
+  if (!(t.name in TEMPLATE_TEXT)) return t.params.join(" | ");
+  const name = t.name as TemplateName;
+  const text = fillTemplate(name, t.lang, t.params);
+  const link = templateLink(name, t.lang, env.publicBaseUrl, t.urlParam);
+  const hasButton = name in TEMPLATE_LINKS && (withButton || !TEMPLATE_LINKS[name].path.includes("{{1}}"));
+  return link && hasButton ? `${text} [${link.text} → ${link.url}]` : text;
+}
+
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
   const send = async (withButton: boolean) => {
@@ -78,7 +89,7 @@ export async function sendTemplate(to: string, t: TemplateFallback): Promise<Sen
       components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.urlParam }] });
     }
     const r = await post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
-    await logOut(to, `template:${t.name}`, t.params.join(" | "), r);
+    await logOut(to, `template:${t.name}`, templateLogText(t, withButton), r);
     return r;
   };
   const r = await send(true);
