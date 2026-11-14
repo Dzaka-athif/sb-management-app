@@ -1,0 +1,119 @@
+import "server-only";
+import { env } from "../env";
+
+/**
+ * Managing message templates through Meta's API (instead of WhatsApp
+ * Manager). Uses the same access token the bot sends with.
+ */
+
+const GRAPH = "https://graph.facebook.com/v23.0";
+
+interface GraphError {
+  error?: { message?: string; error_user_title?: string; error_user_msg?: string };
+}
+
+async function graph<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const res = await fetch(`${GRAPH}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Bearer ${env.waAccessToken}`, "Content-Type": "application/json" },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & GraphError;
+  if (!res.ok) {
+    const e = data.error;
+    throw new Error([e?.error_user_title, e?.error_user_msg ?? e?.message].filter(Boolean).join(": ") || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+/** The WhatsApp Business Account id: WA_BUSINESS_ACCOUNT_ID, else read from the token's grants. */
+export async function businessAccountId(): Promise<string> {
+  if (process.env.WA_BUSINESS_ACCOUNT_ID) return process.env.WA_BUSINESS_ACCOUNT_ID;
+  const d = await graph<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+    `/debug_token?input_token=${encodeURIComponent(env.waAccessToken)}`,
+  );
+  const scopes = d.data?.granular_scopes ?? [];
+  const id =
+    scopes.find((s) => s.scope === "whatsapp_business_management")?.target_ids?.[0] ??
+    scopes.find((s) => s.scope === "whatsapp_business_messaging")?.target_ids?.[0];
+  if (!id) throw new Error("WhatsApp Business Account id not found in the token; set WA_BUSINESS_ACCOUNT_ID");
+  return id;
+}
+
+export interface TemplateInfo {
+  name: string;
+  language: string;
+  status: string;
+  category: string;
+  rejected_reason?: string;
+}
+
+export async function listTemplates(): Promise<TemplateInfo[]> {
+  const waba = await businessAccountId();
+  const d = await graph<{ data: TemplateInfo[] }>(
+    `/${waba}/message_templates?fields=name,language,status,category,rejected_reason&limit=200`,
+  );
+  return d.data;
+}
+
+/** A template this app defines in code (created with `createMissingTemplates`). */
+interface TemplateDef {
+  name: string;
+  language: "id" | "en";
+  category: "UTILITY";
+  body: string;
+  example: string[];
+}
+
+/**
+ * Templates defined here can be created from the app. The older ones
+ * (pengingat_sewa, kuitansi_pembayaran, notifikasi_admin, info_pembayaran)
+ * were made in WhatsApp Manager. Keep {{n}} in sync with the code that fills them.
+ */
+export const APP_TEMPLATES: TemplateDef[] = [
+  {
+    // Filled by adminDigestTemplateParams (src/lib/reminders-plan.ts).
+    name: "ringkasan_mingguan",
+    language: "id",
+    category: "UTILITY",
+    body: [
+      "Assalamualaikum wr wb. Ringkasan mingguan sewa Rumah Sabilillah, {{1}}.",
+      "",
+      "Penyewa dengan tunggakan: {{2}}",
+      "Total tunggakan: {{3}}",
+      "Menunggu verifikasi: {{4}}",
+      "",
+      "Balas *status* untuk melihat rincian lengkap.",
+    ].join("\n"),
+    example: ["Senin, 16 Nov 2026", "Yoga (SB7) $80, 1 mgg; Ratna (SB3) $100, 1 mgg", "$180", "tidak ada"],
+  },
+];
+
+/** Submit every app-defined template that doesn't exist yet. Returns what happened per template. */
+export async function createMissingTemplates(): Promise<{ name: string; language: string; result: string }[]> {
+  const waba = await businessAccountId();
+  const existing = await listTemplates();
+  const out: { name: string; language: string; result: string }[] = [];
+  for (const t of APP_TEMPLATES) {
+    const found = existing.find((e) => e.name === t.name && e.language === t.language);
+    if (found) {
+      out.push({ name: t.name, language: t.language, result: `sudah ada (${found.status})` });
+      continue;
+    }
+    try {
+      const r = await graph<{ id: string; status: string; category: string }>(`/${waba}/message_templates`, {
+        method: "POST",
+        body: {
+          name: t.name,
+          language: t.language,
+          category: t.category,
+          components: [{ type: "BODY", text: t.body, example: { body_text: [t.example] } }],
+        },
+      });
+      out.push({ name: t.name, language: t.language, result: `dikirim (${r.status}, ${r.category})` });
+    } catch (err) {
+      out.push({ name: t.name, language: t.language, result: `gagal: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  }
+  return out;
+}

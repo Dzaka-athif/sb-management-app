@@ -84,23 +84,31 @@ export function isDigestDay(today: DateStr): boolean {
   return (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7 === 0; // Monday
 }
 
-/** Monday admin digest (Q2): late renters and pending approvals. */
-export function adminDigestText(snapshot: Snapshot, today: DateStr, adminUrl: string): string {
+/** What the Monday admin digest reports: late renters and pending approvals. */
+function digestData(snapshot: Snapshot, today: DateStr) {
   const roomsById = new Map(snapshot.rooms.map((r) => [r.id, r]));
   const late = snapshot.renters
     .map((renter) => ({ renter, status: computeStatus(renter, snapshot.payments, today) }))
     .filter((x) => x.status.overdue > 0)
-    .sort((a, b) => Number(a.status.movedOut) - Number(b.status.movedOut) || b.status.overdue - a.status.overdue);
-
+    .sort((a, b) => Number(a.status.movedOut) - Number(b.status.movedOut) || b.status.overdue - a.status.overdue)
+    .map((x) => ({ ...x, house: roomsById.get(x.renter.kamar_id)?.rumah ?? "-" }));
   const pending = snapshot.payments.filter((p) => p.status === "menunggu");
-  const pendingTotal = pending.reduce((s, p) => s + p.jumlah, 0);
-  const totalOverdue = late.reduce((s, x) => s + x.status.overdue, 0);
+  return {
+    late,
+    pending,
+    pendingTotal: pending.reduce((s, p) => s + p.jumlah, 0),
+    totalOverdue: late.reduce((s, x) => s + x.status.overdue, 0),
+  };
+}
+
+/** Monday admin digest (Q2): late renters and pending approvals. */
+export function adminDigestText(snapshot: Snapshot, today: DateStr, adminUrl: string): string {
+  const { late, pending, pendingTotal, totalOverdue } = digestData(snapshot, today);
 
   const lines = [`Ringkasan mingguan — ${formatDateLong(today)}`, ""];
   if (late.length) {
     lines.push(`Penyewa dengan tunggakan (${late.length}):`);
-    for (const { renter, status } of late) {
-      const house = roomsById.get(renter.kamar_id)?.rumah ?? "-";
+    for (const { renter, status, house } of late) {
       const tags = [status.movedOut ? "keluar" : "", status.pendingCount > 0 ? "menunggu verifikasi" : ""]
         .filter(Boolean)
         .join(", ");
@@ -121,4 +129,26 @@ export function adminDigestText(snapshot: Snapshot, today: DateStr, adminUrl: st
   lines.push(`Detail: ${adminUrl}`);
   lines.push(SIGNATURE);
   return lines.join("\n");
+}
+
+/**
+ * Values for the `ringkasan_mingguan` template (sent when the admin's 24-hour
+ * window is closed): {{1}} date, {{2}} late renters, {{3}} total, {{4}} pending.
+ */
+export function adminDigestTemplateParams(snapshot: Snapshot, today: DateStr): string[] {
+  const { late, pending, pendingTotal, totalOverdue } = digestData(snapshot, today);
+  const lateList = late.length
+    ? late
+        .map(
+          ({ renter, status, house }) =>
+            `${renter.nama} (${house}${status.movedOut ? ", keluar" : ""}) ${formatMoney(status.overdue)}, ${status.overdueWeeks} mgg`,
+        )
+        .join("; ")
+    : "tidak ada";
+  return [
+    formatDateLong(today),
+    lateList,
+    formatMoney(totalOverdue),
+    pending.length ? `${pending.length} pembayaran (${formatMoney(pendingTotal)})` : "tidak ada",
+  ];
 }

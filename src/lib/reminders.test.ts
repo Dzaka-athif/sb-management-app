@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminDigestText, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
+import { adminDigestTemplateParams, adminDigestText, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
 import { fxPayment, fxRenter, fxRoom, fxSnapshot } from "./test-fixtures";
 import type { ReminderLog } from "./types";
 
@@ -133,5 +133,24 @@ describe("admin digest", () => {
     expect(text).toContain("Ahmad Fauzi");
     const none = adminDigestText(fxSnapshot({ renters: [fxRenter()] }), "2026-11-09", "x");
     expect(none).toContain("tidak ada penyewa yang terlambat");
+  });
+
+  it("fills the ringkasan_mingguan template on one line per value", () => {
+    const snap = fxSnapshot({
+      rooms: [fxRoom()],
+      renters: [fxRenter(), fxRenter({ id: "P2", nama: "Siti Rahmawati", sapaan: "Ibu" })],
+      payments: [fxPayment("P2", 80, "2026-11-15"), fxPayment("P2", 50, "2026-11-23", { status: "menunggu" })],
+    });
+    const params = adminDigestTemplateParams(snap, "2026-11-23");
+    expect(params).toHaveLength(4);
+    expect(params[1]).toBe("Ahmad Fauzi (SB7) $160, 2 mgg; Siti Rahmawati (SB7) $80, 1 mgg");
+    expect(params[2]).toBe("$240");
+    expect(params[3]).toBe("1 pembayaran ($50)");
+    expect(params.some((p) => p.includes("\n"))).toBe(false);
+    expect(adminDigestTemplateParams(fxSnapshot({ renters: [fxRenter()] }), "2026-11-09").slice(1)).toEqual([
+      "tidak ada",
+      "$0",
+      "tidak ada",
+    ]);
   });
 });

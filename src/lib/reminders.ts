@@ -5,7 +5,7 @@ import { addReminderLog, readReminderLogs, readSnapshot } from "./db/store";
 import { env } from "./env";
 import { formatRange } from "./format";
 import { langOf, reminderTemplateParams, reminderText } from "./messages";
-import { adminDigestText, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
+import { adminDigestTemplateParams, adminDigestText, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
 import type { Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
@@ -62,6 +62,10 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
 
   if (isDigestDay(today) && env.adminPhones.length) {
     const text = adminDigestText(snapshot, today, `${env.publicBaseUrl}/admin`);
+    const digestTemplate = env.waTemplates.adminDigest;
+    const fallback = digestTemplate
+      ? { name: digestTemplate, lang: "id" as const, params: adminDigestTemplateParams(snapshot, today) }
+      : null;
     for (const phone of env.adminPhones) {
       const already = logs.some(
         (l) =>
@@ -75,7 +79,7 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
       let ok = false;
       let error = "";
       try {
-        const r = await sendNotice(phone, text);
+        const r = await sendNotice(phone, text, fallback);
         ok = r.ok;
         error = r.error ?? "";
       } catch (err) {
