@@ -90,22 +90,23 @@ export async function sendTemplate(to: string, t: TemplateFallback): Promise<Sen
     }
     return post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
   };
-  let params = t.params;
-  let withButton = !!t.urlParam;
+  // Shape the send like Meta's approved version (it may lag behind the bot's text while an
+  // edit is in review): as many {{n}} values as it takes, the link value only if it has one.
+  const { metaTemplateShape } = await import("./templates");
+  const fit = async (fresh: boolean) => {
+    const shape = await metaTemplateShape(t.name, t.lang, fresh).catch(() => null);
+    return shape
+      ? { params: t.params.slice(0, shape.params), withButton: !!t.urlParam && shape.urlButton }
+      : { params: t.params, withButton: !!t.urlParam };
+  };
+  let { params, withButton } = await fit(false);
   let r = await send(params, withButton);
   if (!r.ok) {
-    // Meta's approved version may not match the bot's yet (an edit still in review, or not made):
-    // fewer {{n}} values, or no link button. Retry the way Meta has it; only the final try is logged.
-    const { metaTemplateShape } = await import("./templates");
-    const shape = await metaTemplateShape(t.name, t.lang).catch(() => null);
-    if (shape) {
-      const fitted = params.slice(0, shape.params);
-      const button = withButton && shape.urlButton;
-      if (fitted.length !== params.length || button !== withButton) {
-        params = fitted;
-        withButton = button;
-        r = await send(params, withButton);
-      }
+    // Meta may have just approved a newer version: look again and retry once. Only the final try is logged.
+    const again = await fit(true);
+    if (again.params.length !== params.length || again.withButton !== withButton) {
+      ({ params, withButton } = again);
+      r = await send(params, withButton);
     } else if (withButton) {
       withButton = false;
       r = await send(params, withButton);

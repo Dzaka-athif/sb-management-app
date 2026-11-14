@@ -229,8 +229,12 @@ let shapeCache: { at: number; list: TemplateInfo[] } | null = null;
  * How Meta's approved version of a template is shaped: how many {{n}} values
  * its body takes and whether it has a URL button with a value. Cached for 5 minutes.
  */
-export async function metaTemplateShape(name: string, language: string): Promise<{ params: number; urlButton: boolean } | null> {
-  if (!shapeCache || Date.now() - shapeCache.at > 5 * 60_000) shapeCache = { at: Date.now(), list: await listTemplates() };
+export async function metaTemplateShape(
+  name: string,
+  language: string,
+  fresh = false,
+): Promise<{ params: number; urlButton: boolean } | null> {
+  if (fresh || !shapeCache || Date.now() - shapeCache.at > 5 * 60_000) shapeCache = { at: Date.now(), list: await listTemplates() };
   const t = shapeCache.list.find((x) => x.name === name && x.language === language);
   if (!t) return null;
   const body = (t.components ?? []).find((c) => c.type === "BODY")?.text ?? "";
