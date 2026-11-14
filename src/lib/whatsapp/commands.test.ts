@@ -87,6 +87,8 @@ describe("parseModeSwitch", () => {
     expect(parseModeSwitch("  Mode   Penyewa. ")).toBe("penyewa");
     expect(parseModeSwitch("mode tenant")).toBe("penyewa");
     expect(parseModeSwitch("MODE ADMIN")).toBe("admin");
+    expect(parseModeSwitch("mode admin2")).toBe("admin2");
+    expect(parseModeSwitch("Mode Admin 2")).toBe("admin2");
   });
   it("ignores anything else", () => {
     expect(parseModeSwitch("mode")).toBeNull();

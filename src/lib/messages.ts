@@ -449,6 +449,15 @@ export const TEXT = {
   /** Unknown numbers get both languages: we don't know who they are. */
   unknownNumber:
     "Nomor ini belum terdaftar. Silakan hubungi pengurus.\n\nThis number is not registered. Please contact the management.",
+  /** Notify-only numbers (other pengurus): read-only commands. */
+  notifyIntro:
+    "Assalamualaikum wr wb. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang masuk. Pemeriksaan pembayaran dilakukan oleh admin.",
+  notifyHelp: [
+    "Perintah:",
+    "• *status* — ringkasan semua penyewa",
+    "• *status <nama>* — status satu penyewa (contoh: status Yoga)",
+    "• *bantuan* — daftar perintah",
+  ].join("\n"),
   adminHelp: [
     "Perintah admin:",
     "• *cash <nama> <jumlah>* — catat tunai hari ini (contoh: cash Ahmad 120)",
@@ -457,6 +466,7 @@ export const TEXT = {
     "• *status* — ringkasan semua penyewa",
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",
+    "• *mode admin2* — coba bot seperti nomor pengurus yang hanya menerima pemberitahuan",
     "• *bantuan* — daftar perintah",
   ].join("\n"),
 };

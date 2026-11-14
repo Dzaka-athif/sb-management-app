@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { invalidateFromRoute } from "@/lib/db/cached";
 import { addWaLog, updateWaDelivery, waMessageSeen } from "@/lib/db/store";
 import { env } from "@/lib/env";
-import { describeIncoming, handleIncoming, type IncomingMessage } from "@/lib/whatsapp/handler";
+import { alertFailedSend, describeIncoming, handleIncoming, type IncomingMessage } from "@/lib/whatsapp/handler";
 import { verifySignature } from "@/lib/whatsapp/signature";
 
 /** Screenshot → AI → Sheet work runs after the response; allow time for it. */
@@ -37,6 +37,8 @@ interface WebhookBody {
 interface StatusUpdate {
   id?: string;
   status?: string;
+  /** The number the message was sent to. */
+  recipient_id?: string;
   /** Unix seconds, as a string. */
   timestamp?: string;
   errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
@@ -68,7 +70,14 @@ export async function POST(request: Request) {
   if (statuses.length) {
     after(async () => {
       let changed = false;
-      for (const s of statuses) changed = (await recordStatus(s)) || changed;
+      for (const s of statuses) {
+        changed = (await recordStatus(s)) || changed;
+        if (s.status === "failed" && s.recipient_id) {
+          await alertFailedSend(s.recipient_id, s.id!, errorText(s)).catch((err) =>
+            console.error("WhatsApp: failed-send alert failed", s.id, err),
+          );
+        }
+      }
       if (changed) invalidateFromRoute();
     });
   }
@@ -126,11 +135,15 @@ async function processOne(msg: IncomingMessage) {
  * Store a delivery tick on the outgoing message's log row. The "sent" update
  * can beat the bot's own log write, so a missing row is retried once.
  */
+function errorText(s: StatusUpdate): string {
+  const e = s.errors?.[0];
+  return e ? [e.code, e.title, e.error_data?.details].filter(Boolean).join(" ") : "";
+}
+
 async function recordStatus(s: StatusUpdate): Promise<boolean> {
   const seconds = Number(s.timestamp);
   const at = Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : new Date().toISOString();
-  const e = s.errors?.[0];
-  const error = e ? [e.code, e.title, e.error_data?.details].filter(Boolean).join(" ") : undefined;
+  const error = errorText(s) || undefined;
   try {
     if (await updateWaDelivery(s.id!, s.status!, at, error)) return true;
     await new Promise((r) => setTimeout(r, 4000));

@@ -55,10 +55,14 @@ type RenterSession =
 
 type UnknownSession = { kind: "unknown_notified" };
 
-/** Stored under `<phone>#mode` when an admin number is acting as its renter record. */
-type ModeSession = { mode: "penyewa" };
+/**
+ * Stored under `<phone>#mode` when an admin number is acting as its renter
+ * record ("penyewa") or as a notify-only number ("admin2", to try what the
+ * other pengurus see).
+ */
+type ModeSession = { mode: "penyewa" | "admin2" };
 
-/** How long "mode penyewa" lasts before the number falls back to admin. */
+/** How long "mode penyewa" / "mode admin2" lasts before the number falls back to admin. */
 const RENTER_MODE_MINUTES = 7 * 24 * 60;
 
 function modeKey(phone: string): string {
@@ -81,27 +85,28 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   void markRead(msg.id);
   const from = msg.from;
   if (isAdminPhone(from)) return handleAdminNumber(msg);
-  if (env.paymentNotifyPhones.includes(normalizePhone(from))) {
-    // Notify-only numbers (e.g. other pengurus): they can read the status, but
-    // can't approve payments or run other commands.
-    const text = textOf(msg);
-    const cmd = text ? parseCommand(text, todaySydney()) : null;
-    if (cmd?.type === "status") return adminStatus(from, cmd.name, todaySydney());
-    await sendText(
-      from,
-      [
-        "Assalamualaikum wr wb. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang masuk. Pemeriksaan pembayaran dilakukan oleh admin.",
-        "",
-        "Ketik *status* untuk ringkasan semua penyewa, atau *status <nama>* untuk satu penyewa.",
-      ].join("\n"),
-    );
-    return;
-  }
+  if (env.paymentNotifyPhones.includes(normalizePhone(from))) return handleNotifyOnly(msg);
 
   const snap = await readSnapshot();
   const renter = findRenterByPhone(snap, from);
   if (!renter) return handleUnknown(msg);
   return handleRenter(msg, renter, snap);
+}
+
+/**
+ * Notify-only numbers (other pengurus) can read the status but can't approve
+ * payments or run other commands.
+ */
+async function handleNotifyOnly(msg: IncomingMessage): Promise<void> {
+  const text = textOf(msg);
+  const today = todaySydney();
+  const cmd = text ? parseCommand(text, today) : null;
+  if (cmd?.type === "status") return adminStatus(msg.from, cmd.name, today);
+  if (cmd?.type === "help") {
+    await sendText(msg.from, TEXT.notifyHelp);
+    return;
+  }
+  await sendText(msg.from, `${TEXT.notifyIntro}\n\n${TEXT.notifyHelp}`);
 }
 
 /**
@@ -122,6 +127,20 @@ async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
     await sendText(from, `✅ Mode admin.\n\n${TEXT.adminHelp}`);
     return;
   }
+  if (wanted === "admin2") {
+    await setBotSession(modeKey(from), { mode: "admin2" } satisfies ModeSession, RENTER_MODE_MINUTES);
+    await clearBotSession(from);
+    const who = env.paymentNotifyContacts.map((c) => c.name).filter(Boolean).join(", ");
+    await sendText(
+      from,
+      [
+        `✅ Mode admin2: bot membalas nomor ini seperti nomor pengurus yang hanya menerima pemberitahuan${who ? ` (${who})` : ""}. Tombol di kartu pembayaran tetap berfungsi. Ketik *mode admin* untuk kembali.`,
+        "",
+        TEXT.notifyHelp,
+      ].join("\n"),
+    );
+    return;
+  }
   if (wanted === "penyewa") {
     const renter = findRenterByPhone(await readSnapshot(), from);
     if (!renter) {
@@ -137,6 +156,7 @@ async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
   const isButton = !!(msg.interactive || msg.button);
   if (!isButton) {
     const mode = await getBotSession<ModeSession>(modeKey(from));
+    if (mode?.mode === "admin2") return handleNotifyOnly(msg);
     if (mode?.mode === "penyewa") {
       const snap = await readSnapshot();
       const renter = findRenterByPhone(snap, from);
@@ -166,6 +186,23 @@ function renterLink(renter: Renter): string {
 
 async function notifyAdmins(text: string): Promise<void> {
   await Promise.all(env.adminPhones.map((p) => sendNotice(p, text)));
+}
+
+/**
+ * WhatsApp reported that a bot message couldn't be delivered: tell the admins
+ * once per message. Not for messages to admins themselves (they wouldn't get
+ * the alert either, and it would loop).
+ */
+export async function alertFailedSend(to: string, waMessageId: string, error: string): Promise<void> {
+  if (isAdminPhone(to)) return;
+  const key = `failed#${waMessageId}`;
+  if (await getBotSession(key)) return;
+  await setBotSession(key, { kind: "failed_alerted" }, 24 * 60);
+  const renter = findRenterByPhone(await readSnapshot(), to);
+  const name = env.contactNames.get(normalizePhone(to)) ?? renter?.nama;
+  await notifyAdmins(
+    `⚠️ Pesan bot ke ${name ? `${name} (+${to})` : `+${to}`} gagal terkirim${error ? ` (${error})` : ""}. Detail: ${env.publicBaseUrl}/admin/log`,
+  );
 }
 
 function imageOf(msg: IncomingMessage): { id: string; mime: string; caption?: string } | null {
