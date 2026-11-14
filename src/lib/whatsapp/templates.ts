@@ -35,15 +35,23 @@ export async function businessAccountId(): Promise<string> {
   const tried: string[] = [];
 
   try {
-    const d = await graph<{ data?: { scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+    const d = await graph<{ data?: { app_id?: string; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
       `/debug_token?input_token=${encodeURIComponent(env.waAccessToken)}`,
     );
-    const granular = d.data?.granular_scopes ?? [];
+    let granular = d.data?.granular_scopes ?? [];
+    // Meta only lists the granted accounts when asked with the app's own token (app id|app secret).
+    if (!granular.some((g) => g.target_ids?.length) && d.data?.app_id && env.waAppSecret) {
+      const res = await fetch(
+        `${GRAPH}/debug_token?input_token=${encodeURIComponent(env.waAccessToken)}&access_token=${encodeURIComponent(`${d.data.app_id}|${env.waAppSecret}`)}`,
+      );
+      const asApp = (await res.json().catch(() => ({}))) as typeof d;
+      granular = asApp.data?.granular_scopes ?? granular;
+    }
     const id =
       granular.find((s) => s.scope === "whatsapp_business_management")?.target_ids?.[0] ??
       granular.find((s) => s.scope === "whatsapp_business_messaging")?.target_ids?.[0];
     if (id) return id;
-    tried.push(`token scopes: ${(d.data?.scopes ?? []).join(", ") || "-"}`);
+    tried.push(`token scopes: ${(d.data?.scopes ?? []).join(", ") || "-"}; granular: ${granular.map((g) => g.scope).join(", ") || "-"}`);
   } catch (err) {
     tried.push(`debug_token: ${err instanceof Error ? err.message : String(err)}`);
   }
