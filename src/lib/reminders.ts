@@ -4,17 +4,21 @@ import { type DateStr, todaySydney } from "./dates";
 import { addReminderLog, readReminderLogs, readSnapshot } from "./db/store";
 import { env } from "./env";
 import { formatRange } from "./format";
-import { langOf, reminderTemplateParams, reminderText } from "./messages";
-import { adminDigestTemplateParams, adminDigestText, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
+import { langOf, reminderTemplateParams, reminderText, templateLink, fillTemplate } from "./messages";
+import { adminDigestTemplateParams, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
 import type { Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
-export { adminDigestText, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
+export { isDigestDay, planReminders, reminderDue } from "./reminders-plan";
 
 /** The approved reminder template, used when the renter's 24-hour window is closed. */
 function reminderFallback(renter: Renter, status: StatusResult) {
   const name = env.waTemplates.reminder;
   return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status), urlParam: renter.id } : null;
+}
+
+function reminderLink(renter: Renter) {
+  return templateLink("pengingat_sewa", langOf(renter), env.publicBaseUrl, renter.id);
 }
 
 export interface ReminderJobSummary {
@@ -41,7 +45,7 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
     let ok = false;
     let error = "";
     try {
-      const r = await sendNotice(item.renter.no_wa, text, reminderFallback(item.renter, item.status));
+      const r = await sendNotice(item.renter.no_wa, text, reminderFallback(item.renter, item.status), reminderLink(item.renter));
       ok = r.ok;
       error = r.error ?? "";
     } catch (err) {
@@ -61,11 +65,12 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
   }
 
   if (isDigestDay(today) && env.adminPhones.length) {
-    const text = adminDigestText(snapshot, today, `${env.publicBaseUrl}/admin`);
+    // Same words as the ringkasan_mingguan template.
+    const params = adminDigestTemplateParams(snapshot, today);
+    const text = fillTemplate("ringkasan_mingguan", "id", params);
+    const digestLink = templateLink("ringkasan_mingguan", "id", env.publicBaseUrl);
     const digestTemplate = env.waTemplates.adminDigest;
-    const fallback = digestTemplate
-      ? { name: digestTemplate, lang: "id" as const, params: adminDigestTemplateParams(snapshot, today) }
-      : null;
+    const fallback = digestTemplate ? { name: digestTemplate, lang: "id" as const, params } : null;
     for (const phone of env.adminPhones) {
       const already = logs.some(
         (l) =>
@@ -79,7 +84,7 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
       let ok = false;
       let error = "";
       try {
-        const r = await sendNotice(phone, text, fallback);
+        const r = await sendNotice(phone, text, fallback, digestLink);
         ok = r.ok;
         error = r.error ?? "";
       } catch (err) {
@@ -120,7 +125,7 @@ export async function sendReminderNow(renterId: string): Promise<{ ok: boolean; 
   let ok = false;
   let error = "";
   try {
-    const r = await sendNotice(renter.no_wa, reminderText(renter, status), reminderFallback(renter, status));
+    const r = await sendNotice(renter.no_wa, reminderText(renter, status), reminderFallback(renter, status), reminderLink(renter));
     ok = r.ok;
     error = r.error ?? "";
   } catch (err) {

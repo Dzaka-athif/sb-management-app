@@ -1,6 +1,8 @@
 import "server-only";
 import { getBotSession, setBotSession } from "../db/store";
 import { env } from "../env";
+import type { Lang } from "../format";
+import { TEMPLATE_LINKS, TEMPLATE_TEXT, type TemplateName } from "../messages";
 
 /**
  * Managing message templates through Meta's API (instead of WhatsApp
@@ -124,18 +126,6 @@ export function templateButtons(t: TemplateInfo): string[] {
     .map((b) => `${b.text} → ${b.url ?? ""}`);
 }
 
-/**
- * The link button each template should carry. `path` is under PUBLIC_BASE_URL;
- * "{{1}}" is filled when sending (TemplateFallback.urlParam, the renter id).
- */
-const TEMPLATE_LINKS: Record<string, { text: Record<string, string>; path: string; examplePath?: string }> = {
-  pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
-  kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
-  info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
-  notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/admin" },
-  ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/" },
-};
-
 /** Wording changes made together with the link edit (Meta allows one edit per day). */
 const BODY_EDITS: Partial<Record<string, (text: string) => string>> = {
   // The bot's receipts already dropped the opening "Alhamdulillah, ".
@@ -143,8 +133,8 @@ const BODY_EDITS: Partial<Record<string, (text: string) => string>> = {
 };
 
 function linkButton(name: string, language: string) {
-  const link = TEMPLATE_LINKS[name];
-  const text = link?.text[language] ?? link?.text.id;
+  const link = name in TEMPLATE_LINKS ? TEMPLATE_LINKS[name as TemplateName] : null;
+  const text = link?.text[language as Lang] ?? link?.text.id;
   if (!link || !text) return null;
   const base = env.publicBaseUrl;
   return {
@@ -154,10 +144,17 @@ function linkButton(name: string, language: string) {
         type: "URL",
         text,
         url: `${base}${link.path}`,
-        ...(link.path.includes("{{1}}") ? { example: [`${base}${link.examplePath}`] } : {}),
+        ...(link.path.includes("{{1}}") ? { example: [`${base}${link.path.replace("{{1}}", "P-MWCOGPP55ZI")}`] } : {}),
       },
     ],
   };
+}
+
+/** True if the bot's copy of this template's text (TEMPLATE_TEXT) differs from Meta's. */
+export function textDiffersFromBot(t: TemplateInfo): boolean {
+  const ours = t.name in TEMPLATE_TEXT ? TEMPLATE_TEXT[t.name as TemplateName][t.language as Lang] : undefined;
+  const theirs = (t.components ?? []).find((c) => c.type === "BODY")?.text;
+  return ours !== undefined && theirs !== undefined && ours !== theirs;
 }
 
 /**

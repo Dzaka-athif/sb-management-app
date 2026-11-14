@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { computeStatus, describeCoverage } from "./billing/engine";
-import { markReceiptUpdated, receiptTemplateParams, receiptText, reminderTemplateParams, reminderText, renterText, statusReplyText } from "./messages";
+import { computeStatus } from "./billing/engine";
+import {
+  fillTemplate,
+  markReceiptUpdated,
+  receiptTemplateParams,
+  reminderTemplateParams,
+  reminderText,
+  renterText,
+  statusReplyText,
+  templateLink,
+} from "./messages";
 import { fxPayment, fxRenter } from "./test-fixtures";
 
 describe("renter message language", () => {
@@ -10,8 +19,7 @@ describe("renter message language", () => {
     const s = computeStatus(r, [fxPayment(r.id, 80, "2026-11-10")], today);
     const reminder = reminderText(r, s);
     expect(reminder).toContain("Assalamualaikum wr wb, Brother Omar,");
-    expect(reminder).toContain("automated reminder");
-    expect(reminder).toContain("Rumah Sabilillah system (automated message)");
+    expect(reminder).toContain("This is an automated reminder from Rumah Sabilillah. The rent payment for 16 Nov – 22 Nov 2026 of $80 has not been recorded yet.");
     expect(reminder).not.toContain("Pembayaran");
     const status = statusReplyText(r, s, "https://example.test/p");
     expect(status).toContain("Paid up to: 15 Nov 2026");
@@ -73,15 +81,23 @@ describe("updated receipt", () => {
     const today = "2026-11-13";
     const r = fxRenter({ nama: "Joko", tarif_mingguan: 60, tanggal_masuk: "2026-09-21", mulai_tagih: "2026-09-21" });
     const p = fxPayment(r.id, 480, "2026-11-13", { metode: "transfer" });
-    const text = markReceiptUpdated(
-      receiptText(r, 480, "transfer", p.tanggal_bayar, describeCoverage(r, [], 480, today), computeStatus(r, [p], today)),
-      "id",
-    );
+    const params = receiptTemplateParams(r, 480, "transfer", p.tanggal_bayar, computeStatus(r, [p], today), false);
+    const text = markReceiptUpdated(fillTemplate("kuitansi_pembayaran", "id", params), "id");
     const lines = text.split("\n");
     expect(lines[0]).toBe("Assalamualaikum wr wb, Bapak Joko,");
     expect(lines[2]).toBe("_Kuitansi diperbarui: menggantikan kuitansi sebelumnya._");
-    expect(text).toContain("Lunas s/d: 15 Nov 2026");
-    expect(text).toContain("21 Sep");
+    expect(text).toContain("Status sekarang: lunas s/d 15 Nov 2026.");
     expect(markReceiptUpdated("Hi", "en")).toBe("_Updated receipt: this replaces the previous one._\n\nHi");
+  });
+});
+
+describe("bot messages match the templates", () => {
+  it("fills the template text and builds the same link", () => {
+    const r = fxRenter({ id: "P-ABC", nama: "Yoga Pratama", sapaan: "Mas" });
+    expect(fillTemplate("kuitansi_pembayaran", "id", ["Mas Yoga", "$80 (transfer)", "14 Nov 2026", "lunas s/d 15 Nov 2026"])).toBe(
+      "Assalamualaikum wr wb, Mas Yoga,\n\nPembayaran sebesar $80 (transfer) telah diterima pada 14 Nov 2026.\n\nStatus sekarang: lunas s/d 15 Nov 2026.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    );
+    expect(templateLink("kuitansi_pembayaran", "en", "https://x.test", r.id)).toEqual({ text: "View rent status", url: "https://x.test/penyewa/P-ABC" });
+    expect(templateLink("ringkasan_mingguan", "id", "https://x.test")).toEqual({ text: "Lihat ringkasan", url: "https://x.test/" });
   });
 });

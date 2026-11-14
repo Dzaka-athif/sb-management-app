@@ -117,11 +117,17 @@ export function isOutsideWindow(r: SendResult): boolean {
  * 24-hour window); if Meta refuses it because the window is closed, send the
  * approved template instead (when one is given).
  */
-export async function sendNotice(to: string, body: string, fallback?: TemplateFallback | null): Promise<SendResult> {
+export async function sendNotice(
+  to: string,
+  body: string,
+  fallback?: TemplateFallback | null,
+  /** Link button shown under the normal message, matching the template's. */
+  link?: { text: string; url: string } | null,
+): Promise<SendResult> {
   // Meta usually accepts a free-form text outside the window and only fails it
   // later (status webhook), so check the window ourselves first.
   if (fallback?.name && !(await insideWindow(to))) return sendTemplate(to, fallback);
-  const r = await sendText(to, body);
+  const r = link ? await sendLinkButton(to, body, link) : await sendText(to, body);
   if (r.ok || !fallback || !fallback.name || !isOutsideWindow(r)) return r;
   return sendTemplate(to, fallback);
 }
@@ -155,6 +161,26 @@ export async function sendButtons(
   if (imageMediaId) interactive.header = { type: "image", image: { id: imageMediaId } };
   const r = await post({ to, type: "interactive", interactive });
   await logOut(to, "buttons", `${body} [${buttons.map((b) => b.title).join(" | ")}]`, r);
+  return r;
+}
+
+/**
+ * Text with one link button under it (inside the 24-hour window only), like
+ * a template's URL button. Body max 1024 chars; longer texts go as plain text
+ * with the link at the end.
+ */
+export async function sendLinkButton(to: string, body: string, link: { text: string; url: string }): Promise<SendResult> {
+  if (body.length > 1024) return sendText(to, `${body}\n\n${link.text}: ${link.url}`);
+  const r = await post({
+    to,
+    type: "interactive",
+    interactive: {
+      type: "cta_url",
+      body: { text: body },
+      action: { name: "cta_url", parameters: { display_text: link.text.slice(0, 20), url: link.url } },
+    },
+  });
+  await logOut(to, "link", `${body} [${link.text} → ${link.url}]`, r);
   return r;
 }
 

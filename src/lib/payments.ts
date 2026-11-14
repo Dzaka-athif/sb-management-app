@@ -1,10 +1,10 @@
 import "server-only";
-import { computeStatus, describeCoverage, oldDebtStatus, type StatusResult } from "./billing/engine";
+import { computeStatus, oldDebtStatus, type StatusResult } from "./billing/engine";
 import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
-import { langOf, markReceiptUpdated, oldDebtReceiptText, receiptTemplateParams, receiptText, renterText, statusSummaryLines } from "./messages";
+import { fillTemplate, langOf, markReceiptUpdated, receiptTemplateParams, renterText, templateLink } from "./messages";
 import { regenerateRekap } from "./rekap";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
@@ -45,31 +45,16 @@ async function sendReceipt(
     [...before, { ...payment, status: "disetujui" }, ...(oldDebtPayment ? [oldDebtPayment] : [])],
     today,
   );
-  let text =
-    payment.untuk === "utang_lama"
-      ? oldDebtReceiptText(renter, payment.jumlah, payment.metode, payment.tanggal_bayar, after)
-      : receiptText(
-          renter,
-          payment.jumlah,
-          payment.metode,
-          payment.tanggal_bayar,
-          describeCoverage(renter, before, payment.jumlah, today),
-          after,
-          oldDebtPayment?.jumlah,
-        );
-  if (opts.updated) text = markReceiptUpdated(text, langOf(renter));
+  // Same words as the kuitansi_pembayaran template, so it looks alike inside or outside the 24-hour window.
+  const lang = langOf(renter);
+  const total = payment.jumlah + (oldDebtPayment?.jumlah ?? 0);
+  const params = receiptTemplateParams(renter, total, payment.metode, payment.tanggal_bayar, after, payment.untuk === "utang_lama");
+  let text = fillTemplate("kuitansi_pembayaran", lang, params);
+  if (opts.updated) text = markReceiptUpdated(text, lang);
   let sent = false;
   if (renter.no_wa) {
-    const total = payment.jumlah + (oldDebtPayment?.jumlah ?? 0);
-    const fallback = env.waTemplates.receipt
-      ? {
-          name: env.waTemplates.receipt,
-          lang: langOf(renter),
-          params: receiptTemplateParams(renter, total, payment.metode, payment.tanggal_bayar, after, payment.untuk === "utang_lama"),
-          urlParam: renter.id,
-        }
-      : null;
-    const r = await sendNotice(renter.no_wa, text, fallback);
+    const fallback = env.waTemplates.receipt ? { name: env.waTemplates.receipt, lang, params, urlParam: renter.id } : null;
+    const r = await sendNotice(renter.no_wa, text, fallback, templateLink("kuitansi_pembayaran", lang, env.publicBaseUrl, renter.id));
     sent = r.ok;
   }
   return { text, sent };
@@ -119,13 +104,15 @@ async function notifyPaymentWatchers(
   const room = rooms.find((r) => r.id === renter.kamar_id);
   const who = `${renter.nama}${room ? ` (${room.rumah} – ${room.nama_kamar})` : ""}`;
   const how = `${formatMoney(amount)} (${payment.metode}${payment.untuk === "utang_lama" ? ", tunggakan lama" : ""})`;
-  const status = statusSummaryLines(after).join("\n");
-  const title = opts.updated ? "💰 *Pembayaran diterima (diperbarui)*" : "💰 *Pembayaran diterima*";
-  const text = [title, `Penyewa: ${who}`, `Jumlah: ${how}`, `Tanggal: ${formatDate(payment.tanggal_bayar)}`, "", status].join("\n");
+  // Same words as the info_pembayaran template (with a note when it corrects an earlier one).
+  const params = [who, how, formatDate(payment.tanggal_bayar)];
+  const body = fillTemplate("info_pembayaran", "id", params);
+  const text = opts.updated ? `_Diperbarui: menggantikan pemberitahuan sebelumnya._\n\n${body}` : body;
   const name = env.waTemplates.paymentInfo;
+  const link = templateLink("info_pembayaran", "id", env.publicBaseUrl, renter.id);
   await Promise.all(
     phones.map((p) =>
-      sendNotice(p, text, name ? { name, lang: "id", params: [who, how, formatDate(payment.tanggal_bayar)], urlParam: renter.id } : null).catch((err) =>
+      sendNotice(p, text, name ? { name, lang: "id", params, urlParam: renter.id } : null, link).catch((err) =>
         console.error("payment notice failed", p, err),
       ),
     ),

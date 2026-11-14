@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminDigestTemplateParams, adminDigestText, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
+import { adminDigestTemplateParams, isDigestDay, planReminders, reminderDue } from "./reminders-plan";
 import { fxPayment, fxRenter, fxRoom, fxSnapshot } from "./test-fixtures";
 import type { ReminderLog } from "./types";
 
@@ -109,30 +109,6 @@ describe("admin digest", () => {
     expect(isDigestDay("2026-11-16")).toBe(true);
     expect(isDigestDay("2026-11-17")).toBe(false);
     expect(isDigestDay("2026-11-15")).toBe(false);
-  });
-
-  it("lists late renters and pending approvals", () => {
-    const snap = fxSnapshot({
-      rooms: [fxRoom()],
-      renters: [fxRenter(), fxRenter({ id: "P2", nama: "Siti Rahmawati", sapaan: "Ibu" })],
-      payments: [
-        fxPayment("P2", 80, "2026-11-15"),
-        fxPayment("P2", 50, "2026-11-23", { status: "menunggu" }),
-      ],
-    });
-    const text = adminDigestText(snap, "2026-11-23", "https://example.test/admin");
-    expect(text).toContain("Ahmad Fauzi (SB7) — $160 (2 minggu)");
-    expect(text).toContain("Siti Rahmawati (SB7) — $80 (1 minggu) [menunggu verifikasi]");
-    expect(text).toContain("Total tunggakan: $240");
-    expect(text).toContain("Menunggu verifikasi: 1 pembayaran ($50)");
-  });
-
-  it("says so when nobody is late", () => {
-    const text = adminDigestText(fxSnapshot({ renters: [fxRenter()] }), "2026-11-16", "x");
-    // P1's first week is due on 16 Nov, so they are late; use an earlier date.
-    expect(text).toContain("Ahmad Fauzi");
-    const none = adminDigestText(fxSnapshot({ renters: [fxRenter()] }), "2026-11-09", "x");
-    expect(none).toContain("tidak ada penyewa yang terlambat");
   });
 
   it("fills the ringkasan_mingguan template on one line per value", () => {

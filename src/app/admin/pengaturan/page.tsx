@@ -6,7 +6,7 @@ import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
-import { APP_TEMPLATES, listTemplates, templateButtons, templateText, type TemplateInfo } from "@/lib/whatsapp/templates";
+import { APP_TEMPLATES, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
 import { createTemplatesAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
@@ -215,6 +215,7 @@ async function Templates() {
                         {t?.status === "REJECTED" && t.rejected_reason && t.rejected_reason !== "NONE" ? (
                           <span className="text-late">({t.rejected_reason})</span>
                         ) : null}
+                        {t && textDiffersFromBot(t) ? <span className="text-late">teks bot berbeda dari template</span> : null}
                       </span>
                     );
                   })}

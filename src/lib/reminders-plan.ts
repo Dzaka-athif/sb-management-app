@@ -5,7 +5,6 @@
 import { computeStatus, overdueStreakStart, type StatusResult } from "./billing/engine";
 import { type DateStr, diffDays } from "./dates";
 import { formatDateLong, formatMoney, formatRange } from "./format";
-import { SIGNATURE } from "./messages";
 import type { ReminderLog, Renter, Snapshot } from "./types";
 
 /** Day 0, 1, 2 after the streak start, then every 7 days (7, 14, 21, …). */
@@ -99,36 +98,6 @@ function digestData(snapshot: Snapshot, today: DateStr) {
     pendingTotal: pending.reduce((s, p) => s + p.jumlah, 0),
     totalOverdue: late.reduce((s, x) => s + x.status.overdue, 0),
   };
-}
-
-/** Monday admin digest (Q2): late renters and pending approvals. */
-export function adminDigestText(snapshot: Snapshot, today: DateStr, adminUrl: string): string {
-  const { late, pending, pendingTotal, totalOverdue } = digestData(snapshot, today);
-
-  const lines = [`Ringkasan mingguan — ${formatDateLong(today)}`, ""];
-  if (late.length) {
-    lines.push(`Penyewa dengan tunggakan (${late.length}):`);
-    for (const { renter, status, house } of late) {
-      const tags = [status.movedOut ? "keluar" : "", status.pendingCount > 0 ? "menunggu verifikasi" : ""]
-        .filter(Boolean)
-        .join(", ");
-      lines.push(
-        `• ${renter.nama} (${house}) — ${formatMoney(status.overdue)} (${status.overdueWeeks} minggu)${tags ? ` [${tags}]` : ""}`,
-      );
-    }
-    lines.push(`Total tunggakan: ${formatMoney(totalOverdue)}`);
-  } else {
-    lines.push("Alhamdulillah, tidak ada penyewa yang terlambat.");
-  }
-  lines.push("");
-  lines.push(
-    pending.length
-      ? `Menunggu verifikasi: ${pending.length} pembayaran (${formatMoney(pendingTotal)})`
-      : "Tidak ada pembayaran yang menunggu verifikasi.",
-  );
-  lines.push(`Detail: ${adminUrl}`);
-  lines.push(SIGNATURE);
-  return lines.join("\n");
 }
 
 /**

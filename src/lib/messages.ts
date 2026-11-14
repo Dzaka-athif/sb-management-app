@@ -3,7 +3,7 @@
  * `bahasa = "en"`, English. Tone: polite, respectful,
  * religiously appropriate, clearly an automatic message. Final wording: Q6.
  */
-import type { Coverage, StatusResult } from "./billing/engine";
+import type { StatusResult } from "./billing/engine";
 import { formatDate, formatMoney, formatRange, type Lang } from "./format";
 import type { Frequency, PaymentMethod, Renter } from "./types";
 
@@ -115,66 +115,6 @@ function methodWord(method: PaymentMethod, lang: Lang): string {
   return method;
 }
 
-export function receiptText(
-  renter: Renter,
-  amount: number,
-  method: PaymentMethod,
-  paidOn: string,
-  coverage: Coverage,
-  after: StatusResult,
-  /** Part of the same transfer that went to the separate old debt. */
-  oldDebtPart?: number,
-): string {
-  const lang = langOf(renter);
-  const en = lang === "en";
-  const m = methodWord(method, lang);
-  const date = formatDate(paidOn, lang);
-  const covered: string[] = [];
-  if (coverage.openingCovered > 0)
-    covered.push(bullet(`${en ? "Earlier arrears" : "Tunggakan sebelumnya"}: ${formatMoney(coverage.openingCovered)}`));
-  for (const w of coverage.weeks) {
-    const state = w.state === "lunas" ? (en ? "paid" : "lunas") : `${en ? "short by" : "kurang"} ${formatMoney(w.remaining)}`;
-    covered.push(bullet(`${formatRange(w.start, w.end, false, lang)}: ${state}`));
-  }
-  if (coverage.leftover > 0) covered.push(bullet(`${en ? "Credit left" : "Sisa kredit"}: ${formatMoney(coverage.leftover)}`));
-  const hasOld = !!after.oldDebt && after.oldDebt.remaining > 0;
-  const intro = oldDebtPart
-    ? en
-      ? `Your payment of *${formatMoney(amount + oldDebtPart)}* (${m}) was received on ${date}: ${formatMoney(amount)} for rent and ${formatMoney(oldDebtPart)} for old arrears.`
-      : `Pembayaran sebesar *${formatMoney(amount + oldDebtPart)}* (${m}) telah diterima pada ${date}: ${formatMoney(amount)} untuk sewa dan ${formatMoney(oldDebtPart)} untuk tunggakan lama.`
-    : en
-      ? `Your rent payment of *${formatMoney(amount)}* (${m}) was received on ${date}.`
-      : `Pembayaran sewa sebesar *${formatMoney(amount)}* (${m}) telah diterima pada ${date}.`;
-  return blocks(
-    greeting(renter),
-    intro,
-    covered.length ? [en ? "This rent payment covers:" : "Pembayaran sewa ini menutupi:", ...covered] : null,
-    [
-      en ? "Status now:" : "Status sekarang:",
-      bullet(
-        after.paidUntil
-          ? `${en ? "Paid up to" : "Lunas s/d"}: ${formatDate(after.paidUntil, lang)}`
-          : en
-            ? "Not yet paid"
-            : "Belum lunas",
-      ),
-      after.overdue > 0
-        ? bullet(`${hasOld ? (en ? "New overdue" : "Tunggakan baru") : en ? "Overdue" : "Tunggakan"}: ${formatMoney(after.overdue)}`)
-        : "",
-      after.oldDebt
-        ? bullet(
-            hasOld
-              ? `${en ? "Old arrears left" : "Sisa tunggakan lama"}: ${formatMoney(after.oldDebt.remaining)}`
-              : en
-                ? "Old arrears: paid off"
-                : "Tunggakan lama: lunas",
-          )
-        : "",
-    ],
-    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
-  );
-}
-
 /**
  * Mark a receipt as a corrected re-send: a line right after the greeting says
  * it replaces the earlier receipt.
@@ -188,62 +128,9 @@ export function markReceiptUpdated(text: string, lang: Lang): string {
   return cut < 0 ? `${note}\n\n${text}` : `${text.slice(0, cut)}\n\n${note}${text.slice(cut)}`;
 }
 
-/** Receipt for a payment towards the separate old arrears (not rent). */
-export function oldDebtReceiptText(
-  renter: Renter,
-  amount: number,
-  method: PaymentMethod,
-  paidOn: string,
-  after: StatusResult,
-): string {
-  const lang = langOf(renter);
-  const en = lang === "en";
-  const remaining = after.oldDebt?.remaining ?? 0;
-  return blocks(
-    greeting(renter),
-    en
-      ? `Your payment of *${formatMoney(amount)}* (${methodWord(method, lang)}) towards your old arrears was received on ${formatDate(paidOn, lang)}.`
-      : `Pembayaran tunggakan lama sebesar *${formatMoney(amount)}* (${method}) telah diterima pada ${formatDate(paidOn)}.`,
-    [
-      en ? "Old arrears:" : "Tunggakan lama:",
-      after.oldDebt ? bullet(`Total: ${formatMoney(after.oldDebt.total)}`) : "",
-      after.oldDebt ? bullet(`${en ? "Paid so far" : "Sudah dibayar"}: ${formatMoney(after.oldDebt.paid)}`) : "",
-      bullet(
-        remaining > 0
-          ? `${en ? "Remaining" : "Sisa"}: *${formatMoney(remaining)}*`
-          : en
-            ? "Paid off. Alhamdulillah."
-            : "Lunas. Alhamdulillah.",
-      ),
-    ],
-    en
-      ? "This payment is for the old arrears and does not change your weekly rent bill."
-      : "Pembayaran ini untuk tunggakan lama, tidak mengubah tagihan sewa mingguan.",
-    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
-  );
-}
-
+/** The reminder, worded exactly like the pengingat_sewa template. */
 export function reminderText(renter: Renter, s: StatusResult): string {
-  const lang = langOf(renter);
-  const en = lang === "en";
-  const period = s.overdueRange ? formatRange(s.overdueRange.start, s.overdueRange.end, true, lang) : null;
-  return blocks(
-    greeting(renter),
-    en
-      ? "This is an automated reminder from the Rumah Sabilillah system. The following rent payment has not been recorded yet:"
-      : "Ini adalah pengingat otomatis dari sistem Rumah Sabilillah. Pembayaran sewa berikut belum tercatat:",
-    [
-      period ? bullet(`${en ? "Period" : "Periode"}: ${period}`) : "",
-      bullet(`${en ? "Amount" : "Jumlah"}: *${formatMoney(s.overdue)}*`),
-      s.openingOutstanding > 0
-        ? bullet(`${en ? "Includes earlier arrears" : "Termasuk tunggakan sebelumnya"}: ${formatMoney(s.openingOutstanding)}`)
-        : "",
-    ],
-    en
-      ? "If you have already paid, please send the transfer screenshot to this number, or ignore this message if you paid the management in cash."
-      : "Jika sudah membayar, mohon kirimkan bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.",
-    ["Alhamdulillahi jazakumullohu khoiro.", signature(lang)],
-  );
+  return fillTemplate("pengingat_sewa", langOf(renter), reminderTemplateParams(renter, s));
 }
 
 export function statusReplyText(renter: Renter, s: StatusResult, link: string): string {
@@ -473,7 +360,55 @@ export const TEXT = {
 
 // ---------------------------------------------------------------------------
 // Values for the approved templates (sent when the 24-hour window is closed).
-// Template texts live in WhatsApp Manager; keep the {{n}} order in sync.
+// The bot sends the same text whether the 24-hour window is open (normal
+// message with a link button) or closed (the approved template), so the
+// renter sees one kind of message. TEMPLATE_TEXT must match the template
+// bodies on Meta exactly (admin › Pengaturan warns when they differ).
+
+export type TemplateName = "pengingat_sewa" | "kuitansi_pembayaran" | "info_pembayaran" | "notifikasi_admin" | "ringkasan_mingguan";
+
+export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> = {
+  pengingat_sewa: {
+    id: "Assalamualaikum wr wb, {{1}},\n\nIni pengingat otomatis dari Rumah Sabilillah. Pembayaran sewa untuk periode {{2}} sebesar {{3}} belum tercatat.\n\nJika sudah membayar, mohon kirim bukti transfer ke nomor ini, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    en: "Assalamualaikum wr wb, {{1}},\n\nThis is an automated reminder from Rumah Sabilillah. The rent payment for {{2}} of {{3}} has not been recorded yet.\n\nIf you have already paid, please send the transfer screenshot to this number, or ignore this message if you paid the management in cash.\n\nAlhamdulillahi jazakumullohu khoiro.",
+  },
+  kuitansi_pembayaran: {
+    id: "Assalamualaikum wr wb, {{1}},\n\nPembayaran sebesar {{2}} telah diterima pada {{3}}.\n\nStatus sekarang: {{4}}.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    en: "Assalamualaikum wr wb, {{1}},\n\nYour payment of {{2}} was received on {{3}}.\n\nStatus now: {{4}}.\n\nAlhamdulillahi jazakumullohu khoiro.",
+  },
+  info_pembayaran: {
+    id: "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nPesan otomatis dari sistem Rumah Sabilillah.",
+  },
+  notifikasi_admin: {
+    id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
+  },
+  ringkasan_mingguan: {
+    id: "Assalamualaikum wr wb. Ringkasan mingguan sewa Rumah Sabilillah, {{1}}.\n\nPenyewa dengan tunggakan: {{2}}\nTotal tunggakan: {{3}}\nMenunggu verifikasi: {{4}}\n\nBalas *status* untuk melihat rincian lengkap.",
+  },
+};
+
+/** Each template's link button. `path` is under PUBLIC_BASE_URL; "{{1}}" is the renter id. */
+export const TEMPLATE_LINKS: Record<TemplateName, { text: Partial<Record<Lang, string>>; path: string }> = {
+  pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}" },
+  kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}" },
+  info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/penyewa/{{1}}" },
+  notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/admin" },
+  ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/" },
+};
+
+/** The template's text with its {{n}} filled, as the renter would see it. */
+export function fillTemplate(name: TemplateName, lang: Lang, params: string[]): string {
+  const body = TEMPLATE_TEXT[name][lang] ?? TEMPLATE_TEXT[name].id ?? "";
+  return body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => params[Number(n) - 1] ?? "");
+}
+
+/** The template's link button for sending as a normal message: label and full URL. */
+export function templateLink(name: TemplateName, lang: Lang, baseUrl: string, urlParam?: string): { text: string; url: string } | null {
+  const link = TEMPLATE_LINKS[name];
+  const text = link.text[lang] ?? link.text.id;
+  if (!text) return null;
+  return { text, url: `${baseUrl}${link.path.replace("{{1}}", encodeURIComponent(urlParam ?? ""))}` };
+}
 
 /** "Mbak Ratna" / "Brother Omar": the {{1}} after the salam. */
 export function greetingName(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
