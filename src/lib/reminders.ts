@@ -14,7 +14,7 @@ export { adminDigestText, isDigestDay, planReminders, reminderDue } from "./remi
 /** The approved reminder template, used when the renter's 24-hour window is closed. */
 function reminderFallback(renter: Renter, status: StatusResult) {
   const name = env.waTemplates.reminder;
-  return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status) } : null;
+  return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status), urlParam: renter.id } : null;
 }
 
 export interface ReminderJobSummary {

@@ -97,7 +97,16 @@ export interface TemplateInfo {
   status: string;
   category: string;
   rejected_reason?: string;
-  components?: { type: string; text?: string; format?: string }[];
+  id?: string;
+  components?: TemplateComponent[];
+}
+
+interface TemplateComponent {
+  type: string;
+  text?: string;
+  format?: string;
+  example?: unknown;
+  buttons?: { type: string; text: string; url?: string; example?: string[] }[];
 }
 
 /** The template's text as Meta has it (header, body and footer). */
@@ -106,6 +115,74 @@ export function templateText(t: TemplateInfo): string {
     .filter((c) => c.text && ["HEADER", "BODY", "FOOTER"].includes(c.type))
     .map((c) => c.text)
     .join("\n\n");
+}
+
+/** The template's link buttons as "text → url". */
+export function templateButtons(t: TemplateInfo): string[] {
+  return (t.components ?? [])
+    .flatMap((c) => (c.type === "BUTTONS" ? (c.buttons ?? []) : []))
+    .map((b) => `${b.text} → ${b.url ?? ""}`);
+}
+
+/**
+ * The link button each template should carry. `path` is under PUBLIC_BASE_URL;
+ * "{{1}}" is filled when sending (TemplateFallback.urlParam, the renter id).
+ */
+const TEMPLATE_LINKS: Record<string, { text: Record<string, string>; path: string; examplePath?: string }> = {
+  pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
+  kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
+  info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/penyewa/{{1}}", examplePath: "/penyewa/P-MWCOGPP55ZI" },
+  notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/admin" },
+  ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/" },
+};
+
+/** Wording changes made together with the link edit (Meta allows one edit per day). */
+const BODY_EDITS: Partial<Record<string, (text: string) => string>> = {
+  // The bot's receipts already dropped the opening "Alhamdulillah, ".
+  kuitansi_pembayaran: (t) => t.replace("Alhamdulillah, pembayaran sebesar", "Pembayaran sebesar").replace("Alhamdulillah, your payment", "Your payment"),
+};
+
+function linkButton(name: string, language: string) {
+  const link = TEMPLATE_LINKS[name];
+  const text = link?.text[language] ?? link?.text.id;
+  if (!link || !text) return null;
+  const base = env.publicBaseUrl;
+  return {
+    type: "BUTTONS",
+    buttons: [
+      {
+        type: "URL",
+        text,
+        url: `${base}${link.path}`,
+        ...(link.path.includes("{{1}}") ? { example: [`${base}${link.examplePath}`] } : {}),
+      },
+    ],
+  };
+}
+
+/**
+ * Add the link button (and BODY_EDITS) to every template on the account that
+ * doesn't have one yet. Meta re-reviews an edited template.
+ */
+export async function addLinkButtons(): Promise<{ name: string; language: string; result: string }[]> {
+  const out: { name: string; language: string; result: string }[] = [];
+  for (const t of await listTemplates()) {
+    const button = linkButton(t.name, t.language);
+    if (!button) continue;
+    if ((t.components ?? []).some((c) => c.type === "BUTTONS")) {
+      out.push({ name: t.name, language: t.language, result: "sudah ada tombol" });
+      continue;
+    }
+    const edit = BODY_EDITS[t.name];
+    const components = (t.components ?? []).map((c) => (c.type === "BODY" && edit && c.text ? { ...c, text: edit(c.text) } : c));
+    try {
+      await graph(`/${t.id}`, { method: "POST", body: { components: [...components, button] } });
+      out.push({ name: t.name, language: t.language, result: "diubah, menunggu review Meta" });
+    } catch (err) {
+      out.push({ name: t.name, language: t.language, result: `gagal: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  }
+  return out;
 }
 
 export async function listTemplates(): Promise<TemplateInfo[]> {
@@ -167,7 +244,10 @@ export async function createMissingTemplates(): Promise<{ name: string; language
           name: t.name,
           language: t.language,
           category: t.category,
-          components: [{ type: "BODY", text: t.body, example: { body_text: [t.example] } }],
+          components: [
+            { type: "BODY", text: t.body, example: { body_text: [t.example] } },
+            ...[linkButton(t.name, t.language)].filter((b) => b !== null),
+          ],
         },
       });
       out.push({ name: t.name, language: t.language, result: `dikirim (${r.status}, ${r.category})` });

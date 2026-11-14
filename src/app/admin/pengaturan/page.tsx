@@ -6,7 +6,7 @@ import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
-import { APP_TEMPLATES, listTemplates, templateText, type TemplateInfo } from "@/lib/whatsapp/templates";
+import { APP_TEMPLATES, listTemplates, templateButtons, templateText, type TemplateInfo } from "@/lib/whatsapp/templates";
 import { createTemplatesAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
@@ -198,7 +198,7 @@ async function Templates() {
               .map((lang) => {
                 const t = find(u.name, lang);
                 const text = t ? templateText(t) : def?.language === lang ? def.body : "";
-                return { lang, text };
+                return { lang, text, buttons: t ? templateButtons(t) : [] };
               })
               .filter((x) => x.text);
             return (
@@ -223,10 +223,15 @@ async function Templates() {
                   <details className="mt-2 text-sm">
                     <summary className="cursor-pointer text-muted">Lihat isi template</summary>
                     <div className="mt-1 space-y-2">
-                      {texts.map(({ lang, text }) => (
+                      {texts.map(({ lang, text, buttons }) => (
                         <div key={lang}>
                           {texts.length > 1 ? <div className="text-xs font-medium uppercase text-muted">{lang}</div> : null}
                           <p className="rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
+                          {buttons.map((b) => (
+                            <p key={b} className="mt-1 break-words text-ink-2 [overflow-wrap:anywhere]">
+                              🔗 {b}
+                            </p>
+                          ))}
                         </div>
                       ))}
                     </div>

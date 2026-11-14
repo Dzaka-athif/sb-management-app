@@ -58,6 +58,8 @@ export interface TemplateFallback {
   name: string;
   lang: "id" | "en";
   params: string[];
+  /** Value for the template's link button, e.g. the renter id in .../penyewa/{{1}}. */
+  urlParam?: string;
 }
 
 /** Template parameters may not contain newlines, tabs or long runs of spaces. */
@@ -67,18 +69,21 @@ function templateParam(text: string): string {
 
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
-  const r = await post({
-    to,
-    type: "template",
-    template: {
-      name: t.name,
-      language: { code: t.lang },
-      components: t.params.length
-        ? [{ type: "body", parameters: t.params.map((text) => ({ type: "text", text: templateParam(text) })) }]
-        : [],
-    },
-  });
-  await logOut(to, `template:${t.name}`, t.params.join(" | "), r);
+  const send = async (withButton: boolean) => {
+    const components: Record<string, unknown>[] = [];
+    if (t.params.length) {
+      components.push({ type: "body", parameters: t.params.map((text) => ({ type: "text", text: templateParam(text) })) });
+    }
+    if (withButton && t.urlParam) {
+      components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.urlParam }] });
+    }
+    const r = await post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
+    await logOut(to, `template:${t.name}`, t.params.join(" | "), r);
+    return r;
+  };
+  const r = await send(true);
+  // The template may not have its link button (yet): Meta rejects the extra parameter, so send without it.
+  if (!r.ok && t.urlParam) return send(false);
   return r;
 }
 

@@ -66,6 +66,7 @@ async function sendReceipt(
           name: env.waTemplates.receipt,
           lang: langOf(renter),
           params: receiptTemplateParams(renter, total, payment.metode, payment.tanggal_bayar, after, payment.untuk === "utang_lama"),
+          urlParam: renter.id,
         }
       : null;
     const r = await sendNotice(renter.no_wa, text, fallback);
@@ -124,7 +125,7 @@ async function notifyPaymentWatchers(
   const name = env.waTemplates.paymentInfo;
   await Promise.all(
     phones.map((p) =>
-      sendNotice(p, text, name ? { name, lang: "id", params: [who, how, formatDate(payment.tanggal_bayar)] } : null).catch((err) =>
+      sendNotice(p, text, name ? { name, lang: "id", params: [who, how, formatDate(payment.tanggal_bayar)], urlParam: renter.id } : null).catch((err) =>
         console.error("payment notice failed", p, err),
       ),
     ),
