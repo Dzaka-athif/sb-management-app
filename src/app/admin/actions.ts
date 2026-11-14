@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { frequencyChangeEffectiveDate, immediateFrequencyChange, oldDebtStatus } from "@/lib/billing/engine";
@@ -20,6 +21,7 @@ import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNoti
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob, sendReminderNow } from "@/lib/reminders";
+import { createMissingTemplates } from "@/lib/whatsapp/templates";
 import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, PAYMENT_PURPOSES, PAYMENT_PURPOSE_LABEL, type PaymentPurpose, type Renter } from "@/lib/types";
 
 export interface ActionState {
@@ -370,6 +372,19 @@ export async function setupSchemaAction(): Promise<ActionState> {
     await regenerateRekap();
     invalidateFromAction();
     return done(result.length ? result.join("\n") : "Semua tab sudah sesuai. Rekap diperbarui.");
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+export async function createTemplatesAction(): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const results = await createMissingTemplates();
+    refresh();
+    const failed = results.filter((r) => r.result.startsWith("gagal"));
+    const summary = results.map((r) => `${r.name} (${r.language}): ${r.result}`).join("; ");
+    return failed.length ? fail(summary) : done(summary || "Semua template sudah ada.");
   } catch (err) {
     return fail(errorMessage(err));
   }

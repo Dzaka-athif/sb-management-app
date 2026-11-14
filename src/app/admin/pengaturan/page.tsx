@@ -1,11 +1,13 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
-import { regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
+import { APP_TEMPLATES, listTemplates, type TemplateInfo } from "@/lib/whatsapp/templates";
+import { createTemplatesAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
 
@@ -82,14 +84,13 @@ async function Settings() {
           <Row label="Pembaca bukti (Claude)" ok={!!env.anthropicApiKey} detail="ANTHROPIC_API_KEY" />
           <Row label="Penyimpanan bukti (Vercel Blob)" ok={!!env.blobToken} detail="BLOB_READ_WRITE_TOKEN (tanpa ini: file lokal)" />
           <Row label="Jadwal pengingat" ok={!!env.cronSecret} detail="CRON_SECRET" />
-          <Row
-            label="Template pesan di luar 24 jam"
-            ok={!!env.waTemplates.reminder && !!env.waTemplates.receipt && !!env.waTemplates.adminPayment}
-            detail={`${env.waTemplates.reminder || "-"}, ${env.waTemplates.receipt || "-"}, ${env.waTemplates.adminPayment || "-"} (harus disetujui di WhatsApp Manager)`}
-          />
           <Row label="Alamat website" ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
       </Panel>
+
+      <Suspense fallback={<Skeleton rows={3} />}>
+        <Templates />
+      </Suspense>
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">Perawatan</h2>
@@ -115,5 +116,126 @@ async function Settings() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** The templates the bot sends when someone's 24-hour window is closed, and the languages it needs. */
+function usedTemplates() {
+  const t = env.waTemplates;
+  return [
+    { name: t.reminder, languages: ["id", "en"], use: "Pengingat sewa ke penyewa" },
+    { name: t.receipt, languages: ["id", "en"], use: "Kuitansi pembayaran ke penyewa" },
+    { name: t.adminPayment, languages: ["id"], use: "Pembayaran baru ke admin (pengganti kartu dengan tombol)" },
+    { name: t.paymentInfo, languages: ["id"], use: "Pembayaran diterima ke nomor pemberitahuan" },
+    { name: t.adminDigest, languages: ["id"], use: "Ringkasan mingguan ke admin (Senin)" },
+  ].filter((u) => u.name);
+}
+
+const TEMPLATE_STATUS: Record<string, { label: string; cls: string }> = {
+  APPROVED: { label: "Disetujui", cls: "bg-ok-soft text-ok-ink" },
+  PENDING: { label: "Dalam review", cls: "bg-wait-soft text-wait-ink" },
+  IN_APPEAL: { label: "Banding", cls: "bg-wait-soft text-wait-ink" },
+  REJECTED: { label: "Ditolak", cls: "bg-late-soft text-late-ink" },
+  PAUSED: { label: "Dijeda", cls: "bg-late-soft text-late-ink" },
+  DISABLED: { label: "Nonaktif", cls: "bg-late-soft text-late-ink" },
+};
+
+function TemplateBadge({ t }: { t: TemplateInfo | undefined }) {
+  const s = t ? (TEMPLATE_STATUS[t.status] ?? { label: t.status, cls: "bg-out-soft text-out-ink" }) : null;
+  return (
+    <span className={`inline-flex shrink-0 rounded-md px-2.5 py-1 text-sm ${s ? s.cls : "bg-out-soft text-out-ink"}`}>
+      {s ? s.label : "Belum dibuat"}
+    </span>
+  );
+}
+
+async function Templates() {
+  const header = (
+    <div className="border-b border-line px-4 py-4 sm:px-6">
+      <h2 className="text-lg font-semibold">Template WhatsApp</h2>
+      <p className="mt-0.5 text-[0.95rem] text-muted">
+        Dikirim bila penerima belum membalas bot dalam 24 jam. Status langsung dari Meta, diperbarui tiap menit
+        (terakhir {new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}).
+      </p>
+      <AutoRefresh seconds={60} />
+    </div>
+  );
+  if (!env.waEnabled) {
+    return (
+      <Panel className="overflow-hidden">
+        {header}
+        <p className="px-4 py-4 text-muted sm:px-6">WhatsApp belum diatur (mode demo).</p>
+      </Panel>
+    );
+  }
+
+  let templates: TemplateInfo[] = [];
+  let error = "";
+  try {
+    templates = await listTemplates();
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  const find = (name: string, language: string) => templates.find((t) => t.name === name && t.language === language);
+  const used = usedTemplates();
+  const usedNames = new Set(used.map((u) => u.name));
+  const others = templates.filter((t) => !usedNames.has(t.name));
+  const missingAppTemplates = !error && APP_TEMPLATES.some((a) => !find(a.name, a.language));
+
+  return (
+    <Panel className="overflow-hidden">
+      {header}
+      {error ? (
+        <p className="px-4 py-4 text-late sm:px-6">Tidak bisa membaca template dari Meta: {error}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {used.map((u) => {
+            const def = APP_TEMPLATES.find((a) => a.name === u.name);
+            return (
+              <li key={u.name} className="px-4 py-3.5 sm:px-6">
+                <div className="font-semibold break-words">{u.name}</div>
+                <div className="text-sm text-muted">{u.use}</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {u.languages.map((lang) => {
+                    const t = find(u.name, lang);
+                    return (
+                      <span key={lang} className="inline-flex items-center gap-1.5 text-sm">
+                        <span className="font-medium uppercase text-ink-2">{lang}</span>
+                        <TemplateBadge t={t} />
+                        {t?.status === "REJECTED" && t.rejected_reason && t.rejected_reason !== "NONE" ? (
+                          <span className="text-late">({t.rejected_reason})</span>
+                        ) : null}
+                      </span>
+                    );
+                  })}
+                </div>
+                {def ? (
+                  <details className="mt-2 text-sm">
+                    <summary className="cursor-pointer text-muted">Lihat isi template</summary>
+                    <p className="mt-1 rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{def.body}</p>
+                  </details>
+                ) : null}
+              </li>
+            );
+          })}
+          {others.length ? (
+            <li className="px-4 py-3.5 text-sm text-muted sm:px-6">
+              Template lain di akun (tidak dipakai bot): {others.map((t) => `${t.name} (${t.language})`).join(", ")}
+            </li>
+          ) : null}
+        </ul>
+      )}
+      {missingAppTemplates ? (
+        <div className="border-t border-line px-4 py-4 sm:px-6">
+          <ActionForm
+            action={createTemplatesAction}
+            submitLabel="Ajukan template yang belum ada ke Meta"
+            pendingLabel="Mengajukan…"
+            variant="secondary"
+            confirmText="Ajukan template yang belum dibuat ke Meta untuk direview?"
+          />
+        </div>
+      ) : null}
+    </Panel>
   );
 }
