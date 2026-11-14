@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "../env";
-import { addWaLog } from "../db/store";
+import { addWaLog, lastIncomingAt } from "../db/store";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
 
@@ -82,6 +82,24 @@ export async function sendTemplate(to: string, t: TemplateFallback): Promise<Sen
   return r;
 }
 
+/** A little under 24 hours, so a message sent near the end still lands inside the window. */
+const WINDOW_MS = (24 * 60 - 15) * 60 * 1000;
+
+/**
+ * True if this number messaged the bot within the last 24 hours, so free-form
+ * messages (text, buttons) will be delivered. If the log can't be read, assume
+ * it's open, so the Meta error fallback below still applies.
+ */
+export async function insideWindow(to: string): Promise<boolean> {
+  try {
+    const at = await lastIncomingAt(to);
+    return !!at && Date.now() - Date.parse(at) < WINDOW_MS;
+  } catch (err) {
+    console.error("could not check the 24-hour window", to, err);
+    return true;
+  }
+}
+
 /** Meta's "re-engagement / outside the 24-hour window" errors. */
 const OUTSIDE_WINDOW_CODES = new Set([131047, 131026]);
 
@@ -95,6 +113,9 @@ export function isOutsideWindow(r: SendResult): boolean {
  * approved template instead (when one is given).
  */
 export async function sendNotice(to: string, body: string, fallback?: TemplateFallback | null): Promise<SendResult> {
+  // Meta usually accepts a free-form text outside the window and only fails it
+  // later (status webhook), so check the window ourselves first.
+  if (fallback?.name && !(await insideWindow(to))) return sendTemplate(to, fallback);
   const r = await sendText(to, body);
   if (r.ok || !fallback || !fallback.name || !isOutsideWindow(r)) return r;
   return sendTemplate(to, fallback);

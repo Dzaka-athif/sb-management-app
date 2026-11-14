@@ -1,6 +1,7 @@
 import "server-only";
 import { todaySydney, nowIso } from "../dates";
 import { env } from "../env";
+import { samePhone } from "../phone";
 import type {
   BotSession,
   Payment,
@@ -159,6 +160,18 @@ export async function updateWaDelivery(waMessageId: string, status: string, at: 
   const cells = Object.entries(patch).map(([k, value]) => ({ col: cols.indexOf(k), value }));
   if (cells.length) await b.updateCells(TABS.logWa, idx, cells);
   return true;
+}
+/**
+ * When this number last messaged the bot (ISO time), or null if never. Each
+ * incoming message opens WhatsApp's 24-hour window for free-form replies.
+ */
+export async function lastIncomingAt(phone: string): Promise<string | null> {
+  let last: string | null = null;
+  for (const l of await readWaLogs()) {
+    if (l.arah !== "masuk" || !samePhone(l.no_wa, phone)) continue;
+    if (!last || Date.parse(l.dibuat_pada) > Date.parse(last)) last = l.dibuat_pada;
+  }
+  return last;
 }
 /** True if an incoming WhatsApp message id was already processed (Meta retries). */
 export async function waMessageSeen(waMessageId: string): Promise<boolean> {

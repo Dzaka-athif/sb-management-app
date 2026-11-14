@@ -25,7 +25,7 @@ import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
 import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
-import { downloadMedia, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
+import { downloadMedia, insideWindow, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
 
 /** Subset of the Cloud API webhook message object that the bot uses. */
 export interface IncomingMessage {
@@ -82,10 +82,18 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   const from = msg.from;
   if (isAdminPhone(from)) return handleAdminNumber(msg);
   if (env.paymentNotifyPhones.includes(normalizePhone(from))) {
-    // Notify-only numbers (e.g. other pengurus): they can't approve or run commands.
+    // Notify-only numbers (e.g. other pengurus): they can read the status, but
+    // can't approve payments or run other commands.
+    const text = textOf(msg);
+    const cmd = text ? parseCommand(text, todaySydney()) : null;
+    if (cmd?.type === "status") return adminStatus(from, cmd.name, todaySydney());
     await sendText(
       from,
-      "Assalamualaikum wr wb. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang masuk. Pemeriksaan pembayaran dilakukan oleh admin.",
+      [
+        "Assalamualaikum wr wb. Nomor ini terdaftar untuk menerima pemberitahuan setiap pembayaran sewa Rumah Sabilillah yang masuk. Pemeriksaan pembayaran dilakukan oleh admin.",
+        "",
+        "Ketik *status* untuk ringkasan semua penyewa, atau *status <nama>* untuk satu penyewa.",
+      ].join("\n"),
     );
     return;
   }
@@ -552,9 +560,11 @@ async function createPendingPayment(input: {
       ];
   await Promise.all(
     env.adminPhones.map(async (p) => {
-      const r = await sendButtons(p, lines.join("\n"), buttons, mediaId ?? undefined);
-      // Admin hasn't messaged the bot in 24 hours: send the approved alert template instead.
-      if (isOutsideWindow(r) && env.waTemplates.adminPayment) {
+      // Admin hasn't messaged the bot in 24 hours: send the approved alert template instead
+      // (Meta would accept the buttons and then fail them silently).
+      const open = !env.waTemplates.adminPayment || (await insideWindow(p));
+      const r = open ? await sendButtons(p, lines.join("\n"), buttons, mediaId ?? undefined) : null;
+      if ((!r || isOutsideWindow(r)) && env.waTemplates.adminPayment) {
         await sendTemplate(p, {
           name: env.waTemplates.adminPayment,
           lang: "id",
