@@ -153,6 +153,14 @@ function usedTemplates() {
     { name: t.adminPayment, languages: ["id"], use: "Pembayaran baru ke admin (pengganti kartu dengan tombol)" },
     { name: t.paymentInfo, languages: ["id"], use: "Pembayaran diterima ke nomor pemberitahuan" },
     { name: t.adminDigest, languages: ["id"], use: "Ringkasan mingguan ke admin (Senin)" },
+    { name: "piket_siap_admin", languages: ["id"], use: "Piket: pengumuman siap dicek (ke admin)" },
+    { name: "piket_jumat_tugas", languages: ["id"], use: "Piket: giliran piket Jumatan" },
+    { name: "khotbah_pengingat", languages: ["id"], use: "Piket: pengingat mingguan khotib dan muadzin" },
+    { name: "khotbah_jadwal", languages: ["id"], use: "Piket: jadwal bulanan khotib dan muadzin" },
+    { name: "piket_bersih_leader", languages: ["id"], use: "Piket: leader bersih masjid, minta membagi job" },
+    { name: "piket_bersih_anggota", languages: ["id"], use: "Piket: giliran bersih masjid untuk anggota" },
+    { name: "piket_cek", languages: ["id"], use: "Piket: tanya sudah/belum melaksanakan piket" },
+    { name: "kafaroh_pengingat", languages: ["id"], use: "Piket: pengingat kafaroh bersih masjid" },
   ].filter((u) => u.name);
 }
 
@@ -256,7 +264,7 @@ async function Templates() {
                           <p className="rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
                           {buttons.map((b) => (
                             <p key={b} className="mt-1 break-words text-ink-2 [overflow-wrap:anywhere]">
-                              🔗 {b}
+                              {b.includes(" → ") ? "🔗" : "↩️"} {b}
                             </p>
                           ))}
                         </div>

@@ -354,6 +354,8 @@ export const TEXT = {
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",
     "• *mode admin2* — coba bot seperti nomor pengurus yang hanya menerima pemberitahuan",
+    "• *piket* — tampilkan pengumuman piket yang menunggu dicek",
+    "• *khotbah* — status jadwal khotbah bulan ini dan depan (dan buat pengumumannya bila lengkap)",
     "• *bantuan* — daftar perintah",
   ].join("\n"),
 };

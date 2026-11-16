@@ -1,0 +1,43 @@
+import { isDateStr, sydneyHour } from "@/lib/dates";
+import { env } from "@/lib/env";
+import { invalidatePiketFromRoute } from "@/lib/piket/cached";
+import { runPiketJob } from "@/lib/piket/jobs";
+import { PIKET_HOURS } from "@/lib/piket/schedule";
+
+export const maxDuration = 60;
+
+/**
+ * Piket job. Vercel Cron calls this daily at 22, 23, 04, 05, 08 and 09 UTC;
+ * only the runs that land on 09, 15 or 19 Sydney time do anything, which
+ * covers daylight saving. `?force=1` skips the hour check; `&date=YYYY-MM-DD&hour=H`
+ * runs a chosen slot (for testing). Every step is recorded, so repeats send nothing twice.
+ */
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const secret = env.cronSecret;
+  if (secret) {
+    const auth = request.headers.get("authorization");
+    if (auth !== `Bearer ${secret}` && url.searchParams.get("secret") !== secret) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
+  } else if (!env.demoMode) {
+    return Response.json({ error: "CRON_SECRET belum diatur" }, { status: 401 });
+  }
+
+  const force = url.searchParams.get("force") === "1";
+  const hour = force && url.searchParams.get("hour") ? Number(url.searchParams.get("hour")) : sydneyHour();
+  const dateParam = url.searchParams.get("date");
+  const date = force && dateParam && isDateStr(dateParam) ? dateParam : undefined;
+  if (!force && !(PIKET_HOURS as readonly number[]).includes(hour)) {
+    return Response.json({ skipped: "not a piket hour in Sydney", sydneyHour: hour });
+  }
+
+  try {
+    const summary = await runPiketJob({ date, hour });
+    invalidatePiketFromRoute();
+    return Response.json({ ok: true, ...summary });
+  } catch (err) {
+    console.error("Piket job failed", err);
+    return Response.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+  }
+}

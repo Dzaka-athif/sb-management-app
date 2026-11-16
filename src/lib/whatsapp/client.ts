@@ -2,6 +2,7 @@ import "server-only";
 import { env } from "../env";
 import { addWaLog, lastIncomingAt } from "../db/store";
 import { fillTemplate, TEMPLATE_LINKS, TEMPLATE_TEXT, templateLink, type TemplateName } from "../messages";
+import { fillPiketTemplate, PIKET_TEMPLATES, type PiketTemplateName } from "../piket/templates";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
 
@@ -61,6 +62,8 @@ export interface TemplateFallback {
   params: string[];
   /** Value for the template's link button, e.g. the renter id in .../penyewa/{{1}}. */
   urlParam?: string;
+  /** Payloads for the template's quick-reply buttons, in button order (come back as `button.payload`). */
+  quickReplies?: string[];
 }
 
 /** Template parameters may not contain newlines, tabs or long runs of spaces. */
@@ -70,6 +73,11 @@ function templateParam(text: string): string {
 
 /** What the recipient sees, for the WA log: the filled template text and its button. */
 function templateLogText(t: TemplateFallback, withButton: boolean): string {
+  if (t.name in PIKET_TEMPLATES) {
+    const def = PIKET_TEMPLATES[t.name as PiketTemplateName];
+    const text = fillPiketTemplate(def.name, t.params);
+    return def.quickReplies.length ? `${text} [${def.quickReplies.join(" | ")}]` : text;
+  }
   if (!(t.name in TEMPLATE_TEXT)) return t.params.join(" | ");
   const name = t.name as TemplateName;
   const text = fillTemplate(name, t.lang, t.params);
@@ -88,6 +96,9 @@ export async function sendTemplate(to: string, t: TemplateFallback): Promise<Sen
     if (withButton && t.urlParam) {
       components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.urlParam }] });
     }
+    (t.quickReplies ?? []).forEach((payload, i) => {
+      components.push({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload: payload.slice(0, 256) }] });
+    });
     return post({ to, type: "template", template: { name: t.name, language: { code: t.lang }, components } });
   };
   // Shape the send like Meta's approved version (it may lag behind the bot's text while an
@@ -190,6 +201,45 @@ export async function sendButtons(
   if (imageMediaId) interactive.header = { type: "image", image: { id: imageMediaId } };
   const r = await post({ to, type: "interactive", interactive });
   await logOut(to, "buttons", `${body} [${buttons.map((b) => b.title).join(" | ")}]`, r);
+  return r;
+}
+
+export interface ListRow {
+  /** Up to 200 chars, comes back as `list_reply.id`. */
+  id: string;
+  /** Up to 24 chars. */
+  title: string;
+  /** Up to 72 chars. */
+  description?: string;
+}
+
+/**
+ * Interactive list (inside the 24-hour window only): a button that opens up
+ * to 10 rows to pick from. Body max 1024 chars.
+ */
+export async function sendList(to: string, body: string, buttonText: string, rows: ListRow[], sectionTitle = "Pilihan"): Promise<SendResult> {
+  const r = await post({
+    to,
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: body.slice(0, 1024) },
+      action: {
+        button: buttonText.slice(0, 20),
+        sections: [
+          {
+            title: sectionTitle.slice(0, 24),
+            rows: rows.slice(0, 10).map((x) => ({
+              id: x.id.slice(0, 200),
+              title: x.title.slice(0, 24),
+              ...(x.description ? { description: x.description.slice(0, 72) } : {}),
+            })),
+          },
+        ],
+      },
+    },
+  });
+  await logOut(to, "list", `${body} [${rows.map((x) => x.title).join(" | ")}]`, r);
   return r;
 }
 

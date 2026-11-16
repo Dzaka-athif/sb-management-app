@@ -1,4 +1,5 @@
 import "server-only";
+import { handlePiketButton, handlePiketCommand, isPiketPayload } from "../piket/replies";
 import crypto from "node:crypto";
 import { readReceipt, type ReceiptReading } from "../ai/receipt";
 import { computeStatus, currentFrequency, immediateFrequencyChange, oldDebtStatus, type StatusResult } from "../billing/engine";
@@ -84,6 +85,9 @@ export function describeIncoming(msg: IncomingMessage): string {
 export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   void markRead(msg.id);
   const from = msg.from;
+  // Piket buttons come from anyone on a roster (renters, the owner, other jamaah), so route them first.
+  const piketPayload = msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id ?? msg.button?.payload;
+  if (isPiketPayload(piketPayload)) return handlePiketButton(from, piketPayload);
   if (isAdminPhone(from)) return handleAdminNumber(msg);
   if (env.paymentNotifyPhones.includes(normalizePhone(from))) return handleNotifyOnly(msg);
 
@@ -626,6 +630,8 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
     await sendText(from, TEXT.adminHelp);
     return;
   }
+
+  if (await handlePiketCommand(from, text)) return;
 
   const today = todaySydney();
   const cmd = parseCommand(text, today);

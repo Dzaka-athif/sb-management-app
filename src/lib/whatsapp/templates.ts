@@ -3,6 +3,13 @@ import { getBotSession, setBotSession } from "../db/store";
 import { env } from "../env";
 import type { Lang } from "../format";
 import { TEMPLATE_LINKS, TEMPLATE_TEXT, type TemplateName } from "../messages";
+import { PIKET_TEMPLATES, type PiketTemplateName } from "../piket/templates";
+
+/** The bot's own copy of a template's body (rent templates and piket templates). */
+function botBody(name: string, language: string): string | undefined {
+  if (name in PIKET_TEMPLATES) return language === "id" ? PIKET_TEMPLATES[name as PiketTemplateName].body : undefined;
+  return name in TEMPLATE_TEXT ? TEMPLATE_TEXT[name as TemplateName][language as Lang] : undefined;
+}
 
 /**
  * Managing message templates through Meta's API (instead of WhatsApp
@@ -123,7 +130,7 @@ export function templateText(t: TemplateInfo): string {
 export function templateButtons(t: TemplateInfo): string[] {
   return (t.components ?? [])
     .flatMap((c) => (c.type === "BUTTONS" ? (c.buttons ?? []) : []))
-    .map((b) => `${b.text} → ${b.url ?? ""}`);
+    .map((b) => (b.url ? `${b.text} → ${b.url}` : b.text));
 }
 
 /** Wording changes made together with the link edit (Meta allows one edit per day). */
@@ -164,7 +171,7 @@ export async function syncTemplateTexts(): Promise<{ name: string; language: str
   const out: { name: string; language: string; result: string }[] = [];
   for (const t of await listTemplates()) {
     if (!textDiffersFromBot(t)) continue;
-    const ours = TEMPLATE_TEXT[t.name as TemplateName][t.language as Lang]!;
+    const ours = botBody(t.name, t.language)!;
     const count = Math.max(0, ...[...ours.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
     const body = (t.components ?? []).find((c) => c.type === "BODY");
     const old = ((body?.example as { body_text?: string[][] } | undefined)?.body_text?.[0] ?? []).slice(0, count);
@@ -185,7 +192,7 @@ export async function syncTemplateTexts(): Promise<{ name: string; language: str
 
 /** True if the bot's copy of this template's text (TEMPLATE_TEXT) differs from Meta's. */
 export function textDiffersFromBot(t: TemplateInfo): boolean {
-  const ours = t.name in TEMPLATE_TEXT ? TEMPLATE_TEXT[t.name as TemplateName][t.language as Lang] : undefined;
+  const ours = botBody(t.name, t.language);
   const theirs = (t.components ?? []).find((c) => c.type === "BODY")?.text;
   return ours !== undefined && theirs !== undefined && ours !== theirs;
 }
@@ -250,6 +257,8 @@ interface TemplateDef {
   category: "UTILITY";
   body: string;
   example: string[];
+  /** Quick-reply button titles. */
+  quickReplies?: string[];
 }
 
 /**
@@ -274,6 +283,10 @@ export const APP_TEMPLATES: TemplateDef[] = [
     ].join("\n"),
     example: ["Senin, 16 Nov 2026", "Yoga (SB7) $80, 1 mgg; Ratna (SB3) $100, 1 mgg", "$180", "tidak ada"],
   },
+  // Piket (Jumatan / bersih masjid), see src/lib/piket/templates.ts.
+  ...Object.values(PIKET_TEMPLATES).map(
+    (t): TemplateDef => ({ name: t.name, language: "id", category: "UTILITY", body: t.body, example: t.example, quickReplies: t.quickReplies }),
+  ),
 ];
 
 /** Submit every app-defined template that doesn't exist yet. Returns what happened per template. */
@@ -297,6 +310,7 @@ export async function createMissingTemplates(): Promise<{ name: string; language
           components: [
             { type: "BODY", text: t.body, example: { body_text: [t.example] } },
             ...[linkButton(t.name, t.language)].filter((b) => b !== null),
+            ...(t.quickReplies?.length ? [{ type: "BUTTONS", buttons: t.quickReplies.map((text) => ({ type: "QUICK_REPLY", text })) }] : []),
           ],
         },
       });

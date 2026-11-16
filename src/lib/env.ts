@@ -9,6 +9,14 @@ export const env = {
   get serviceAccountJson() {
     return process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "";
   },
+  /** Separate Google Sheet for the piket (Jumatan / bersih masjid) module. Same service account. */
+  get piketSheetId() {
+    return process.env.PIKET_SHEET_ID?.trim() || "";
+  },
+  /** No piket sheet configured → local JSON file store (`.data/piket-demo.json`). */
+  get piketDemoMode() {
+    return !this.piketSheetId || !this.serviceAccountJson;
+  },
   /** Demo mode: no Google Sheet configured → local JSON file store, WhatsApp messages logged only. */
   get demoMode() {
     return !this.sheetId || !this.serviceAccountJson;

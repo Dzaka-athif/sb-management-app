@@ -1,0 +1,387 @@
+/**
+ * Tabs of the piket Google Sheet and tolerant row parsing. A row that can't be
+ * read is skipped and reported as a warning instead of crashing the job.
+ */
+import { type DateStr, parseLooseDate } from "../dates";
+import { normalizePhone } from "../phone";
+import type { Cell } from "../db/schema";
+import {
+  type Attendance,
+  type Away,
+  type BersihGroup,
+  HADIR_STATUSES,
+  type HadirStatus,
+  type JumatGroup,
+  KAFAROH_STATUSES,
+  type KafarohStatus,
+  type KhotbahDay,
+  PERAN,
+  type Peran,
+  type Person,
+  PIKET_KINDS,
+  PIKET_STATUSES,
+  type PiketData,
+  type PiketKind,
+  type PiketRecord,
+  type PiketSettings,
+  type PiketStatus,
+  type PiketWarning,
+} from "./types";
+
+export const PIKET_TABS = {
+  orang: "Orang",
+  grupJumat: "GrupJumat",
+  grupBersih: "GrupBersih",
+  khotbah: "JadwalKhotbah",
+  berhalangan: "Berhalangan",
+  piket: "Piket",
+  kehadiran: "Kehadiran",
+  pengaturan: "Pengaturan",
+} as const;
+
+export const PIKET_COLUMNS = {
+  [PIKET_TABS.orang]: ["nama", "panggilan", "no_wa", "catatan"],
+  [PIKET_TABS.grupJumat]: ["grup", "anggota_1", "anggota_2", "anggota_3", "anggota_4", "anggota_5"],
+  [PIKET_TABS.grupBersih]: ["grup", "leader", "anggota_1", "anggota_2", "anggota_3", "anggota_4", "anggota_5"],
+  [PIKET_TABS.khotbah]: ["tanggal", "jam", "khotib", "muadzin", "tema", "jilid_halaman"],
+  [PIKET_TABS.berhalangan]: ["nama", "dari", "sampai", "catatan"],
+  [PIKET_TABS.piket]: [
+    "id",
+    "jenis",
+    "tanggal",
+    "grup",
+    "anggota",
+    "posisi_awal",
+    "ditunda_awal",
+    "posisi_akhir",
+    "ditunda_akhir",
+    "dilewati",
+    "ditandai",
+    "status",
+    "dibuat_pada",
+    "diberitahu_pada",
+    "diingatkan_pada",
+    "dikirim_pada",
+    "catatan",
+  ],
+  [PIKET_TABS.kehadiran]: [
+    "id",
+    "piket_id",
+    "jenis",
+    "tanggal",
+    "nama",
+    "peran",
+    "status",
+    "kafaroh",
+    "kafaroh_lunas_pada",
+    "dicek_pada",
+    "kafaroh_diingatkan",
+    "diperbarui_pada",
+    "catatan",
+  ],
+  [PIKET_TABS.pengaturan]: ["kunci", "nilai", "keterangan"],
+} as const;
+
+export type PiketTab = keyof typeof PIKET_COLUMNS;
+
+/** Default texts, taken from the owner's own announcements. */
+export const DEFAULT_TUGAS_JUMAT = ["Menjaga Toilet.", "Mengatur parkir belakang SB.", "Menata Sandal/Sepatu"];
+
+export const DEFAULT_TUGAS_BERSIH = [
+  "Job 1 :",
+  "1. Membersihkan teras, veranda, halaman sekitar masjid, taman masjid dan luar pagar masjid.",
+  "2. Potong rumput halaman masjid dan Luar Pagar masjid jika diperlukan.",
+  "",
+  "Job 2",
+  "1. Membersihkan Halaman  SB 1, SB 3, SB 5 serta Luar pagar depan & belakang.",
+  "2 , Memotong rumput dari halaman sb 1 , sb 3 dan sb 5 termasuk luar pagar depan .",
+  "",
+  "Job 3 :",
+  "1. Membersihkan ruang generus SB 3 dan SB 4 termasuk terasnya dan mengosongkan BIN sampahnya.",
+  "2. Membersihkan ruang generus belakang SB 1  ( SEMUA Container ) ",
+  "3. Membersihkan toilet belakang sb 3 . ",
+  "",
+  "Job 4",
+  "1. Membersihkan TOILET laki2, tempat wudhu samping dan kitchen-nya.",
+  "2. Mengganti Toilet Tisu apabila habis. Mengisi Paper Towel dan mengosongkan bin sampahnya.",
+  "",
+  "Job 5",
+  "1. Membersihkan Toilet perempuan, tempat wudu, kitchen. Mengganti Toilet Tisu jika habis.",
+  "2. Mengisi Paper Towel dan mengosongkan BIN sampah, dan membersihkan bagian luar belakang toilet perempuan.",
+].join("\n");
+
+export const DEFAULT_SETTINGS: PiketSettings = {
+  modeUji: true,
+  jamPiketJumat: "12.30 PM",
+  jamKhotbah: "13:05",
+  tugasJumat: DEFAULT_TUGAS_JUMAT,
+  tugasBersih: DEFAULT_TUGAS_BERSIH,
+  catatanDalamMasjid: "NB : DALAM MASJID ( vakum karpet ) : Pak Nanan.",
+  kafaroh: "$50",
+  jumatMulai: { tanggal: "2026-11-20", grup: 17, urutan: 1 },
+  bersihMulai: { tanggal: "2026-11-21", grup: 12 },
+};
+
+/** Pengaturan rows: key, value, and a note for the owner. */
+export const SETTING_ROWS: { kunci: string; nilai: (s: PiketSettings) => string; keterangan: string }[] = [
+  { kunci: "mode_uji", nilai: (s) => (s.modeUji ? "ya" : "tidak"), keterangan: "ya = semua pesan pribadi dikirim ke nomor admin dulu (uji coba). Ganti ke tidak untuk mulai sungguhan." },
+  { kunci: "jam_piket_jumat", nilai: (s) => s.jamPiketJumat, keterangan: "Jam mulai piket Jumatan" },
+  { kunci: "jam_khotbah", nilai: (s) => s.jamKhotbah, keterangan: "Jam khotbah bawaan (bisa diubah per tanggal di JadwalKhotbah)" },
+  { kunci: "tugas_jumat", nilai: (s) => s.tugasJumat.join("\n"), keterangan: "Tugas piket Jumatan, satu per baris" },
+  { kunci: "tugas_bersih", nilai: (s) => s.tugasBersih, keterangan: "Teks job 1-5 di pengumuman bersih masjid" },
+  { kunci: "catatan_dalam_masjid", nilai: (s) => s.catatanDalamMasjid, keterangan: "Baris NB di pengumuman bersih masjid" },
+  { kunci: "kafaroh", nilai: (s) => s.kafaroh, keterangan: "Besar kafaroh piket bersih masjid" },
+  { kunci: "jumat_mulai_tanggal", nilai: (s) => s.jumatMulai.tanggal, keterangan: "Jumat pertama yang diatur bot" },
+  { kunci: "jumat_mulai_grup", nilai: (s) => String(s.jumatMulai.grup), keterangan: "Grup piket Jumat pada tanggal itu" },
+  { kunci: "jumat_mulai_urutan", nilai: (s) => String(s.jumatMulai.urutan), keterangan: "Mulai dari anggota ke berapa di grup itu (1 = pertama)" },
+  { kunci: "bersih_mulai_tanggal", nilai: (s) => s.bersihMulai.tanggal, keterangan: "Sabtu pertama yang diatur bot" },
+  { kunci: "bersih_mulai_grup", nilai: (s) => String(s.bersihMulai.grup), keterangan: "Grup bersih masjid pada weekend itu" },
+];
+
+// ---------------------------------------------------------------------------
+// Helpers
+
+export const cellStr = (v: Cell): string => (v === null || v === undefined ? "" : String(v).trim());
+
+export function splitList(v: Cell): string[] {
+  return cellStr(v)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function joinList(list: string[]): string {
+  return list.join(", ");
+}
+
+function isBlank(row: Cell[]): boolean {
+  return row.every((c) => cellStr(c) === "");
+}
+
+function pick<T extends string>(values: readonly T[], v: Cell, fallback: T): T | null {
+  const s = cellStr(v).toLowerCase();
+  if (s === "") return fallback;
+  return (values as readonly string[]).includes(s) ? (s as T) : null;
+}
+
+export function rowToObject(tab: PiketTab, row: Cell[]): Record<string, Cell> {
+  const out: Record<string, Cell> = {};
+  PIKET_COLUMNS[tab].forEach((c, i) => (out[c] = row[i]));
+  return out;
+}
+
+/** A record as a sheet row (lists joined with ", "). */
+export function objectToRow(tab: PiketTab, rec: object): (string | number)[] {
+  const r = rec as Record<string, unknown>;
+  return PIKET_COLUMNS[tab].map((c) => {
+    const v = r[c];
+    if (v === null || v === undefined) return "";
+    if (Array.isArray(v)) return joinList(v.map(String));
+    if (typeof v === "number") return v;
+    if (typeof v === "boolean") return v ? "ya" : "tidak";
+    return String(v);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Parsing
+
+export type PiketRaw = Record<string, Cell[][]>;
+
+export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
+  const warnings: PiketWarning[] = [];
+  const warn = (tab: string, i: number, message: string) => warnings.push({ tab, row: i + 2, message });
+  const rows = (tab: PiketTab) => (raw[tab] ?? []).map((r, i) => ({ r, i })).filter(({ r }) => !isBlank(r));
+
+  const people: Person[] = [];
+  const seen = new Set<string>();
+  for (const { r, i } of rows(PIKET_TABS.orang)) {
+    const o = rowToObject(PIKET_TABS.orang, r);
+    const nama = cellStr(o.nama);
+    if (!nama) {
+      warn(PIKET_TABS.orang, i, "nama kosong");
+      continue;
+    }
+    if (seen.has(nama.toLowerCase())) warn(PIKET_TABS.orang, i, `nama ganda: ${nama}`);
+    seen.add(nama.toLowerCase());
+    people.push({ nama, panggilan: cellStr(o.panggilan), no_wa: normalizePhone(cellStr(o.no_wa)), catatan: cellStr(o.catatan) });
+  }
+
+  const groupNumber = (tab: string, v: Cell, i: number): number | null => {
+    const n = Number(cellStr(v));
+    if (!Number.isInteger(n) || n <= 0) {
+      warn(tab, i, `grup bukan angka: "${cellStr(v)}"`);
+      return null;
+    }
+    return n;
+  };
+
+  const jumatGroups: JumatGroup[] = [];
+  for (const { r, i } of rows(PIKET_TABS.grupJumat)) {
+    const grup = groupNumber(PIKET_TABS.grupJumat, r[0], i);
+    if (grup === null) continue;
+    const anggota = r.slice(1).map(cellStr).filter(Boolean);
+    if (anggota.length) jumatGroups.push({ grup, anggota });
+  }
+  jumatGroups.sort((a, b) => a.grup - b.grup);
+
+  const bersihGroups: BersihGroup[] = [];
+  for (const { r, i } of rows(PIKET_TABS.grupBersih)) {
+    const grup = groupNumber(PIKET_TABS.grupBersih, r[0], i);
+    if (grup === null) continue;
+    const leader = cellStr(r[1]);
+    const anggota = r.slice(2).map(cellStr).filter(Boolean);
+    if (!leader && !anggota.length) continue;
+    if (!leader) warn(PIKET_TABS.grupBersih, i, `grup ${grup} belum punya leader`);
+    bersihGroups.push({ grup, leader, anggota });
+  }
+  bersihGroups.sort((a, b) => a.grup - b.grup);
+
+  const khotbah: KhotbahDay[] = [];
+  for (const { r, i } of rows(PIKET_TABS.khotbah)) {
+    const o = rowToObject(PIKET_TABS.khotbah, r);
+    const tanggal = parseLooseDate(o.tanggal, today);
+    if (!tanggal) {
+      warn(PIKET_TABS.khotbah, i, `tanggal tidak dikenali: "${cellStr(o.tanggal)}"`);
+      continue;
+    }
+    khotbah.push({
+      tanggal,
+      jam: cellStr(o.jam),
+      khotib: cellStr(o.khotib),
+      muadzin: cellStr(o.muadzin),
+      tema: cellStr(o.tema),
+      jilid_halaman: cellStr(o.jilid_halaman),
+    });
+  }
+  khotbah.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+
+  const away: Away[] = [];
+  for (const { r, i } of rows(PIKET_TABS.berhalangan)) {
+    const o = rowToObject(PIKET_TABS.berhalangan, r);
+    const nama = cellStr(o.nama);
+    const dari = parseLooseDate(o.dari, today);
+    const sampai = cellStr(o.sampai) ? parseLooseDate(o.sampai, today) : dari;
+    if (!nama || !dari || !sampai) {
+      warn(PIKET_TABS.berhalangan, i, "isi nama, dari dan sampai (tanggal)");
+      continue;
+    }
+    away.push({ nama, dari, sampai, catatan: cellStr(o.catatan) });
+  }
+
+  const records: PiketRecord[] = [];
+  for (const { r, i } of rows(PIKET_TABS.piket)) {
+    const o = rowToObject(PIKET_TABS.piket, r);
+    const jenis = pick<PiketKind>(PIKET_KINDS, o.jenis, "jumat");
+    const status = pick<PiketStatus>(PIKET_STATUSES, o.status, "menunggu");
+    const tanggal = parseLooseDate(o.tanggal, today);
+    if (!cellStr(o.id) || !jenis || !status || !tanggal) {
+      warn(PIKET_TABS.piket, i, "baris tidak lengkap (id, jenis, tanggal, status)");
+      continue;
+    }
+    records.push({
+      id: cellStr(o.id),
+      jenis,
+      tanggal,
+      grup: cellStr(o.grup),
+      anggota: splitList(o.anggota),
+      posisi_awal: cellStr(o.posisi_awal),
+      ditunda_awal: splitList(o.ditunda_awal),
+      posisi_akhir: cellStr(o.posisi_akhir),
+      ditunda_akhir: splitList(o.ditunda_akhir),
+      dilewati: splitList(o.dilewati),
+      ditandai: splitList(o.ditandai),
+      status,
+      dibuat_pada: cellStr(o.dibuat_pada),
+      diberitahu_pada: cellStr(o.diberitahu_pada),
+      diingatkan_pada: cellStr(o.diingatkan_pada),
+      dikirim_pada: cellStr(o.dikirim_pada),
+      catatan: cellStr(o.catatan),
+    });
+  }
+
+  const attendance: Attendance[] = [];
+  for (const { r, i } of rows(PIKET_TABS.kehadiran)) {
+    const o = rowToObject(PIKET_TABS.kehadiran, r);
+    const jenis = pick<PiketKind>(PIKET_KINDS, o.jenis, "jumat");
+    const peran = pick<Peran>(PERAN, o.peran, "piket");
+    const status = pick<HadirStatus>(HADIR_STATUSES, o.status, "");
+    const kafaroh = pick<KafarohStatus>(KAFAROH_STATUSES, o.kafaroh, "");
+    const tanggal = parseLooseDate(o.tanggal, today);
+    if (!cellStr(o.id) || !jenis || !peran || status === null || kafaroh === null || !tanggal) {
+      warn(PIKET_TABS.kehadiran, i, "baris tidak lengkap atau isinya tidak dikenali");
+      continue;
+    }
+    attendance.push({
+      id: cellStr(o.id),
+      piket_id: cellStr(o.piket_id),
+      jenis,
+      tanggal,
+      nama: cellStr(o.nama),
+      peran,
+      status,
+      kafaroh,
+      kafaroh_lunas_pada: cellStr(o.kafaroh_lunas_pada),
+      dicek_pada: cellStr(o.dicek_pada),
+      kafaroh_diingatkan: cellStr(o.kafaroh_diingatkan),
+      diperbarui_pada: cellStr(o.diperbarui_pada),
+      catatan: cellStr(o.catatan),
+    });
+  }
+
+  const settings = parseSettings(raw[PIKET_TABS.pengaturan] ?? [], today, (i, m) => warn(PIKET_TABS.pengaturan, i, m));
+
+  // Cross-checks: every roster name should be in Orang.
+  const known = new Set(people.map((p) => p.nama.toLowerCase()));
+  const missing = new Set<string>();
+  for (const g of jumatGroups) for (const n of g.anggota) if (!known.has(n.toLowerCase())) missing.add(n);
+  for (const g of bersihGroups) for (const n of [g.leader, ...g.anggota]) if (n && !known.has(n.toLowerCase())) missing.add(n);
+  for (const n of missing) warnings.push({ tab: PIKET_TABS.orang, row: 0, message: `${n} ada di grup tapi belum ada di tab Orang` });
+
+  return { people, jumatGroups, bersihGroups, khotbah, away, records, attendance, settings, warnings };
+}
+
+export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, m: string) => void = () => {}): PiketSettings {
+  const map = new Map<string, string>();
+  rows.forEach((r, i) => {
+    const k = cellStr(r[0]).toLowerCase();
+    if (!k) return;
+    if (map.has(k)) warn(i, `kunci ganda: ${k}`);
+    map.set(k, r[1] === null || r[1] === undefined ? "" : String(r[1]));
+  });
+  const d = DEFAULT_SETTINGS;
+  const text = (k: string, fallback: string) => {
+    const v = map.get(k);
+    return v !== undefined && v.trim() !== "" ? v : fallback;
+  };
+  const num = (k: string, fallback: number) => {
+    const n = Number(text(k, String(fallback)).trim());
+    return Number.isInteger(n) && n > 0 ? n : fallback;
+  };
+  const date = (k: string, fallback: DateStr) => parseLooseDate(text(k, fallback).trim(), today) ?? fallback;
+  const yes = (k: string, fallback: boolean) => {
+    const v = text(k, fallback ? "ya" : "tidak").trim().toLowerCase();
+    return ["ya", "y", "yes", "true", "1", "on"].includes(v);
+  };
+  return {
+    modeUji: yes("mode_uji", d.modeUji),
+    jamPiketJumat: text("jam_piket_jumat", d.jamPiketJumat).trim(),
+    jamKhotbah: text("jam_khotbah", d.jamKhotbah).trim(),
+    tugasJumat: text("tugas_jumat", d.tugasJumat.join("\n"))
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    tugasBersih: text("tugas_bersih", d.tugasBersih).replace(/\r\n/g, "\n").replace(/\s+$/, ""),
+    catatanDalamMasjid: text("catatan_dalam_masjid", d.catatanDalamMasjid).trim(),
+    kafaroh: text("kafaroh", d.kafaroh).trim(),
+    jumatMulai: {
+      tanggal: date("jumat_mulai_tanggal", d.jumatMulai.tanggal),
+      grup: num("jumat_mulai_grup", d.jumatMulai.grup),
+      urutan: num("jumat_mulai_urutan", d.jumatMulai.urutan),
+    },
+    bersihMulai: {
+      tanggal: date("bersih_mulai_tanggal", d.bersihMulai.tanggal),
+      grup: num("bersih_mulai_grup", d.bersihMulai.grup),
+    },
+  };
+}
