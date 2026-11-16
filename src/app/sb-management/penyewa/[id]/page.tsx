@@ -10,10 +10,10 @@ import { roomLabel } from "@/lib/view";
 
 export const metadata = { title: "Detail penyewa" };
 
-export default function RenterPage({ params }: PageProps<"/penyewa/[id]">) {
+export default function RenterPage({ params }: PageProps<"/sb-management/penyewa/[id]">) {
   return (
     <>
-      <BackLink href="/">Ringkasan</BackLink>
+      <BackLink href="/sb-management">Ringkasan</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <RenterDetail params={params} />
       </Suspense>
@@ -21,7 +21,7 @@ export default function RenterPage({ params }: PageProps<"/penyewa/[id]">) {
   );
 }
 
-async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["params"] }) {
+async function RenterDetail({ params }: { params: PageProps<"/sb-management/penyewa/[id]">["params"] }) {
   const { id } = await params;
   await connection();
   const snap = await getSnapshotCached();

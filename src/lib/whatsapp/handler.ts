@@ -181,7 +181,7 @@ function roomLabel(snap: Snapshot, renter: Renter): string {
 }
 
 function renterLink(renter: Renter): string {
-  return `${env.publicBaseUrl}/penyewa/${encodeURIComponent(renter.id)}`;
+  return `${env.publicBaseUrl}/sb-management/penyewa/${encodeURIComponent(renter.id)}`;
 }
 
 async function notifyAdmins(text: string): Promise<void> {
@@ -201,7 +201,7 @@ export async function alertFailedSend(to: string, waMessageId: string, error: st
   const renter = findRenterByPhone(await readSnapshot(), to);
   const name = env.contactNames.get(normalizePhone(to)) ?? renter?.nama;
   await notifyAdmins(
-    `⚠️ Pesan bot ke ${name ? `${name} (+${to})` : `+${to}`} gagal terkirim${error ? ` (${error})` : ""}. Detail: ${env.publicBaseUrl}/admin/log`,
+    `⚠️ Pesan bot ke ${name ? `${name} (+${to})` : `+${to}`} gagal terkirim${error ? ` (${error})` : ""}. Detail: ${env.publicBaseUrl}/sb-management/admin/log`,
   );
 }
 
@@ -578,12 +578,12 @@ async function createPendingPayment(input: {
         : `Dicatat: ${formatMoney(amount)}`,
     outcome ? "Salah? Tekan *Ubah jumlah* atau *Batalkan* (penyewa diminta kirim ulang bukti)." : splitLine(amount, reading),
     `ID: ${payment.id}`,
-    input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
+    input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/sb-management/admin`,
   ].filter(Boolean);
 
   let mediaId: string | null = null;
   if (input.adminImage) mediaId = await uploadMedia(input.adminImage.bytes, input.adminImage.mime);
-  if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/admin`);
+  if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/sb-management/admin`);
 
   const buttons = outcome
     ? [

@@ -389,11 +389,11 @@ export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> 
 
 /** Each template's link button. `path` is under PUBLIC_BASE_URL; "{{1}}" is the renter id. */
 export const TEMPLATE_LINKS: Record<TemplateName, { text: Partial<Record<Lang, string>>; path: string }> = {
-  pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}" },
-  kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/penyewa/{{1}}" },
-  info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/penyewa/{{1}}" },
-  notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/admin" },
-  ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/" },
+  pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/sb-management/penyewa/{{1}}" },
+  kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/sb-management/penyewa/{{1}}" },
+  info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/sb-management/penyewa/{{1}}" },
+  notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/sb-management/admin" },
+  ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/sb-management" },
 };
 
 /** The template's text with its {{n}} filled, as the renter would see it. */

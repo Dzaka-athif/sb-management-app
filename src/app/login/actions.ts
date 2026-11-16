@@ -15,7 +15,12 @@ export async function login(_prev: { message: string }, formData: FormData): Pro
     return { message: "Kata sandi salah." };
   }
   await startSession();
-  redirect("/admin");
+  redirect(safeNext(String(formData.get("next") ?? "")));
+}
+
+/** Only same-site paths (no "//host" or "https://…"), defaulting to the landing page. */
+function safeNext(next: string): string {
+  return /^\/(?![\/\\])/.test(next) ? next : "/";
 }
 
 export async function logout() {

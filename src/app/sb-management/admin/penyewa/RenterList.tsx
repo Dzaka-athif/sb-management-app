@@ -42,7 +42,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
       <ul className="divide-y divide-line md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={`/admin/penyewa/${r.id}`} className="block px-4 py-3.5 active:bg-paper">
+            <Link href={`/sb-management/admin/penyewa/${r.id}`} className="block px-4 py-3.5 active:bg-paper">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold">{r.nama}</div>
@@ -77,7 +77,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
           {rows.map((r) => (
             <tr key={r.id} className="group relative hover:bg-paper/70">
               <td className={tdCls}>
-                <Link href={`/admin/penyewa/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:text-brand">
+                <Link href={`/sb-management/admin/penyewa/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:text-brand">
                   {r.nama}
                 </Link>
                 <div className="text-sm text-muted">

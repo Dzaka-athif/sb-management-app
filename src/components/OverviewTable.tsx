@@ -65,7 +65,7 @@ function Owed({ r }: { r: PublicRenterRow }) {
   );
 }
 
-export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRenterRow[]; basePath?: string }) {
+export function OverviewTable({ rows, basePath = "/sb-management/penyewa" }: { rows: PublicRenterRow[]; basePath?: string }) {
   const [house, setHouse] = useState<HouseFilter>("Semua");
   const [status, setStatus] = useState<StatusFilter>("semua");
   const [query, setQuery] = useState("");

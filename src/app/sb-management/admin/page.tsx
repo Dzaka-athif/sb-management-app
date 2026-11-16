@@ -23,7 +23,7 @@ export default function AdminHome() {
       <PageTitle
         sub="Yang perlu ditindaklanjuti, bukti transfer yang menunggu, dan pembayaran terbaru."
         action={
-          <Link href="/admin/catat" className={buttonCls("primary")}>
+          <Link href="/sb-management/admin/catat" className={buttonCls("primary")}>
             Catat bayar
           </Link>
         }
@@ -118,14 +118,14 @@ async function Queue() {
                   <input type="hidden" name="id" value={r.id} />
                 </ActionForm>
               ) : null}
-              <Link href={`/admin/penyewa/${r.id}`} className={buttonCls("secondary")}>
+              <Link href={`/sb-management/admin/penyewa/${r.id}`} className={buttonCls("secondary")}>
                 Buka
               </Link>
             </AttentionRow>
           ))}
           {failedSends ? (
             <AttentionRow tone="late" title={`${failedSends} pesan WhatsApp gagal terkirim (7 hari terakhir)`} text="Lihat siapa dan alasannya di Log.">
-              <Link href="/admin/log?gagal=1" className={buttonCls("secondary")}>
+              <Link href="/sb-management/admin/log?gagal=1" className={buttonCls("secondary")}>
                 Lihat
               </Link>
             </AttentionRow>
@@ -242,7 +242,7 @@ async function Queue() {
               const r = renterName.get(p.penyewa_id);
               return (
                 <li key={p.id}>
-                  <Link href={`/admin/penyewa/${p.penyewa_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6">
+                  <Link href={`/sb-management/admin/penyewa/${p.penyewa_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6">
                     <span className="min-w-0">
                       <span className="block font-semibold">{r?.nama ?? p.penyewa_id}</span>
                       <span className="block text-sm text-muted">
@@ -291,7 +291,7 @@ async function TemplateAttention() {
       title={`${notApproved.length} template WhatsApp belum disetujui Meta`}
       text={notApproved.map((t) => `${t.name} (${t.language}): ${t.status === "PENDING" ? "dalam review" : t.status.toLowerCase()}`).join(", ")}
     >
-      <Link href="/admin/pengaturan" className={buttonCls("secondary")}>
+      <Link href="/sb-management/admin/pengaturan" className={buttonCls("secondary")}>
         Lihat
       </Link>
     </AttentionRow>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifyToken } from "./lib/auth-token";
 
 /**
- * Optimistic redirect for admin pages. Real authorization happens again in
+ * Optimistic redirect for admin pages (Rumah Sabilillah admin and the whole piket section). Real authorization happens again in
  * every admin page and Server Action via `requireAdmin()`.
  */
 export async function proxy(request: NextRequest) {
@@ -18,5 +18,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/sb-management/admin/:path*", "/announcements/:path*", "/announcements"],
 };

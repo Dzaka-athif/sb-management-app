@@ -10,7 +10,7 @@ export const metadata = { title: "Tambah penyewa" };
 export default function NewRenterPage() {
   return (
     <>
-      <BackLink href="/admin/penyewa">Semua penyewa</BackLink>
+      <BackLink href="/sb-management/admin/penyewa">Semua penyewa</BackLink>
       <PageTitle sub="Penyewa baru langsung muncul di halaman ringkasan.">Tambah penyewa</PageTitle>
       <Suspense fallback={<Skeleton rows={4} />}>
         <NewRenter />

@@ -14,7 +14,7 @@ import { RecordFields, type RenterOption } from "./RecordFields";
 
 export const metadata = { title: "Catat pembayaran" };
 
-export default function RecordPaymentPage({ searchParams }: PageProps<"/admin/catat">) {
+export default function RecordPaymentPage({ searchParams }: PageProps<"/sb-management/admin/catat">) {
   return (
     <>
       <PageTitle sub="Sama dengan perintah WhatsApp “cash”. Pembayaran langsung disetujui.">Catat pembayaran</PageTitle>
@@ -25,7 +25,7 @@ export default function RecordPaymentPage({ searchParams }: PageProps<"/admin/ca
   );
 }
 
-async function RecordForm({ searchParams }: { searchParams: PageProps<"/admin/catat">["searchParams"] }) {
+async function RecordForm({ searchParams }: { searchParams: PageProps<"/sb-management/admin/catat">["searchParams"] }) {
   await requireAdmin();
   await connection();
   const sp = await searchParams;

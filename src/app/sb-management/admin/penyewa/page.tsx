@@ -16,7 +16,7 @@ export default function RentersPage() {
       <PageTitle
         sub="Ketuk penyewa untuk mengubah data, mencatat pembayaran, atau mencatat keluar."
         action={
-          <Link href="/admin/penyewa/baru" className={buttonCls("primary")}>
+          <Link href="/sb-management/admin/penyewa/baru" className={buttonCls("primary")}>
             <span aria-hidden="true" className="text-xl leading-none">+</span> Tambah penyewa
           </Link>
         }

@@ -1,98 +1,64 @@
-import { connection } from "next/server";
-import { Suspense, type ReactNode } from "react";
-import { OverviewTable } from "@/components/OverviewTable";
-import { PageTitle, Panel, Skeleton } from "@/components/ui";
-import { getSnapshotCached } from "@/lib/db/cached";
-import { todaySydney } from "@/lib/dates";
-import { formatDateLong, formatMoney } from "@/lib/format";
-import { buildOverview } from "@/lib/view";
+import Link from "next/link";
+import type { ReactNode } from "react";
 
+export const metadata = { title: { absolute: "Sabilillah Sydney" } };
+
+/** Landing page: one button per section of the site. */
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <>
-          <PageTitle>Status sewa</PageTitle>
-          <Skeleton rows={6} />
-        </>
-      }
-    >
-      <Overview />
-    </Suspense>
-  );
-}
-
-async function Overview() {
-  await connection();
-  const snap = await getSnapshotCached();
-  const today = todaySydney();
-  const { rows, summaries } = buildOverview(snap, today);
-  const [all, ...houses] = summaries;
-  // "Belum dibayar" counts everyone, including moved-out renters who still owe.
-  const oldDebtTotal = rows.reduce((sum, r) => sum + r.oldDebt, 0);
-  const unpaidTotal = Math.round((all.totalOverdue + oldDebtTotal) * 100) / 100;
-
-  return (
-    <>
-      <PageTitle sub={`Per ${formatDateLong(today)} · ketuk nama untuk melihat detail`}>Status sewa</PageTitle>
-      <div className="space-y-8">
-        {/* One summary card (after Mercury's account summary), cells split by hairlines. */}
-        <Panel className="grid auto-rows-fr grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
-          <Summary
-            label="Belum dibayar"
-            value={formatMoney(unpaidTotal)}
-            tone={unpaidTotal > 0 ? "late" : "ok"}
-            note={
-              unpaidTotal > 0 ? (
-                <>
-                  <span className="whitespace-nowrap">Baru {formatMoney(all.totalOverdue)}</span> ·{" "}
-                  <span className="whitespace-nowrap">Lama {formatMoney(oldDebtTotal)}</span>
-                </>
-              ) : (
-                "Alhamdulillah, semua lunas"
-              )
-            }
-          />
-          <Summary label="Terkumpul bulan ini" value={formatMoney(all.collectedThisMonth)} note="Pembayaran yang sudah disetujui" />
-          <Summary
-            label="Penyewa aktif"
-            value={all.activeRenters}
-            note={houses.map((h) => `${h.key}: ${h.activeRenters}`).join(" · ")}
-          />
-          <Summary
-            label="Menunggu verifikasi"
-            value={all.pendingCount}
-            tone={all.pendingCount > 0 ? "wait" : undefined}
-            note={all.pendingCount > 0 ? "Bukti transfer belum dicek" : "Tidak ada"}
-          />
-        </Panel>
-
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Penyewa</h2>
-          <OverviewTable rows={rows} />
-        </section>
+    <div className="mx-auto max-w-3xl py-2 sm:py-8">
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assalamualaikum wr wb</h1>
+      <p className="mt-1.5 text-muted">Pilih halaman yang ingin dibuka.</p>
+      <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2">
+        <SectionButton
+          href="/sb-management"
+          title="Rumah Sabilillah"
+          description="Status sewa SB3 & SB7, pembayaran dan admin penyewa."
+          icon={
+            <>
+              <path d="M3 11 12 4l9 7" />
+              <path d="M5.5 9.5V20h13V9.5" />
+              <path d="M10 20v-5.5h4V20" />
+            </>
+          }
+        />
+        <SectionButton
+          href="/announcements"
+          title="Piket & Pengumuman"
+          description="Jadwal khotbah, piket Jumatan dan piket bersih masjid."
+          icon={
+            <>
+              <path d="M4 10v4h3l6 4V6L7 10H4Z" />
+              <path d="M16.5 9a4 4 0 0 1 0 6" />
+              <path d="M19 6.5a7.5 7.5 0 0 1 0 11" />
+            </>
+          }
+        />
       </div>
-    </>
+    </div>
   );
 }
 
-function Summary({
-  label,
-  value,
-  note,
-  tone,
-}: {
-  label: string;
-  value: ReactNode;
-  note?: ReactNode;
-  tone?: "late" | "ok" | "wait";
-}) {
-  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
+function SectionButton({ href, title, description, icon }: { href: string; title: string; description: string; icon: ReactNode }) {
   return (
-    <div className="min-w-0 bg-white p-4 sm:p-5">
-      <div className="text-sm text-muted">{label}</div>
-      <div className={`tabular mt-1 text-2xl font-semibold tracking-tight sm:text-[1.75rem] ${color}`}>{value}</div>
-      {note ? <div className="mt-1 text-sm leading-snug text-muted">{note}</div> : null}
-    </div>
+    <Link
+      href={href}
+      className="group flex items-start gap-4 rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong hover:bg-paper/40 sm:p-6"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-white" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-6">
+          {icon}
+        </svg>
+      </span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-lg font-semibold group-hover:text-brand">
+          {title}
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+            <path d="M6 3l5 5-5 5" />
+          </svg>
+        </span>
+        <span className="mt-1 block text-muted">{description}</span>
+      </span>
+    </Link>
   );
 }

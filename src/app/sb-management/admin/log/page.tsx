@@ -24,7 +24,7 @@ function formatTs(iso: string): string {
   return d.toLocaleString("id-ID", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function LogPage({ searchParams }: PageProps<"/admin/log">) {
+export default function LogPage({ searchParams }: PageProps<"/sb-management/admin/log">) {
   return (
     <>
       <PageTitle sub={`${PER_THREAD} pesan terakhir per orang dan ${LIMIT} pengingat terbaru. Data lengkap ada di tab LogWA dan LogPengingat.`}>
@@ -41,7 +41,7 @@ function param(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v) ?? "";
 }
 
-async function Logs({ searchParams }: { searchParams: PageProps<"/admin/log">["searchParams"] }) {
+async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/admin/log">["searchParams"] }) {
   await requireAdmin();
   await connection();
   const sp = await searchParams;
@@ -88,7 +88,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/admin/log">["s
               Terapkan
             </button>
             {filtered ? (
-              <Link href="/admin/log" className="text-sm font-medium text-brand underline underline-offset-2">
+              <Link href="/sb-management/admin/log" className="text-sm font-medium text-brand underline underline-offset-2">
                 Tampilkan semua
               </Link>
             ) : null}

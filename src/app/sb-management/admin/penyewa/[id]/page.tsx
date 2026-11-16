@@ -25,10 +25,10 @@ import { RenterForm } from "../RenterForm";
 
 export const metadata = { title: "Ubah penyewa" };
 
-export default function AdminRenterPage({ params }: PageProps<"/admin/penyewa/[id]">) {
+export default function AdminRenterPage({ params }: PageProps<"/sb-management/admin/penyewa/[id]">) {
   return (
     <>
-      <BackLink href="/admin/penyewa">Semua penyewa</BackLink>
+      <BackLink href="/sb-management/admin/penyewa">Semua penyewa</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Detail params={params} />
       </Suspense>
@@ -36,7 +36,7 @@ export default function AdminRenterPage({ params }: PageProps<"/admin/penyewa/[i
   );
 }
 
-async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["params"] }) {
+async function Detail({ params }: { params: PageProps<"/sb-management/admin/penyewa/[id]">["params"] }) {
   await requireAdmin();
   await connection();
   const { id } = await params;
@@ -54,10 +54,10 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
+          <Link href={`/sb-management/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
             Catat pembayaran
           </Link>
-          <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
+          <Link href={`/sb-management/penyewa/${renter.id}`} className={buttonCls("secondary")}>
             Lihat halaman publik
           </Link>
           {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
@@ -76,7 +76,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
         {renter.no_wa ? (
           <p className="tabular text-sm text-muted">
             WhatsApp +{renter.no_wa} ·{" "}
-            <Link href={`/admin/log?no=${renter.no_wa}`} className="font-medium text-brand underline underline-offset-2">
+            <Link href={`/sb-management/admin/log?no=${renter.no_wa}`} className="font-medium text-brand underline underline-offset-2">
               Lihat chat WhatsApp
             </Link>
           </p>
