@@ -25,6 +25,11 @@ export async function GET(request: Request) {
     return Response.json({ error: "CRON_SECRET belum diatur" }, { status: 401 });
   }
 
+  // Production without its own piket Sheet would run on built-in demo rosters and message the admins about them.
+  if (env.piketDemoMode && !env.demoMode) {
+    return Response.json({ skipped: "PIKET_SHEET_ID belum diatur" });
+  }
+
   const force = url.searchParams.get("force") === "1";
   const hour = force && url.searchParams.get("hour") ? Number(url.searchParams.get("hour")) : sydneyHour();
   const dateParam = url.searchParams.get("date");
@@ -36,6 +41,9 @@ export async function GET(request: Request) {
   try {
     // v2 (spec §16): `?via=gateway` sends through the third-party gateway instead of Meta.
     const via = url.searchParams.get("via") === "gateway" ? gatewayFromEnv() : null;
+    if (via && !via.live && !env.demoMode) {
+      return Response.json({ ok: false, error: "FONNTE_TOKEN belum diatur: gateway demo tidak boleh dipakai dengan data asli" }, { status: 400 });
+    }
     const summary = via ? await runWithGateway(via, () => runPiketJob({ date, hour })) : await runPiketJob({ date, hour });
     invalidatePiketFromRoute();
     return Response.json({ ok: true, ...summary });

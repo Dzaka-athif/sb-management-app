@@ -16,7 +16,8 @@ export const maxDuration = 60;
  */
 function authorized(request: Request): boolean {
   const secret = env.gatewayWebhookSecret;
-  if (!secret) return !env.fonnteToken; // demo: no token, no secret needed
+  // Without a secret only local demo data may be touched; with the real Sheet a forged post could record payments.
+  if (!secret) return env.demoMode && !env.fonnteToken;
   return new URL(request.url).searchParams.get("secret") === secret;
 }
 

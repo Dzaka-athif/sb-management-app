@@ -34,6 +34,9 @@ export async function GET(request: Request) {
   try {
     // v2 (spec §16): `?via=gateway` sends through the third-party gateway instead of Meta.
     const via = url.searchParams.get("via") === "gateway" ? gatewayFromEnv() : null;
+    if (via && !via.live && !env.demoMode) {
+      return Response.json({ ok: false, error: "FONNTE_TOKEN belum diatur: gateway demo tidak boleh dipakai dengan data asli" }, { status: 400 });
+    }
     const summary = via ? await runWithGateway(via, () => runReminderJob()) : await runReminderJob();
     let rekap = "ok";
     try {

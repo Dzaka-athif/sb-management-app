@@ -50,7 +50,14 @@ async function Console() {
         </ul>
       </Panel>
 
-      <FormCard title="Simulator pesan masuk" description="Pura-pura ada pesan WhatsApp masuk lewat gateway. Selalu memakai gateway demo: balasan bot masuk ke outbox, tidak benar-benar dikirim.">
+      <FormCard
+        title="Simulator pesan masuk"
+        description={
+          env.demoMode
+            ? "Pura-pura ada pesan WhatsApp masuk lewat gateway. Selalu memakai gateway demo: balasan bot masuk ke outbox, tidak benar-benar dikirim."
+            : "Tidak aktif di situs ini: data penyewa asli (Google Sheet) bisa berubah. Coba di komputer sendiri dengan mode demo (pnpm dev)."
+        }
+      >
         <ActionForm action={simulateIncomingAction} submitLabel="Kirim ke bot" pendingLabel="Memproses…" layout="footer">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
