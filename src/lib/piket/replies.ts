@@ -40,7 +40,7 @@ export async function handlePiketButton(from: string, payload: string): Promise<
     }
     if (action === "siap") {
       const r = await approveRecord(id);
-      await sendText(from, r.ok ? `${r.message}\n\nJangan lupa teruskan pengumuman di atas ke grup.` : r.message);
+      await sendText(from, r.ok && !r.postedToGroup ? `${r.message}\n\nJangan lupa teruskan pengumuman di atas ke grup.` : r.message);
       return;
     }
     if (action === "x" || action === "u") {

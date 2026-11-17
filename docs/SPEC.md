@@ -444,3 +444,41 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 **Test mode.** `mode_uji = ya` (the default) sends every private message to `ADMIN_PHONES` instead, labelled "[uji, untuk <name> <number>]". Set it to `tidak` in the Pengaturan tab to go live.
 
 **Not done yet:** the cleanup leader doesn't get a summary of the week. The admin sees it in the Friday preview and on `/announcements`.
+
+## 16. v2: third-party WhatsApp gateway (2026-11-17, skeleton)
+
+**Why.** Meta refuses to deliver this business's messages to Indonesian (+62) numbers (error 130497: its cross-country anti-scam limit for businesses outside Indonesia). Several renters only have +62 numbers. The Groups API doesn't help either: it needs an Official Business Account, people can only join by invite link, and the block would likely still apply. v2 therefore tries an unofficial gateway, **Fonnte** (fonnte.com). It connects a normal WhatsApp number by QR code, so any country and real groups work. The risk: WhatsApp can ban the number, and no template approvals are involved.
+
+**Side by side.** `/sb-management` keeps using Meta, unchanged. `/sb-management-v2` shows the same data (same Sheet) with the bot on the gateway. The landing page has a button for it. Nothing in v1 changes unless the v2 env vars are set.
+
+**How it works.**
+- `src/lib/gateway/` defines the gateway interface plus a Fonnte implementation and a demo implementation.
+  - **Demo** is used when `FONNTE_TOKEN` is empty. Messages are logged and kept in `.data/gateway-outbox.json`.
+  - **Fonnte** sends via `POST https://api.fonnte.com/send` with the raw token as `Authorization` and `countryCode: "0"` (full international numbers).
+- **Same bot code, different transport.** `runWithGateway(gateway, fn)` (AsyncLocalStorage) makes every send inside `fn` go through the gateway. `whatsapp/client.ts` checks `activeGateway()`:
+  - text → text
+  - reply buttons and lists → the body plus "Balas dengan angka: 1. … 2. …"
+  - link buttons → the link written out
+  - templates → their filled text (no 24-hour window, so no template fallback)
+  - read receipts → skipped
+- **Numbered replies.** The offered options are saved as a bot session (`<phone>#gw-choices`, 6 h). A bare number reply becomes the matching `button_reply`, so `handleIncoming` runs unchanged.
+- **Webhook.** `POST /api/gateway/fonnte?secret=<GATEWAY_WEBHOOK_SECRET>`. Set it in Fonnte → device → edit, with **auto read on**. Fonnte signs nothing, so the URL secret is the only check. It also accepts Fonnte's device-status webhook (logged only for now).
+  - Attachments arrive as a URL (paid Fonnte packages only) and become media id `gw:<url>`, which `downloadMedia` fetches. The receipt reader then works as in v1.
+  - Group messages are logged and ignored.
+- **Cron.** `/api/cron/reminders?via=gateway` and `/api/cron/piket?via=gateway` run the same jobs through the gateway. They are **not** in `vercel.json`. Switch one transport off before scheduling the other, or renters get reminded twice. Reminders are deduplicated per renter per day either way.
+- **Piket group.** When `PIKET_GROUP_ID` (`…@g.us`) is set and a gateway is available, an approved announcement is posted straight into the group, and the "teruskan ke grup" reminders disappear. In test mode it goes to `ADMIN_PHONES` instead. This works from v1 approvals too once `FONNTE_TOKEN` is set.
+- **Console.** `/sb-management-v2/gateway` (admin) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send, a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
+
+**Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
+
+**Not done yet / to verify with a real Fonnte device:**
+- Proof images to the admin: Fonnte sends files by public URL only. For now the admin gets the text and the website link (`uploadMedia` returns null under a gateway).
+- Webhook details Fonnte doesn't document:
+  - the content type (JSON assumed, form accepted)
+  - whether `sender` is the group id when `member` is set
+  - how long attachment URLs stay valid
+  - retry behaviour (deduplication uses `inboxid` if the device inbox is on, else a content hash)
+- The "Balas dengan angka" footer is bilingual when the language isn't known; per-renter language could pick one.
+- Device disconnect alerts to the admin.
+- v2-specific renter and admin pages (renter links still open v1 pages).
+- Per-recipient routing (e.g. only +62 numbers via the gateway, everything else via Meta) is possible with the same `runWithGateway` seam, if that turns out better than a full switch.

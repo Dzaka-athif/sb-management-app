@@ -20,6 +20,7 @@ import {
 import { awayOn, canonicalName, displayName, findPerson, nameKey, sameName } from "./people";
 import { bersihGroupFor, bersihMembers, formatCursor, khotbahMonthStatus, khotbahMonthsReady, parseCursor, planJumatFor } from "./rotation";
 import { bersihDeadline, dueTasks } from "./schedule";
+import { groupPostingEnabled, postAnnouncementToGroup } from "./group";
 import { addAttendance, addRecord, readPiket, updateAttendance, updateRecord } from "./store";
 import { fillPiketTemplate, type PiketTemplateName } from "./templates";
 import type { Attendance, PiketData, PiketRecord } from "./types";
@@ -290,7 +291,7 @@ export async function sendPreview(to: string, data: PiketData, rec: PiketRecord,
     return sendText(to, `☝️ Pengumuman ${recordLabel(rec)}. Pesan pribadi sudah dikirim${rec.dikirim_pada ? ` (${formatTime(rec.dikirim_pada)})` : ""}.`);
   }
   const warnings = recordWarnings(data, rec);
-  const lines = [`☝️ Pengumuman ${recordLabel(rec)}. Cek dulu, lalu teruskan ke grup.`];
+  const lines = [`☝️ Pengumuman ${recordLabel(rec)}. ${groupPostingEnabled() && !data.settings.modeUji ? "Cek dulu; setelah disetujui, bot mengirimnya ke grup." : "Cek dulu, lalu teruskan ke grup."}`];
   if (extra) lines.push("", extra);
   if (rec.jenis === "jumat") {
     lines.push("", "Ada yang berhalangan? Pilih namanya; bot menggantinya dengan orang berikutnya dan membuat ulang pengumumannya.");
@@ -369,7 +370,7 @@ export async function setUnavailable(recId: string, name: string, unavailable: b
 }
 
 /** The owner approves: record who's on duty, then send every private message. */
-export async function approveRecord(recId: string): Promise<{ ok: boolean; message: string }> {
+export async function approveRecord(recId: string): Promise<{ ok: boolean; message: string; postedToGroup?: boolean }> {
   const data = await readPiket();
   const rec = data.records.find((r) => r.id === recId);
   if (!rec) return { ok: false, message: "Jadwal tidak ditemukan." };
@@ -451,9 +452,14 @@ export async function approveRecord(recId: string): Promise<{ ok: boolean; messa
     }
   }
 
-  const summary = deliverySummary(deliveries) || "Tidak ada penerima.";
+  // v2: with a gateway and PIKET_GROUP_ID, the announcement goes into the group too (no manual forward).
+  const group = await postAnnouncementToGroup(announcementFor(data, rec), s.modeUji).catch((err) => ({
+    line: `Pengumuman ke grup gagal: ${err instanceof Error ? err.message : String(err)}`,
+    posted: false,
+  }));
+  const summary = [deliverySummary(deliveries) || "Tidak ada penerima.", group.line].filter(Boolean).join("\n");
   await updateRecord(rec.id, { catatan: summary.replace(/\n/g, " · ").slice(0, 900) });
-  return { ok: true, message: `Pesan ${recordLabel(rec)} dikirim.\n${summary}` };
+  return { ok: true, message: `Pesan ${recordLabel(rec)} dikirim.\n${summary}`, postedToGroup: group.posted };
 }
 
 // ---------------------------------------------------------------------------

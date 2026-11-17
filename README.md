@@ -54,9 +54,10 @@ Copy `.env.example` to `.env.local` (or set the same values in Vercel) and follo
 | `src/lib/payments.ts` | Approve / reject / record payment + receipts (used by web and bot) |
 | `src/lib/messages.ts` | All Indonesian message texts |
 | `src/lib/whatsapp/` | Cloud API client, webhook signature, message handler, command parser |
+| `src/lib/gateway/` | v2 third-party gateway (Fonnte + demo outbox), buttons → numbered text, webhook parsing (spec §16) |
 | `src/lib/ai/receipt.ts` | Claude vision receipt reader |
 | `src/lib/reminders*.ts` | Reminder cadence, job, Monday admin digest |
 | `src/lib/rekap*.ts` | `Rekap Mingguan` weekly grid |
-| `src/app/` | Pages (public `/`, `/penyewa/[id]`; admin `/admin/*`) and API routes |
+| `src/app/` | Pages (public `/`, `/sb-management/*`, `/announcements/*`; v2 at `/sb-management-v2/*`) and API routes |
 
 This is Next.js 16.4 with Cache Components. Pages that depend on "today" read data inside `<Suspense>` after `connection()`. See `node_modules/next/dist/docs/` for the current APIs.

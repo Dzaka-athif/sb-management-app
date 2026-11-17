@@ -1,6 +1,7 @@
 import { invalidateFromRoute } from "@/lib/db/cached";
 import { sydneyHour } from "@/lib/dates";
 import { env } from "@/lib/env";
+import { gatewayFromEnv, runWithGateway } from "@/lib/gateway";
 import { regenerateRekap } from "@/lib/rekap";
 import { runReminderJob } from "@/lib/reminders";
 
@@ -31,7 +32,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const summary = await runReminderJob();
+    // v2 (spec §16): `?via=gateway` sends through the third-party gateway instead of Meta.
+    const via = url.searchParams.get("via") === "gateway" ? gatewayFromEnv() : null;
+    const summary = via ? await runWithGateway(via, () => runReminderJob()) : await runReminderJob();
     let rekap = "ok";
     try {
       await regenerateRekap();

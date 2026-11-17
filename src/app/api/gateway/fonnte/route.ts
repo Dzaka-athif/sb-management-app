@@ -1,0 +1,54 @@
+import { after } from "next/server";
+import { invalidateFromRoute } from "@/lib/db/cached";
+import { env } from "@/lib/env";
+import { gatewayFromEnv } from "@/lib/gateway";
+import { parseFonnteWebhook, type FonnteWebhookBody } from "@/lib/gateway/fonnte-parse";
+import { processGatewayIncoming } from "@/lib/gateway/inbound";
+
+/** Screenshot → AI → Sheet work runs after the response; allow time for it. */
+export const maxDuration = 60;
+
+/**
+ * v2 webhook (spec §16). Set it in Fonnte → device → edit, with "auto read" on:
+ *   https://<site>/api/gateway/fonnte?secret=<GATEWAY_WEBHOOK_SECRET>
+ * Fonnte signs nothing, so the secret in the URL is the only check. It also
+ * receives Fonnte's device-status webhook (connect / disconnect).
+ */
+function authorized(request: Request): boolean {
+  const secret = env.gatewayWebhookSecret;
+  if (!secret) return !env.fonnteToken; // demo: no token, no secret needed
+  return new URL(request.url).searchParams.get("secret") === secret;
+}
+
+export async function GET(request: Request) {
+  if (!authorized(request)) return new Response("Forbidden", { status: 403 });
+  return Response.json({ ok: true, gateway: env.fonnteToken ? "fonnte" : "demo" });
+}
+
+export async function POST(request: Request) {
+  if (!authorized(request)) return new Response("Forbidden", { status: 403 });
+
+  const raw = await request.text();
+  let body: FonnteWebhookBody;
+  try {
+    body = JSON.parse(raw) as FonnteWebhookBody;
+  } catch {
+    // Not documented, but accept form posts too.
+    body = Object.fromEntries(new URLSearchParams(raw)) as FonnteWebhookBody;
+  }
+
+  const event = parseFonnteWebhook(body);
+  if (event.kind === "device") {
+    // TODO(v2): alert the admin (and show it in the console) when the number disconnects.
+    console.warn(`[gateway:fonnte] device ${event.device} ${event.status}${event.reason ? ` (${event.reason})` : ""}`);
+    return Response.json({ ok: true });
+  }
+  if (event.kind === "ignored") return Response.json({ ok: true, ignored: event.reason });
+
+  const gateway = gatewayFromEnv();
+  after(async () => {
+    await processGatewayIncoming(gateway, event.message);
+    invalidateFromRoute();
+  });
+  return Response.json({ ok: true });
+}

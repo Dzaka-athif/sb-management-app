@@ -34,6 +34,17 @@ export default function HomePage() {
             </>
           }
         />
+        <SectionButton
+          href="/sb-management-v2"
+          title="Rumah Sabilillah v2 (uji coba)"
+          description="Data yang sama, bot WhatsApp lewat gateway pihak ketiga."
+          icon={
+            <>
+              <path d="M4 5h16v11H8l-4 4V5Z" />
+              <path d="M8.5 10.5h7" />
+            </>
+          }
+        />
       </div>
     </div>
   );

@@ -3,6 +3,8 @@ import { env } from "../env";
 import { addWaLog, lastIncomingAt } from "../db/store";
 import { fillTemplate, TEMPLATE_LINKS, TEMPLATE_TEXT, templateLink, type TemplateName } from "../messages";
 import { fillPiketTemplate, PIKET_TEMPLATES, type PiketTemplateName } from "../piket/templates";
+import { activeGateway, rememberChoices, type Gateway, type GatewayChoice } from "../gateway";
+import { choicesFooter, renderPayload } from "../gateway/render";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
 
@@ -14,7 +16,25 @@ export interface SendResult {
   code?: number;
 }
 
+/**
+ * v2: inside `runWithGateway` (spec §16) the same payloads go out through the
+ * third-party gateway as plain text; buttons and lists become numbered options.
+ */
+async function postViaGateway(gw: Gateway, payload: Record<string, unknown>): Promise<SendResult> {
+  const rendered = renderPayload(payload);
+  if (!rendered) return { ok: true };
+  return gatewaySend(gw, String(payload.to ?? ""), rendered.text, rendered.choices);
+}
+
+async function gatewaySend(gw: Gateway, to: string, text: string, choices: GatewayChoice[]): Promise<SendResult> {
+  const r = await gw.sendText(to, text);
+  if (r.ok && choices.length) await rememberChoices(to, choices);
+  return { ok: r.ok, id: r.id, error: r.error };
+}
+
 async function post(payload: Record<string, unknown>): Promise<SendResult> {
+  const gw = activeGateway();
+  if (gw) return postViaGateway(gw, payload);
   if (!env.waEnabled) {
     console.log("[whatsapp:demo] would send", JSON.stringify(payload));
     return { ok: true, id: `demo-${Date.now()}` };
@@ -41,7 +61,7 @@ async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
       jenis,
       isi,
       status: r.ok ? "ok" : "error",
-      catatan: r.error ?? "",
+      catatan: r.error ?? (activeGateway() ? `via ${activeGateway()!.name}` : ""),
     });
   } catch (err) {
     console.error("failed to log outgoing WA message", err);
@@ -86,9 +106,37 @@ function templateLogText(t: TemplateFallback, withButton: boolean): string {
   return link && hasButton ? `${text} [${link.text} → ${link.url}]` : text;
 }
 
+/**
+ * v2: a gateway has no templates, so send the template's text itself, with
+ * its link written out and its quick replies as numbered options.
+ */
+async function sendTemplateViaGateway(gw: Gateway, to: string, t: TemplateFallback): Promise<SendResult> {
+  let text: string;
+  let choices: GatewayChoice[] = [];
+  if (t.name in PIKET_TEMPLATES) {
+    const def = PIKET_TEMPLATES[t.name as PiketTemplateName];
+    text = fillPiketTemplate(def.name, t.params);
+    choices = (t.quickReplies ?? []).map((id, i) => ({ id, title: def.quickReplies[i] ?? id }));
+  } else if (t.name in TEMPLATE_TEXT) {
+    const name = t.name as TemplateName;
+    text = fillTemplate(name, t.lang, t.params);
+    const link = templateLink(name, t.lang, env.publicBaseUrl, t.urlParam);
+    const usable = name in TEMPLATE_LINKS && (!!t.urlParam || !TEMPLATE_LINKS[name].path.includes("{{1}}"));
+    if (link && usable) text += `\n\n${link.text}: ${link.url}`;
+  } else {
+    text = t.params.join("\n");
+  }
+  const full = [text, choicesFooter(choices, t.lang)].filter(Boolean).join("\n\n");
+  const r = await gatewaySend(gw, to, full, choices);
+  await logOut(to, `gateway:${t.name}`, full, r);
+  return r;
+}
+
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
-  const send = (params: string[], withButton: boolean) => {
+  const gw = activeGateway();
+  if (gw) return sendTemplateViaGateway(gw, to, t);
+  const send =(params: string[], withButton: boolean) => {
     const components: Record<string, unknown>[] = [];
     if (params.length) {
       components.push({ type: "body", parameters: params.map((text) => ({ type: "text", text: templateParam(text) })) });
@@ -136,6 +184,8 @@ const WINDOW_MS = (24 * 60 - 15) * 60 * 1000;
  * it's open, so the Meta error fallback below still applies.
  */
 export async function insideWindow(to: string): Promise<boolean> {
+  // A gateway has no 24-hour window: free-form messages always go through.
+  if (activeGateway()) return true;
   try {
     const at = await lastIncomingAt(to);
     return !!at && Date.now() - Date.parse(at) < WINDOW_MS;
@@ -265,6 +315,12 @@ export async function sendLinkButton(to: string, body: string, link: { text: str
 
 /** Upload bytes to WhatsApp and return a media id usable for sending (keeps blobs private). */
 export async function uploadMedia(bytes: Uint8Array, mime: string): Promise<string | null> {
+  if (activeGateway()) {
+    // TODO(v2): Fonnte sends files by public URL only (paid packages). Until proof images get a
+    // short-lived public link, the admin gets the text and opens the proof on the website.
+    console.log(`[gateway] skipping media upload (${bytes.byteLength} bytes, ${mime})`);
+    return null;
+  }
   if (!env.waEnabled) {
     console.log(`[whatsapp:demo] would upload ${bytes.byteLength} bytes (${mime})`);
     return `demo-media-${Date.now()}`;
@@ -294,6 +350,18 @@ export async function sendImage(to: string, mediaId: string, caption?: string): 
 
 /** Download an incoming media file (WhatsApp media URLs expire, so copy it right away). */
 export async function downloadMedia(mediaId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  // v2: gateway attachments arrive as a plain URL (see gateway/render.ts).
+  if (mediaId.startsWith("gw:")) {
+    try {
+      const file = await fetch(mediaId.slice(3));
+      if (!file.ok) return null;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return { bytes, mime: (file.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim() };
+    } catch (err) {
+      console.error("gateway media download failed", err);
+      return null;
+    }
+  }
   if (!env.waEnabled) {
     console.log(`[whatsapp:demo] cannot download media ${mediaId} without WA credentials`);
     return null;
@@ -309,7 +377,7 @@ export async function downloadMedia(mediaId: string): Promise<{ bytes: Uint8Arra
 
 /** Mark an incoming message as read (blue ticks). Best effort. */
 export async function markRead(messageId: string): Promise<void> {
-  if (!env.waEnabled || !messageId) return;
+  if (!env.waEnabled || !messageId || activeGateway()) return;
   try {
     await post({ status: "read", message_id: messageId });
   } catch {

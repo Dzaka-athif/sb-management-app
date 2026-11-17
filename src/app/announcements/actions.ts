@@ -31,7 +31,7 @@ async function run(fn: () => Promise<ActionState>): Promise<ActionState> {
 export async function approveAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const r = await approveRecord(field(fd, "id"));
-    return r.ok ? done(`${r.message}\n\nJangan lupa teruskan pengumumannya ke grup.`) : fail(r.message);
+    return r.ok ? done(r.postedToGroup ? r.message : `${r.message}\n\nJangan lupa teruskan pengumumannya ke grup.`) : fail(r.message);
   });
 }
 
