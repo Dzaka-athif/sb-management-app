@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { CopyButton } from "@/components/CopyButton";
-import { Panel } from "@/components/ui";
+import { Panel, StatusIcon } from "@/components/ui";
 import { announcementFor, recordLabel, recordWarnings } from "@/lib/piket/jobs";
 import { displayName, sameName } from "@/lib/piket/people";
 import type { Attendance, PiketData, PiketRecord } from "@/lib/piket/types";
@@ -15,14 +15,22 @@ const PERAN_LABEL: Record<Attendance["peran"], string> = {
   muadzin: "Muadzin",
 };
 
-export function Pill({ tone, children }: { tone: "ok" | "wait" | "late" | "out"; children: ReactNode }) {
-  const cls = {
-    ok: "bg-ok-soft text-ok-ink ring-ok/20",
-    wait: "bg-wait-soft text-wait-ink ring-wait/25",
-    late: "bg-late-soft text-late-ink ring-late/20",
-    out: "bg-out-soft text-out-ink ring-out/20",
-  }[tone];
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${cls}`}>{children}</span>;
+const PILL = {
+  ok: { cls: "bg-ok-soft text-ok-ink ring-ok/35", icon: "lunas" },
+  wait: { cls: "bg-wait-soft text-wait-ink ring-wait/40", icon: "menunggu" },
+  late: { cls: "bg-late-soft text-late-ink ring-late/35", icon: "terlambat" },
+  out: { cls: "bg-out-soft text-out-ink ring-out/35", icon: "keluar" },
+} as const;
+
+/** A status tag in the passbook style: state tint, deep ink, a drawn mark before the word. */
+export function Pill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
+  const p = PILL[tone];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-sm font-semibold whitespace-nowrap ring-1 ring-inset ${p.cls}`}>
+      <StatusIcon status={p.icon} className="size-3.5" />
+      {children}
+    </span>
+  );
 }
 
 export function AttendancePill({ a }: { a: Attendance }) {
@@ -62,7 +70,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
         {pending && rec.jenis !== "khotbah" ? (
           <div>
             <h4 className="mb-2 font-semibold">{rec.jenis === "jumat" ? "Petugas piket" : "Anggota"}</h4>
-            <ul className="divide-y divide-line rounded-lg border border-line">
+            <ul className="divide-y divide-line rounded-md border border-line">
               {rec.anggota.map((n) => {
                 const marked = rec.ditandai.some((m) => sameName(m, n));
                 return (
@@ -112,7 +120,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
         {!pending && attendance.length ? (
           <div>
             <h4 className="mb-2 font-semibold">Petugas</h4>
-            <ul className="divide-y divide-line rounded-lg border border-line">
+            <ul className="divide-y divide-line rounded-md border border-line">
               {attendance.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <span>
@@ -136,16 +144,16 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
         ) : null}
 
         {warnings.length ? (
-          <ul className="space-y-1 rounded-lg border border-wait/30 bg-wait-soft px-3 py-2 text-wait-ink">
+          <ul className="space-y-1 rounded-md border border-wait/40 bg-wait-soft px-3 py-2 text-wait-ink">
             {warnings.map((w) => (
               <li key={w}>⚠️ {w}</li>
             ))}
           </ul>
         ) : null}
 
-        <details open={pending} className="rounded-lg border border-line">
-          <summary className="cursor-pointer px-3 py-2 font-semibold">Teks pengumuman untuk grup</summary>
-          <div className="border-t border-line px-3 py-3">
+        <details open={pending} className="rounded-md border border-line">
+          <summary className="min-h-11 cursor-pointer content-center px-3 py-2 font-semibold">Teks pengumuman untuk grup</summary>
+          <div className="border-t border-line bg-paper px-3 py-3">
             <pre className="max-h-[28rem] overflow-auto font-sans text-[0.95rem] whitespace-pre-wrap text-ink-2">{text}</pre>
             <div className="mt-3">
               <CopyButton text={text} />

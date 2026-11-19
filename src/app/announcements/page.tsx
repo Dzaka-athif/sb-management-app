@@ -64,7 +64,7 @@ async function Overview() {
         {data.warnings.length ? (
           <Notice tone="late">
             <strong>Ada {data.warnings.length} masalah di Sheet piket.</strong>{" "}
-            <Link href="/announcements/pengaturan" className="underline underline-offset-2">
+            <Link href="/announcements/pengaturan" className="font-semibold underline">
               Lihat detail
             </Link>
           </Notice>
@@ -166,9 +166,16 @@ function KhotbahStatus({ data, today }: { data: PiketData; today: DateStr }) {
               <div className="min-w-0">
                 <div className="font-semibold">{bulanTahun(m)}</div>
                 <div className="text-sm text-muted">
-                  {s.announced
-                    ? "Sudah dibuat"
-                    : `${s.filled.length}/${s.fridays.length} Jumat terisi khotib dan muadzin${missing.length ? ` (belum: ${missing.map((f) => tanggalPanjang(f, false)).join(", ")})` : ""}`}
+                  {s.announced ? (
+                    "Sudah dibuat"
+                  ) : (
+                    <>
+                      <span className="tabular text-figure">
+                        {s.filled.length}/{s.fridays.length}
+                      </span>{" "}
+                      Jumat terisi khotib dan muadzin{missing.length ? ` (belum: ${missing.map((f) => tanggalPanjang(f, false)).join(", ")})` : ""}
+                    </>
+                  )}
                 </div>
               </div>
               {ready ? (
