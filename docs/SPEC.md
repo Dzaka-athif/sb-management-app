@@ -227,6 +227,8 @@ Example message (template, Indonesian):
 
 (English: an automatic reminder that rent for 9–22 Nov 2026, $160, hasn't been recorded yet; if already paid, please send the transfer proof to this number, or ignore this message if you paid cash to the management.)
 
+**Old debt (tunggakan lama), monthly:** on the **1st of each month** (same 09:00 job), everyone with old debt left and a WhatsApp number gets one reminder with the remaining amount and the total, **including renters who have moved out**. Skipped while a payment is `menunggu`, and at most once per calendar month (a manual send earlier that month counts). The renter's admin page has a **Kirim pengingat tunggakan lama** button for sending one at any time. Template `pengingat_tunggakan_lama` (id + en; the text points to the "Lihat status" button, which opens the renter's status page where the unpaid old-sheet weeks are shown); submit it from admin › Pengaturan › "Ajukan template yang belum ada ke Meta". Logged in `LogPengingat` with jenis `pengingat_utang_lama`.
+
 **Admin digest (proposed, Q2):** every Monday 09:00 the admin gets a summary of all late renters and pending approvals.
 
 **Timing note:** the Vercel Hobby plan runs cron jobs "within the hour" and only on UTC times. Two jobs (22:00 and 23:00 UTC) both check whether it's 09:xx in Sydney, which covers daylight saving. If exact 09:00 matters, a free external scheduler (e.g. cron-job.org) can call the same secured endpoint.
@@ -301,6 +303,8 @@ Existing renters are entered once with:
 - `saldo_awal` = opening balance at go-live: **negative = already owes** (e.g. −160), **positive = credit**
 
 Importing full past payment history is optional (Q3); opening balances are enough to start.
+
+**Old-sheet history (RiwayatSewa tab), added 2026-11-19:** the weeks before each renter's `mulai_tagih` are imported read-only from the old per-renter tabs: one row per week with the rate then, `dibayar`, `status` (`lunas`, `sebagian`, `belum`, `dibebaskan` = keringanan, `tidak_tinggal` = away, not charged), the payment date if the old sheet noted it, and the old note. The renter pages show these weeks in the same week grid before the app's own weeks (notes on the admin page only). History never feeds billing, reminders or balances; old unpaid weeks stay tracked through `utang_lama`. Import: `POST /api/admin/riwayat` (admin session) with `{ renters: [{ penyewa_id, weeks: [...] }] }`; each renter's history is replaced, and weeks on or after `mulai_tagih` are refused. `GET` lists how many weeks each renter has.
 
 ---
 

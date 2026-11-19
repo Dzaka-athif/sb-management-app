@@ -37,7 +37,7 @@ async function Settings() {
         <ul className="divide-y divide-line">
           <Item label="Google Sheet piket" value={env.piketDemoMode ? "Belum diatur: data demo lokal (PIKET_SHEET_ID kosong)" : "Terhubung"}>
             {url ? (
-              <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand underline underline-offset-2">
+              <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-sampul underline">
                 Buka Sheet
               </a>
             ) : null}
@@ -48,7 +48,7 @@ async function Settings() {
           <Item label="Orang" value={`${data.people.length} orang, ${noPhone.length} belum ada nomor WA`} />
           <Item label="Grup" value={`${data.jumatGroups.length} grup Jumat, ${data.bersihGroups.length} grup bersih masjid`} />
           <Item label="Template WhatsApp" value="Status dan pengajuan ke Meta ada di Pengaturan Rumah Sabilillah.">
-            <Link href="/sb-management/admin/pengaturan" className="font-medium text-brand underline underline-offset-2">
+            <Link href="/sb-management/admin/pengaturan" className="font-semibold text-sampul underline">
               Buka
             </Link>
           </Item>

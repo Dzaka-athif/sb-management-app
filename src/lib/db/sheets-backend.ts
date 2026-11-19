@@ -99,6 +99,14 @@ export class SheetsBackend implements Backend {
     });
   }
 
+  async clearRows(tab: string, rowIndexes: number[]): Promise<void> {
+    if (!rowIndexes.length) return;
+    await this.api.spreadsheets.values.batchClear({
+      spreadsheetId: this.spreadsheetId,
+      requestBody: { ranges: rowIndexes.map((i) => `${q(tab)}!A${i + 2}:Z${i + 2}`) },
+    });
+  }
+
   private async getSheetIds(refresh = false): Promise<Map<string, number>> {
     if (this.sheetIds && !refresh) return this.sheetIds;
     const res = await this.api.spreadsheets.get({

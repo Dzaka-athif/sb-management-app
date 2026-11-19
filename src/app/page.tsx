@@ -7,8 +7,8 @@ export const metadata = { title: { absolute: "Sabilillah Sydney" } };
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-3xl py-2 sm:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assalamualaikum wr wb</h1>
-      <p className="mt-1.5 text-muted">Pilih halaman yang ingin dibuka.</p>
+      <h1 className="text-[1.9rem] leading-tight font-bold tracking-tight text-ink sm:text-4xl">Assalamualaikum wr wb</h1>
+      <p className="mt-2 text-ink-2">Pilih halaman yang ingin dibuka.</p>
       <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2">
         <SectionButton
           href="/sb-management"
@@ -54,21 +54,21 @@ function SectionButton({ href, title, description, icon }: { href: string; title
   return (
     <Link
       href={href}
-      className="group flex items-start gap-4 rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong hover:bg-paper/40 sm:p-6"
+      className="sheet group flex items-start gap-4 p-5 transition-colors hover:border-sampul/50 hover:bg-paper sm:p-6"
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-white" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-6">
+      <span className="grid size-12 shrink-0 place-items-center rounded-md bg-sampul text-sampul-ink shadow-[0_1px_0_rgb(8_58_55)]" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-6">
           {icon}
         </svg>
       </span>
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-lg font-semibold group-hover:text-brand">
+        <span className="flex items-center gap-1.5 text-lg font-bold text-sampul">
           {title}
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true">
             <path d="M6 3l5 5-5 5" />
           </svg>
         </span>
-        <span className="mt-1 block text-muted">{description}</span>
+        <span className="mt-1 block text-ink-2">{description}</span>
       </span>
     </Link>
   );

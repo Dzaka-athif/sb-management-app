@@ -19,17 +19,9 @@ export default function SbManagementV2Layout({ children }: LayoutProps<"/sb-mana
           <span>
             <strong>Versi 2 (uji coba).</strong> Data sama dengan versi utama; bot WhatsApp lewat gateway pihak ketiga.
           </span>
-          <span className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 font-medium whitespace-nowrap">
-            <Link href="/sb-management-v2" className="underline-offset-2 hover:underline">
-              Status
-            </Link>
-            <Link href="/sb-management-v2/gateway" className="underline-offset-2 hover:underline">
-              Konsol gateway
-            </Link>
-            <Link href="/sb-management" className="underline-offset-2 hover:underline">
-              Versi utama
-            </Link>
-          </span>
+          <Link href="/sb-management" className="shrink-0 font-semibold whitespace-nowrap underline">
+            Buka versi utama
+          </Link>
         </div>
       </Notice>
       {children}

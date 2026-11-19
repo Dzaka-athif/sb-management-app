@@ -1,58 +1,145 @@
 @import "tailwindcss";
 
 /*
- * Calm money-app theme (after Mercury, Stripe, Catalyst): near-white page,
- * white cards with hairline borders and no shadows, one green accent for the
- * main action, and colour otherwise reserved for payment status (pill badges
- * with an icon, after Untitled UI).
+ * Buku Tabungan: the site reads like an Indonesian bank passbook. A teal
+ * cover band carries the shell, pages sit on a pale security-tint ground,
+ * content lives on paper-white slips with hairline mint rules, and every
+ * figure (money, dates) is printed in a tabular mono in printer-ink blue.
+ * Payment states keep one fixed ink each and always come with their word.
  */
 @theme {
-  --color-brand: #0f6b4f;
-  --color-brand-dark: #0b4f3a;
-  --color-brand-soft: #e7f3ee;
+  /* Passbook cover: the shell band, primary actions, selection. */
+  --color-sampul: #0d4f4b;
+  --color-sampul-dark: #083a37;
+  --color-sampul-ink: #eaf5f1;
+  --color-sampul-muted: #b3d3cb;
 
-  --color-ink: #17191a;
-  --color-ink-2: #3a3f3d;
-  --color-muted: #66706c;
-  --color-line: #e8ebe9;
-  --color-line-strong: #d3d8d5;
-  --color-paper: #f5f7f6;
-  --color-page: #fafbfa;
+  --color-brand: #0d4f4b;
+  --color-brand-dark: #083a37;
+  --color-brand-soft: #dbece5;
 
-  --color-ok: #1f7a43;
-  --color-ok-ink: #135c30;
-  --color-ok-soft: #e1f3e7;
-  --color-ok-block: #2ea44f;
-  --color-late: #b4232a;
-  --color-late-ink: #8e1a20;
-  --color-late-soft: #fde8e7;
-  --color-late-block: #d93a3f;
-  --color-wait: #8a5a00;
-  --color-wait-ink: #6b4500;
-  --color-wait-soft: #fdf1d3;
-  --color-wait-block: #e3a008;
-  --color-out: #5f6864;
-  --color-out-ink: #454c49;
-  --color-out-soft: #eceeed;
-  --color-out-block: #c9cfcc;
+  --color-ink: #13201c;
+  --color-ink-2: #31423c;
+  --color-muted: #53635d;
+  --color-figure: #1b2b6b;
+  --color-line: #cddbd4;
+  --color-line-strong: #a7bdb2;
+  /* Wells inside a slip, and the page's security-tint ground. */
+  --color-paper: #eef5f1;
+  --color-page: #e7f0eb;
+  --color-slip: #fcfefd;
+
+  --color-ok: #1d6a48;
+  --color-ok-ink: #145137;
+  --color-ok-soft: #dbeee3;
+  --color-ok-block: #2b8559;
+  --color-late: #b3261e;
+  --color-late-ink: #8b1c16;
+  --color-late-soft: #fae3e0;
+  --color-late-block: #c9372e;
+  --color-wait: #855700;
+  --color-wait-ink: #684300;
+  --color-wait-soft: #faefd1;
+  --color-wait-block: #d4960f;
+  --color-out: #5a6863;
+  --color-out-ink: #434f4a;
+  --color-out-soft: #e2eae6;
+  --color-out-block: #bfcdc6;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-figure: var(--font-spline-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* A little larger than the browser default: many renters are older and on phones. */
+html {
+  font-size: 106.25%;
 }
 
 body {
-  background: var(--color-page);
+  background-color: var(--color-page);
+  /* Faint diagonal security tint, like the inside pages of a passbook. */
+  background-image:
+    repeating-linear-gradient(135deg, rgb(13 79 75 / 0.035) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(45deg, rgb(13 79 75 / 0.025) 0 1px, transparent 1px 11px);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
+  caret-color: var(--color-sampul);
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+::selection {
+  background: var(--color-sampul);
+  color: var(--color-sampul-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-sampul);
   outline-offset: 2px;
 }
 
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/* Printed figures: money, dates, counts. */
 .tabular {
+  font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* The passbook's stitched edge under the cover band. */
+.stitch {
+  position: relative;
+}
+.stitch::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--color-sampul-dark) 0 12px, transparent 12px 17px);
+  pointer-events: none;
+}
+
+/* A flat sheet on the page: secondary containers (hairline, no lift). */
+.sheet {
+  background: var(--color-slip);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+}
+
+/* Unpaid weeks carry a hatch as well as their red, so the state never rests on hue alone. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.6) 0 1.5px, transparent 1.5px 4px);
+}
+
+/* On renter pages the stitch moves from the header to the renter's own cover. */
+body:has(.renter-cover) header.stitch::after {
+  display: none;
+}
+
+/* A slip of paper lifted off the page: only the saldo slip and the passbook ledger. */
+.slip {
+  background: var(--color-slip);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  box-shadow:
+    0 1px 0 rgb(13 79 75 / 0.05),
+    0 10px 28px -18px rgb(13 79 75 / 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slip-in {
+    animation: slip-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@keyframes slip-in {
+  from {
+    transform: translateY(10px);
+    box-shadow: 0 1px 0 rgb(13 79 75 / 0.05);
+  }
 }

@@ -78,8 +78,8 @@ async function Rooms() {
                             <div className="font-semibold">{room.nama_kamar}</div>
                             <div className="text-sm text-muted">{who.length ? who.join(", ") : "Kosong"}</div>
                           </div>
-                          <span className="tabular shrink-0 text-ink-2">${room.tarif_mingguan}/mgg</span>
-                          <span className="shrink-0 rounded-lg border border-line-strong px-3 py-1 text-sm font-medium group-open:bg-paper">
+                          <span className="shrink-0 text-ink-2"><span className="tabular text-figure">${room.tarif_mingguan}</span>/mgg</span>
+                          <span className="shrink-0 rounded-md border border-line-strong px-3 py-1 text-sm font-medium group-open:bg-paper">
                             <span className="group-open:hidden">Ubah</span>
                             <span className="hidden group-open:inline">Tutup</span>
                           </span>

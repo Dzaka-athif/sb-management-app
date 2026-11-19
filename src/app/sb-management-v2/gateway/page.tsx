@@ -87,7 +87,8 @@ async function Console() {
               {outbox.slice(0, 30).map((m, i) => (
                 <li key={`${m.at}-${i}`} className="px-4 py-3 sm:px-6">
                   <div className="text-sm text-muted">
-                    → {m.to} · {new Date(m.at).toLocaleString("id-ID", { timeZone: "Australia/Sydney" })}
+                    → <span className="tabular">{m.to}</span> ·{" "}
+                    <span className="tabular">{new Date(m.at).toLocaleString("id-ID", { timeZone: "Australia/Sydney" })}</span>
                     {m.mediaUrl ? ` · file ${m.mediaUrl}` : ""}
                   </div>
                   <pre className="mt-1 font-sans text-[0.95rem] whitespace-pre-wrap">{m.text}</pre>
@@ -116,7 +117,7 @@ async function Console() {
       </FormCard>
 
       <Panel className="space-y-4 p-4 sm:p-6">
-        <h2 className="text-lg font-semibold">Tindakan</h2>
+        <h2 className="text-lg font-bold text-sampul">Tindakan</h2>
         <div className="space-y-3">
           <p className="text-[0.95rem] text-muted">Daftar grup WhatsApp nomor gateway, untuk mengisi PIKET_GROUP_ID.</p>
           <ActionForm action={listGroupsAction} submitLabel="Lihat grup" pendingLabel="Memuat…" variant="secondary" />

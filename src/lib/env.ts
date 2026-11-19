@@ -62,6 +62,7 @@ export const env = {
       adminPayment: pick(process.env.WA_TEMPLATE_ADMIN, "notifikasi_admin"),
       paymentInfo: pick(process.env.WA_TEMPLATE_INFO_BAYAR, "info_pembayaran"),
       adminDigest: pick(process.env.WA_TEMPLATE_RINGKASAN, "ringkasan_mingguan"),
+      oldDebtReminder: pick(process.env.WA_TEMPLATE_TUNGGAKAN_LAMA, "pengingat_tunggakan_lama"),
     };
   },
   /** Who renters hand cash to (shown in the bot's help text). */

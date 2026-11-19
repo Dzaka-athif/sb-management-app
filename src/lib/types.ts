@@ -80,7 +80,7 @@ export interface ReminderLog {
   id: string;
   penyewa_id: string;
   tanggal: DateStr;
-  jenis: "pengingat" | "ringkasan_admin";
+  jenis: "pengingat" | "ringkasan_admin" | "pengingat_utang_lama";
   jumlah: number;
   periode: string;
   status: "terkirim" | "gagal";
@@ -124,6 +124,29 @@ export interface SheetWarning {
   tab: string;
   row: number;
   message: string;
+}
+
+/**
+ * One week from before the app took over billing (`mulai_tagih`), imported
+ * from the old per-renter sheet tabs. Read-only history: it is shown on the
+ * renter pages but never used for billing, reminders or balances.
+ */
+export const HISTORY_STATES = ["lunas", "sebagian", "belum", "dibebaskan", "tidak_tinggal"] as const;
+export type HistoryState = (typeof HISTORY_STATES)[number];
+
+export interface HistoryWeek {
+  penyewa_id: string;
+  /** Monday of the week. */
+  minggu: DateStr;
+  /** What the week cost then (0 for `tidak_tinggal`). */
+  tarif: number;
+  /** Paid towards this week (equals `tarif` when lunas). */
+  dibayar: number;
+  status: HistoryState;
+  /** When it was paid, if the old sheet noted it. */
+  tanggal_bayar: DateStr | null;
+  /** Note from the old sheet (admin only). */
+  catatan: string;
 }
 
 export interface Snapshot {

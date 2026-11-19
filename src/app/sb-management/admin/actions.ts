@@ -21,7 +21,7 @@ import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNoti
 import { env } from "@/lib/env";
 import { normalizePhone } from "@/lib/phone";
 import { regenerateRekap } from "@/lib/rekap";
-import { runReminderJob, sendReminderNow } from "@/lib/reminders";
+import { runReminderJob, sendOldDebtReminderNow, sendReminderNow } from "@/lib/reminders";
 import { createMissingTemplates, syncTemplateTexts } from "@/lib/whatsapp/templates";
 import { FREQUENCIES, FREQUENCY_LABEL, HOUSES, PAYMENT_PURPOSES, PAYMENT_PURPOSE_LABEL, type PaymentPurpose, type Renter } from "@/lib/types";
 
@@ -382,6 +382,17 @@ export async function sendReminderAction(_prev: ActionState, formData: FormData)
   }
 }
 
+export async function sendOldDebtReminderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const r = await sendOldDebtReminderNow(String(formData.get("id") ?? ""));
+    invalidateFromAction();
+    return r.ok ? done(r.message) : fail(r.message);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
 // ---------------- Setup & maintenance ----------------
 
 export async function setupSchemaAction(): Promise<ActionState> {
@@ -443,6 +454,7 @@ export async function runRemindersAction(): Promise<ActionState> {
         `Gagal: ${r.failed.length}`,
         `Dilewati: ${r.skipped.length}`,
         `Ringkasan admin: ${r.digestSent ? "terkirim" : "tidak"}`,
+        `Tunggakan lama (tanggal 1): ${r.oldDebt.sent.length} terkirim, ${r.oldDebt.failed.length} gagal`,
       ].join("\n"),
     );
   } catch (err) {

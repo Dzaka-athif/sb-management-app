@@ -3,7 +3,7 @@
  * `bahasa = "en"`, English. Tone: polite, respectful,
  * religiously appropriate, clearly an automatic message. Final wording: Q6.
  */
-import type { StatusResult } from "./billing/engine";
+import type { OldDebt, StatusResult } from "./billing/engine";
 import { formatDate, formatMoney, formatRange, type Lang } from "./format";
 import type { Frequency, PaymentMethod, Renter } from "./types";
 
@@ -367,7 +367,13 @@ export const TEXT = {
 // renter sees one kind of message. TEMPLATE_TEXT must match the template
 // bodies on Meta exactly (admin › Pengaturan warns when they differ).
 
-export type TemplateName = "pengingat_sewa" | "kuitansi_pembayaran" | "info_pembayaran" | "notifikasi_admin" | "ringkasan_mingguan";
+export type TemplateName =
+  | "pengingat_sewa"
+  | "kuitansi_pembayaran"
+  | "info_pembayaran"
+  | "notifikasi_admin"
+  | "ringkasan_mingguan"
+  | "pengingat_tunggakan_lama";
 
 export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> = {
   pengingat_sewa: {
@@ -382,10 +388,14 @@ export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> 
     id: "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\nStatus: {{4}}\n\nPesan otomatis dari sistem Rumah Sabilillah.",
   },
   notifikasi_admin: {
-    id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
+    id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\nStatus: {{4}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
   },
   ringkasan_mingguan: {
     id: "Assalamualaikum wr wb. Ringkasan mingguan sewa Rumah Sabilillah, {{1}}.\n\nPenyewa dengan tunggakan: {{2}}\nTotal tunggakan: {{3}}\nMenunggu verifikasi: {{4}}\n\nBalas *status* untuk melihat rincian lengkap.",
+  },
+  pengingat_tunggakan_lama: {
+    id: "Assalamualaikum wr wb, {{1}},\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar {{2}} (dari total {{3}}).\n\nMinggu mana saja yang belum dibayar bisa dilihat di halaman status lewat tombol di bawah.\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    en: "Assalamualaikum wr wb, {{1}},\n\nThis is a monthly reminder from Rumah Sabilillah. Your remaining old arrears are {{2}} (of {{3}} in total).\n\nYou can see which weeks are still unpaid on your status page with the button below.\n\nInstalments can be transferred at any time. Please send the transfer screenshot to this number so it is recorded, or ignore this message if you paid the management in cash.\n\nAlhamdulillahi jazakumullohu khoiro.",
   },
 };
 
@@ -396,6 +406,7 @@ export const TEMPLATE_LINKS: Record<TemplateName, { text: Partial<Record<Lang, s
   info_pembayaran: { text: { id: "Lihat status penyewa" }, path: "/sb-management/penyewa/{{1}}" },
   notifikasi_admin: { text: { id: "Buka halaman admin" }, path: "/sb-management/admin" },
   ringkasan_mingguan: { text: { id: "Lihat ringkasan" }, path: "/sb-management" },
+  pengingat_tunggakan_lama: { text: { id: "Lihat status", en: "View status" }, path: "/sb-management/penyewa/{{1}}" },
 };
 
 /** The template's text with its {{n}} filled, as the renter would see it. */
@@ -436,6 +447,16 @@ export function reminderTemplateParams(renter: Renter, s: StatusResult): string[
       ? "earlier arrears"
       : "tunggakan sebelumnya";
   return [greetingName(renter), period, formatMoney(s.overdue)];
+}
+
+/** pengingat_tunggakan_lama: {{1}} name, {{2}} old debt remaining, {{3}} old debt total. */
+export function oldDebtReminderParams(renter: Renter, old: OldDebt): string[] {
+  return [greetingName(renter), formatMoney(old.remaining), formatMoney(old.total)];
+}
+
+/** The monthly old-debt reminder, worded exactly like the pengingat_tunggakan_lama template. */
+export function oldDebtReminderText(renter: Renter, old: OldDebt): string {
+  return fillTemplate("pengingat_tunggakan_lama", langOf(renter), oldDebtReminderParams(renter, old));
 }
 
 /**
