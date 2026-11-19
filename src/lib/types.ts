@@ -80,7 +80,7 @@ export interface ReminderLog {
   id: string;
   penyewa_id: string;
   tanggal: DateStr;
-  jenis: "pengingat" | "ringkasan_admin";
+  jenis: "pengingat" | "ringkasan_admin" | "pengingat_utang_lama";
   jumlah: number;
   periode: string;
   status: "terkirim" | "gagal";

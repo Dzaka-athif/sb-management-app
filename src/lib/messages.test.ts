@@ -3,6 +3,7 @@ import { computeStatus } from "./billing/engine";
 import {
   fillTemplate,
   markReceiptUpdated,
+  oldDebtReminderText,
   receiptTemplateParams,
   reminderTemplateParams,
   reminderText,
@@ -107,5 +108,17 @@ describe("bot messages match the templates", () => {
     const three = fillTemplate("info_pembayaran", "id", ["Yoga Pratama (SB7 – Kamar Depan 2)", "$80 (transfer)", "14 Nov 2026"]);
     expect(three).not.toContain("Status");
     expect(three).toContain("Tanggal bayar: 14 Nov 2026\n\nPesan otomatis");
+  });
+});
+
+describe("old-debt reminder", () => {
+  it("matches the template text in both languages", () => {
+    const old = { total: 1660, paid: 160, remaining: 1500 };
+    expect(oldDebtReminderText(fxRenter({ nama: "Bima Santosa", sapaan: "Mas" }), old)).toBe(
+      "Assalamualaikum wr wb, Mas Bima,\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar $1,500 (dari total $1,660).\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    );
+    const en = oldDebtReminderText(fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" }), { total: 400, paid: 0, remaining: 400 });
+    expect(en).toContain("Your remaining old arrears are $400 (of $400 in total).");
+    expect(templateLink("pengingat_tunggakan_lama", "en", "https://x.test", "P-ABC")).toEqual({ text: "View status", url: "https://x.test/penyewa/P-ABC" });
   });
 });

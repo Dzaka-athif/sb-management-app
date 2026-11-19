@@ -18,6 +18,7 @@ import {
   moveOutAction,
   resendReceiptAction,
   sendPaymentInfoAction,
+  sendOldDebtReminderAction,
   sendReminderAction,
   setPaymentPurposeAction,
 } from "../../actions";
@@ -67,6 +68,18 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
               pendingLabel="Mengirim…"
               variant="secondary"
               confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
+              layout="button"
+            >
+              <input type="hidden" name="id" value={renter.id} />
+            </ActionForm>
+          ) : null}
+          {renter.no_wa && (status.oldDebt?.remaining ?? 0) > 0 ? (
+            <ActionForm
+              action={sendOldDebtReminderAction}
+              submitLabel="Kirim pengingat tunggakan lama"
+              pendingLabel="Mengirim…"
+              variant="secondary"
+              confirmText={`Kirim pengingat tunggakan lama (${formatMoney(status.oldDebt?.remaining ?? 0)}) ke ${renter.nama} sekarang?`}
               layout="button"
             >
               <input type="hidden" name="id" value={renter.id} />

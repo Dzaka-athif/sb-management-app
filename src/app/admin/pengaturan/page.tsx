@@ -153,6 +153,7 @@ function usedTemplates() {
     { name: t.adminPayment, languages: ["id"], use: "Pembayaran baru ke admin (pengganti kartu dengan tombol)" },
     { name: t.paymentInfo, languages: ["id"], use: "Pembayaran diterima ke nomor pemberitahuan" },
     { name: t.adminDigest, languages: ["id"], use: "Ringkasan mingguan ke admin (Senin)" },
+    { name: t.oldDebtReminder, languages: ["id", "en"], use: "Pengingat tunggakan lama ke penyewa (tanggal 1 tiap bulan, atau tombol di halaman penyewa)" },
   ].filter((u) => u.name);
 }
 

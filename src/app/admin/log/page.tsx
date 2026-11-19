@@ -124,6 +124,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/admin/log">["s
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="font-semibold">
                       {l.jenis === "ringkasan_admin" ? "Ringkasan admin" : (name.get(l.penyewa_id) ?? l.penyewa_id)}
+                      {l.jenis === "pengingat_utang_lama" ? <span className="font-normal text-muted"> · tunggakan lama</span> : null}
                     </span>
                     <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status}</span>
                   </div>

@@ -227,6 +227,8 @@ Example message (template, Indonesian):
 
 (English: an automatic reminder that rent for 9–22 Nov 2026, $160, hasn't been recorded yet; if already paid, please send the transfer proof to this number, or ignore this message if you paid cash to the management.)
 
+**Old debt (tunggakan lama), monthly:** on the **1st of each month** (same 09:00 job), everyone with old debt left and a WhatsApp number gets one reminder with the remaining amount and the total, **including renters who have moved out**. Skipped while a payment is `menunggu`, and at most once per calendar month (a manual send earlier that month counts). The renter's admin page has a **Kirim pengingat tunggakan lama** button for sending one at any time. Template `pengingat_tunggakan_lama` (id + en, link to the status page); submit it from admin › Pengaturan › "Ajukan template yang belum ada ke Meta". Logged in `LogPengingat` with jenis `pengingat_utang_lama`.
+
 **Admin digest (proposed, Q2):** every Monday 09:00 the admin gets a summary of all late renters and pending approvals.
 
 **Timing note:** the Vercel Hobby plan runs cron jobs "within the hour" and only on UTC times. Two jobs (22:00 and 23:00 UTC) both check whether it's 09:xx in Sydney, which covers daylight saving. If exact 09:00 matters, a free external scheduler (e.g. cron-job.org) can call the same secured endpoint.

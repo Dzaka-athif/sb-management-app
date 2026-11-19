@@ -274,6 +274,21 @@ export const APP_TEMPLATES: TemplateDef[] = [
     ].join("\n"),
     example: ["Senin, 16 Nov 2026", "Yoga (SB7) $80, 1 mgg; Ratna (SB3) $100, 1 mgg", "$180", "tidak ada"],
   },
+  // Monthly old-debt reminder, filled by oldDebtReminderParams (src/lib/messages.ts).
+  {
+    name: "pengingat_tunggakan_lama",
+    language: "id",
+    category: "UTILITY",
+    body: TEMPLATE_TEXT.pengingat_tunggakan_lama.id!,
+    example: ["Mas Bima", "$1,660", "$1,660"],
+  },
+  {
+    name: "pengingat_tunggakan_lama",
+    language: "en",
+    category: "UTILITY",
+    body: TEMPLATE_TEXT.pengingat_tunggakan_lama.en!,
+    example: ["Brother Omar", "$400", "$400"],
+  },
 ];
 
 /** Submit every app-defined template that doesn't exist yet. Returns what happened per template. */

@@ -191,7 +191,7 @@ function schemas(today: DateStr) {
     id: str,
     penyewa_id: str,
     tanggal: str,
-    jenis: enumField(["pengingat", "ringkasan_admin"] as const, "jenis", "pengingat"),
+    jenis: enumField(["pengingat", "ringkasan_admin", "pengingat_utang_lama"] as const, "jenis", "pengingat"),
     jumlah: optMoneyField("jumlah").transform((n) => n ?? 0),
     periode: str,
     status: enumField(["terkirim", "gagal"] as const, "status", "terkirim"),

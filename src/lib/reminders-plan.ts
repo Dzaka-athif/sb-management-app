@@ -2,7 +2,7 @@
  * Pure reminder planning (spec §6). No I/O, so it is unit-tested.
  * Runtime sending lives in ./reminders.ts.
  */
-import { computeStatus, overdueStreakStart, type StatusResult } from "./billing/engine";
+import { computeStatus, type OldDebt, oldDebtStatus, overdueStreakStart, type StatusResult } from "./billing/engine";
 import { type DateStr, diffDays } from "./dates";
 import { formatDateLong, formatMoney, formatRange } from "./format";
 import type { ReminderLog, Renter, Snapshot } from "./types";
@@ -76,6 +76,53 @@ export function planReminders(snapshot: Snapshot, logs: ReminderLog[], today: Da
     toSend.push({ renter, status, streakStart, day, periode });
   }
 
+  return { toSend, skipped };
+}
+
+/** The monthly old-debt reminder goes out on the 1st of each month. */
+export function isOldDebtReminderDay(today: DateStr): boolean {
+  return today.slice(8, 10) === "01";
+}
+
+export interface PlannedOldDebtReminder {
+  renter: Renter;
+  oldDebt: OldDebt;
+}
+
+/**
+ * Who gets the monthly old-debt reminder: everyone with old debt left and a
+ * WhatsApp number, including renters who have moved out. At most one sent
+ * reminder per renter per month (a manual one earlier that month counts).
+ */
+export function planOldDebtReminders(
+  snapshot: Snapshot,
+  logs: ReminderLog[],
+  today: DateStr,
+): { toSend: PlannedOldDebtReminder[]; skipped: SkippedReminder[] } {
+  const toSend: PlannedOldDebtReminder[] = [];
+  const skipped: SkippedReminder[] = [];
+  const month = today.slice(0, 7);
+  for (const renter of snapshot.renters) {
+    const oldDebt = oldDebtStatus(renter, snapshot.payments);
+    if (!oldDebt || oldDebt.remaining <= 0) continue;
+    const skip = (reason: string) => skipped.push({ id: renter.id, nama: renter.nama, reason: `tunggakan lama: ${reason}` });
+    if (!renter.no_wa) {
+      skip("nomor WA kosong");
+      continue;
+    }
+    if (snapshot.payments.some((p) => p.penyewa_id === renter.id && p.status === "menunggu")) {
+      skip("ada pembayaran menunggu verifikasi");
+      continue;
+    }
+    const sentThisMonth = logs.some(
+      (l) => l.jenis === "pengingat_utang_lama" && l.penyewa_id === renter.id && l.tanggal.startsWith(month) && l.status === "terkirim",
+    );
+    if (sentThisMonth) {
+      skip("sudah dikirim bulan ini");
+      continue;
+    }
+    toSend.push({ renter, oldDebt });
+  }
   return { toSend, skipped };
 }
 
