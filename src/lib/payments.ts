@@ -363,3 +363,67 @@ export async function setPaymentPurpose(paymentId: string, purpose: PaymentPurpo
   await refreshRekap();
   return { payment: { ...payment, untuk: purpose }, renter };
 }
+
+/**
+ * Change how an approved payment is shared between rent and the old debt
+ * (e.g. the renter writes "100 sewa 100 nyicil" right after the screenshot).
+ * `oldDebtPart` is the new old-debt share of the whole transfer. The renter
+ * gets an updated receipt and staff an updated notice. Returns null if the
+ * split is already like that.
+ */
+export async function resplitPayment(paymentId: string, oldDebtPart: number, reason: string): Promise<PaymentOutcome | null> {
+  const snap = await readSnapshot();
+  const payment = snap.payments.find((p) => p.id === paymentId);
+  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (payment.status !== "disetujui") throw new Error(`Pembayaran ${payment.status}`);
+  const renter = snap.renters.find((r) => r.id === payment.penyewa_id);
+  if (!renter) throw new Error("Penyewa tidak ditemukan");
+  const child = snap.payments.find((p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${payment.id}`);
+
+  const total = Math.round((payment.jumlah + (child?.jumlah ?? 0)) * 100) / 100;
+  const currentPart = payment.untuk === "utang_lama" ? total : (child?.jumlah ?? 0);
+  // What the old debt was before this transfer.
+  const others = snap.payments.filter((p) => p.id !== payment.id && p.id !== child?.id);
+  const remainingBefore = oldDebtStatus(renter, others)?.remaining ?? 0;
+  const part = Math.round(Math.max(0, Math.min(oldDebtPart, total, remainingBefore)) * 100) / 100;
+  if (part === currentPart) return null;
+
+  const note = `dibagi ulang (${reason}): sewa ${Math.round((total - part) * 100) / 100} + tunggakan lama ${part}`;
+  const catatan = [payment.catatan, note].filter(Boolean).join(" | ");
+  let main: Payment;
+  let newChild: Payment | undefined;
+  if (part >= total || part === 0) {
+    const untuk: PaymentPurpose = part >= total ? "utang_lama" : "sewa";
+    main = { ...payment, jumlah: total, untuk, catatan };
+    await updatePayment(payment.id, { jumlah: total, untuk, catatan });
+    if (child) await updatePayment(child.id, { status: "ditolak", catatan: `${child.catatan} | digabung kembali (${reason})` });
+  } else {
+    main = { ...payment, jumlah: Math.round((total - part) * 100) / 100, untuk: "sewa", catatan };
+    await updatePayment(payment.id, { jumlah: main.jumlah, untuk: "sewa", catatan });
+    if (child) {
+      newChild = { ...child, jumlah: part };
+      await updatePayment(child.id, { jumlah: part });
+    } else {
+      newChild = await addPayment({
+        penyewa_id: renter.id,
+        tanggal_bayar: payment.tanggal_bayar,
+        jumlah: part,
+        metode: payment.metode,
+        status: "disetujui",
+        bukti_url: payment.bukti_url,
+        ai_jumlah: null,
+        ai_tanggal: null,
+        ai_keyakinan: null,
+        sumber: payment.sumber,
+        disetujui_pada: nowIso(),
+        catatan: `bagian tunggakan lama dari ${payment.id}`,
+        untuk: "utang_lama",
+      });
+    }
+  }
+  const all = [...others, main, ...(newChild ? [newChild] : [])];
+  const receipt = await sendReceipt(renter, main, all, newChild, { updated: true });
+  await notifyPaymentWatchers(renter, snap.rooms, total, main, computeStatus(renter, all, todaySydney()), { updated: true });
+  await refreshRekap();
+  return { payment: main, renter, receiptSent: receipt.sent, receiptText: receipt.text, oldDebtPart: part };
+}

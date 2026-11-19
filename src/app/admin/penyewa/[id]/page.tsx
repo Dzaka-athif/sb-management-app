@@ -7,6 +7,7 @@ import { inputCls } from "@/components/styles";
 import { StatusBlock, WeekGrid } from "@/components/RenterDetail";
 import { BackLink, buttonCls, FormCard, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { applyOldDebtPayments } from "@/lib/history";
 import { computeStatus } from "@/lib/billing/engine";
 import { readHistory, readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
@@ -46,7 +47,7 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
   if (!renter) notFound();
   const today = todaySydney();
   const status = computeStatus(renter, snap.payments, today, 2);
-  const history = await readHistory(renter.id);
+  const history = applyOldDebtPayments(await readHistory(renter.id), snap.payments.filter((p) => p.penyewa_id === renter.id));
   const payments = snap.payments
     .filter((p) => p.penyewa_id === renter.id)
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar));

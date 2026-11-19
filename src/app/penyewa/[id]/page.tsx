@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
 import { BackLink, Skeleton } from "@/components/ui";
+import { applyOldDebtPayments } from "@/lib/history";
 import { computeStatus } from "@/lib/billing/engine";
 import { getHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
@@ -30,7 +31,7 @@ async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["pa
   const today = todaySydney();
   const status = computeStatus(renter, snap.payments, today, 2);
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
-  const history = await getHistoryCached(renter.id);
+  const history = applyOldDebtPayments(await getHistoryCached(renter.id), payments);
 
   return (
     <div className="space-y-6">

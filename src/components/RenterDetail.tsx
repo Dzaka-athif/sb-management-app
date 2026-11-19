@@ -1,5 +1,6 @@
 import type { StatusResult, Week } from "@/lib/billing/engine";
 import { addDays, nextMondayOnOrAfter, type DateStr } from "@/lib/dates";
+import type { FilledHistoryWeek } from "@/lib/history";
 import { formatDate, formatMoney, formatRange, monthName } from "@/lib/format";
 import { FREQUENCY_LABEL, type HistoryWeek, type Payment, type Renter } from "@/lib/types";
 import type { ReactNode } from "react";
@@ -157,11 +158,17 @@ interface GridWeek {
 }
 
 /** Old-sheet weeks as grid weeks: only those before the app's own first billed week. */
-function historyWeeks(history: HistoryWeek[], firstBilled: DateStr, showNotes: boolean): GridWeek[] {
+function historyWeeks(history: (HistoryWeek | FilledHistoryWeek)[], firstBilled: DateStr, showNotes: boolean): GridWeek[] {
   return history
     .filter((h) => h.minggu < firstBilled)
     .map((h) => {
-      const bits = [h.tanggal_bayar ? `dibayar ${formatDate(h.tanggal_bayar)}` : "", showNotes ? h.catatan : ""].filter(Boolean);
+      const cicilan = "dibayar_cicilan" in h ? h.dibayar_cicilan : [];
+      const paidText = cicilan.length
+        ? `dicicil (tunggakan lama) ${cicilan.map((d) => formatDate(d)).join(", ")}`
+        : h.tanggal_bayar
+          ? `dibayar ${formatDate(h.tanggal_bayar)}`
+          : "";
+      const bits = [paidText, showNotes ? h.catatan : ""].filter(Boolean);
       return {
         start: h.minggu,
         end: addDays(h.minggu, 6),
@@ -182,8 +189,8 @@ export function WeekGrid({
 }: {
   renter: Renter;
   status: StatusResult;
-  /** Old-sheet weeks (RiwayatSewa), shown before the app's billing start. */
-  history?: HistoryWeek[];
+  /** Old-sheet weeks (RiwayatSewa), shown before the app's billing start; pass them through `applyOldDebtPayments`. */
+  history?: (HistoryWeek | FilledHistoryWeek)[];
   /** Show the old sheet's notes (admin only). */
   showNotes?: boolean;
 }) {

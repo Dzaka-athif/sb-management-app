@@ -4,7 +4,7 @@ import { readReceipt, type ReceiptReading } from "../ai/receipt";
 import { computeStatus, currentFrequency, immediateFrequencyChange, oldDebtStatus, type StatusResult } from "../billing/engine";
 import { storeProof } from "../blob";
 import { todaySydney, type DateStr } from "../dates";
-import { addPayment, clearBotSession, getBotSession, readSnapshot, setBotSession, updateRenter } from "../db/store";
+import { addPayment, clearBotSession, getBotSession, readSnapshot, readWaLogs, setBotSession, updateRenter } from "../db/store";
 import { env, isAdminPhone } from "../env";
 import { formatDate, formatMoney } from "../format";
 import { matchRenters } from "../fuzzy";
@@ -20,9 +20,18 @@ import {
   renterText,
   TEXT,
 } from "../messages";
-import { approvePayment, correctApprovedAmount, OLD_DEBT_MARKER, recordApprovedPayment, rejectPayment, type PaymentOutcome } from "../payments";
+import {
+  approvePayment,
+  correctApprovedAmount,
+  OLD_DEBT_MARKER,
+  recordApprovedPayment,
+  rejectPayment,
+  resplitPayment,
+  type PaymentOutcome,
+} from "../payments";
 import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
+import { mentionsOldDebt, movedOutOldDebtPart, oldDebtPartFromMessage, recentSplittablePayment, recentTexts } from "../split";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
 import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
 import { downloadMedia, insideWindow, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
@@ -273,6 +282,20 @@ async function handleRenter(msg: IncomingMessage, renter: Renter, snap: Snapshot
     return;
   }
 
+  // "100 sewa 100 nyicil" written right after the screenshot: re-split that payment
+  // (the renter gets an updated receipt). Already split like that: nothing to say.
+  if (mentionsOldDebt(text)) {
+    const recent = recentSplittablePayment(snap.payments, renter.id, Date.now());
+    if (recent) {
+      const child = snap.payments.find((p) => p.status === "disetujui" && p.catatan === `bagian tunggakan lama dari ${recent.id}`);
+      const part = oldDebtPartFromMessage(text, recent.jumlah + (child?.jumlah ?? 0));
+      if (part !== null) {
+        await resplitPayment(recent.id, part, "pesan penyewa");
+        return;
+      }
+    }
+  }
+
   const cmd = parseCommand(text, today);
   const session = await getBotSession<RenterSession>(msg.from);
 
@@ -418,19 +441,28 @@ async function handleProofImage(
   const buktiUrl = await storeProof(media.bytes, media.mime, renter.id);
   // With old debt, the AI also suggests how much of the transfer pays it (admin confirms).
   const st = computeStatus(renter, snap.payments, today);
+  // The renter's words: the image caption plus texts sent in the 10 minutes before it
+  // ("100 sewa 100 nyicil" sent first, then the screenshot).
+  const earlier = st.oldDebt && st.oldDebt.remaining > 0 ? recentTexts(await readWaLogs(), samePhone, msg.from, Date.now()) : [];
+  const words = [...earlier, image.caption ?? ""].filter(Boolean).join(" / ");
   const split =
     st.oldDebt && st.oldDebt.remaining > 0
       ? {
-          caption: image.caption ?? "",
+          caption: words,
           oldDebtRemaining: st.oldDebt.remaining,
           rentOverdue: st.overdue,
           nextRent: st.nextDue?.remaining ?? 0,
         }
       : undefined;
-  const reading = await readReceipt(media.bytes, media.mime, today, split);
+  let reading = await readReceipt(media.bytes, media.mime, today, split);
 
   const captionAmount = image.caption ? firstAmount(image.caption) : null;
   const amount = reading.amount ?? captionAmount;
+  // No AI suggestion (no API key or an AI error): read the renter's words ourselves.
+  if (split && reading.oldDebtPart === null && amount) {
+    const part = oldDebtPartFromMessage(words, amount);
+    if (part !== null) reading = { ...reading, oldDebtPart: Math.min(part, split.oldDebtRemaining), splitReason: "menurut pesan penyewa" };
+  }
 
   if (!reading.isReceipt || (amount === null && reading.confidence > 0)) {
     // Not a receipt, or a receipt the AI couldn't read: ask the renter to resend or type the amount.
@@ -448,7 +480,7 @@ async function handleProofImage(
     hash,
     reading,
     adminImage: media,
-    note: image.caption ? `caption: ${image.caption}` : "",
+    note: [image.caption ? `caption: ${image.caption}` : "", earlier.length ? `pesan: ${earlier.join(" / ").slice(0, 200)}` : ""].filter(Boolean).join(" | "),
   });
 }
 
@@ -510,13 +542,19 @@ async function createPendingPayment(input: {
   const { renter, snap, amount, date, buktiUrl, hash, reading } = input;
   const reference = reading?.reference ?? null;
   const duplicate = findDuplicate(snap, renter.id, hash, amount, date, reference);
+  // Moved out with no rent left: it can only be for the old debt.
+  const forcedOldDebt = input.note.includes(OLD_DEBT_MARKER) ? null : movedOutOldDebtPart(computeStatus(renter, snap.payments, todaySydney()), amount);
 
   const notes = [
     hash ? `hash:${hash}` : "",
     reference ? `ref:${reference}` : "",
     reading?.senderName ? `pengirim:${reading.senderName}` : "",
     duplicate ? `kemungkinan duplikat dari ${duplicate.id}` : "",
-    reading?.oldDebtPart ? `${OLD_DEBT_MARKER}${reading.oldDebtPart}` : "",
+    forcedOldDebt !== null
+      ? `${OLD_DEBT_MARKER}${forcedOldDebt}`
+      : reading?.oldDebtPart
+        ? `${OLD_DEBT_MARKER}${reading.oldDebtPart}`
+        : "",
     input.note,
   ].filter(Boolean);
 
@@ -572,7 +610,13 @@ async function createPendingPayment(input: {
     reference ? `Referensi: ${reference}` : "",
     duplicate ? `⚠️ Kemungkinan duplikat dari pembayaran ${duplicate.id} (${formatMoney(duplicate.jumlah)}, ${duplicate.status})` : "",
     outcome
-      ? `✅ Dicatat: ${approvedSummary(outcome)}${outcome.oldDebtPart > 0 && reading?.splitReason ? ` (saran AI: ${reading.splitReason})` : ""}. ${outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."}`
+      ? `✅ Dicatat: ${approvedSummary(outcome)}${
+          forcedOldDebt !== null
+            ? " (sudah keluar dan tidak ada sewa, jadi untuk tunggakan lama)"
+            : outcome.oldDebtPart > 0 && reading?.splitReason
+              ? ` (saran AI: ${reading.splitReason})`
+              : ""
+        }. ${outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."}`
       : amount <= 0
         ? "Jumlah belum diketahui — pilih *Ubah jumlah*."
         : `Dicatat: ${formatMoney(amount)}`,
