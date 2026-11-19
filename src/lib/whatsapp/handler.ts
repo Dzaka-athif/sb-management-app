@@ -981,5 +981,5 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
 }
 
 function ringkasanLink(): string {
-  return `🔗 Ringkasan lengkap: ${env.publicBaseUrl}`;
+  return `🔗 Ringkasan lengkap: ${env.publicBaseUrl}/sb-management`;
 }
