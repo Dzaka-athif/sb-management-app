@@ -33,7 +33,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 
 - Next.js App Router on Vercel; Google Sheets as the database; WhatsApp Cloud API; Claude reads transfer screenshots.
 - Interface language is Bahasa Indonesia; renter messages can be English per renter. Money in AUD ($).
-- Routes: public overview `/`, public renter page `/penyewa/[id]`, admin `/admin` (Beranda), `/admin/catat` (record payment), `/admin/penyewa` (+ `/baru`, `/[id]`), `/admin/kamar`, `/admin/log`, `/admin/pengaturan`, `/login`.
+- Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: public overview `/sb-management`, public renter page `/sb-management/penyewa/[id]`, admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Piket & Pengumuman (admin only) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). `/login`.
 - Terms in use: Penyewa (renter), Kamar (room), Lunas (paid), Belum dibayar (unpaid), Sebagian (partial), Terlambat (late), Tunggakan (arrears), Tunggakan lama (old debt), Cicilan (instalment), Kuitansi (receipt), Pengingat (reminder), Pengurus (committee), Keluar (moved out).
 
 ## Brand Commitments

@@ -9,6 +9,14 @@ export const env = {
   get serviceAccountJson() {
     return process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "";
   },
+  /** Separate Google Sheet for the piket (Jumatan / bersih masjid) module. Same service account. */
+  get piketSheetId() {
+    return process.env.PIKET_SHEET_ID?.trim() || "";
+  },
+  /** No piket sheet configured → local JSON file store (`.data/piket-demo.json`). */
+  get piketDemoMode() {
+    return !this.piketSheetId || !this.serviceAccountJson;
+  },
   /** Demo mode: no Google Sheet configured → local JSON file store, WhatsApp messages logged only. */
   get demoMode() {
     return !this.sheetId || !this.serviceAccountJson;
@@ -27,6 +35,18 @@ export const env = {
   },
   get waEnabled() {
     return !!(this.waAccessToken && this.waPhoneNumberId);
+  },
+  /** v2 (spec §16): Fonnte device token. Empty → the gateway runs in demo mode (outbox only). */
+  get fonnteToken() {
+    return process.env.FONNTE_TOKEN?.trim() || "";
+  },
+  /** Secret in the gateway webhook URL (`/api/gateway/fonnte?secret=…`); Fonnte signs nothing. */
+  get gatewayWebhookSecret() {
+    return process.env.GATEWAY_WEBHOOK_SECRET?.trim() || "";
+  },
+  /** WhatsApp group (…@g.us) the gateway posts piket announcements to once approved. Empty → off. */
+  get piketGroupId() {
+    return process.env.PIKET_GROUP_ID?.trim() || "";
   },
   /**
    * Approved WhatsApp templates used when the 24-hour window is closed (§3.2).

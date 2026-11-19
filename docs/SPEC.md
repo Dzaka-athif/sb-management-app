@@ -390,3 +390,99 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Names on staff numbers** (2026-11-12): `ADMIN_PHONES` and `PAYMENT_NOTIFY_PHONES` entries may carry a name, e.g. `Athif:61400000023` or `61400000021 (Pak Harun)`. Names show on the Pengaturan page and label those numbers' threads in the WA log; matching uses only the digits.
 
 - **Auto-approve** (2026-11-12, owner's decision): payments from WhatsApp (transfer screenshot the AI could read, cash reported with *tunai*, or an amount the renter typed) are approved immediately, so the renter gets the receipt and the notify-only numbers hear about it right away. The admin gets a "otomatis dicatat" card with *Ubah jumlah* (fix the amount, renter gets a corrected receipt) and *Batalkan* (status → ditolak, any split-off old-debt part cancelled too, the renter is asked to resend the proof, notify-only numbers get a "Pembayaran dibatalkan" correction). Only payments with no readable amount or that look like a duplicate still wait for *Setujui*.
+
+## 15. Site sections and the piket module (2026-11-14)
+
+**Site layout.** `/` is a landing page with two buttons. **Rumah Sabilillah** (everything in §7) now lives under `/sb-management` (`/sb-management`, `/sb-management/penyewa/<id>`, `/sb-management/admin/…`). **Piket & Pengumuman** lives under `/announcements` and needs the admin login. `/login` is shared and returns to the page you asked for. The old `/penyewa/<id>` and `/admin/…` paths redirect (`next.config.ts`), because approved templates have those URLs fixed and renters already have the links. `/api/*` did not move.
+
+**What the piket module does.** It covers the weekly Jumat duty (khotib, muadzin, theme, piket team), the weekend mosque cleanup, and the monthly khotbah schedule. WhatsApp's API can't post into existing groups, so the bot writes each group announcement in the owner's exact format and sends it to the admin, who forwards it to the group. Everything else is automatic.
+
+**Data.** A separate Google Sheet (`PIKET_SHEET_ID`, same service account as the main sheet) has these tabs:
+- `Orang`: nama, panggilan, no_wa.
+- `GrupJumat`: grup, anggota_1…5.
+- `GrupBersih`: grup, leader, anggota_1…5.
+- `JadwalKhotbah`: tanggal, jam, khotib, muadzin, tema, jilid_halaman.
+- `Berhalangan`: nama, dari, sampai.
+- `Piket`: bot-written, one row per week or month.
+- `Kehadiran`: bot-written, one row per person per duty, with the Sudah/Belum answer and kafaroh.
+- `Pengaturan`: key/value; includes `mode_uji` and the start positions.
+
+*Siapkan Sheet* (`/announcements/pengaturan`) creates the tabs and fills empty ones with the rosters, the November khotbah, the Nov–Dec 2026 themes from the "Jadwal Judul Khutbah" PDF, and the settings. With no `PIKET_SHEET_ID`, a local demo file (`.data/piket-demo.json`) is used, with fake phone numbers. Names typed in JadwalKhotbah may include a title ("Mas Fikri" matches `Fikri`).
+
+**Rotation rules (owner's decisions):**
+- **Jumat piket.** Groups 1–22 form one queue. Each week takes as many people as the group whose turn it is (3, or 4 for group 22).
+  - Someone away (Berhalangan tab, or marked by the admin) is skipped and waits for the next full cycle; the next person in the queue fills in, so every later week shifts by one.
+  - Someone who is khotib or muadzin that Friday is skipped for that week only and goes first in next week's team.
+  - The queue position is stored per week (`posisi_awal/akhir`, `ditunda_awal/akhir`), so a week can be recomputed when someone is marked unavailable. This is only possible while it's the latest week.
+- **Bersih masjid.** Groups 1–16 rotate weekly. Nobody is replaced; the leader covers the job. A member marked absent, or anyone not "Sudah" when the week closes, owes kafaroh (`kafaroh`, default $50).
+- **Starting points:** Jumat 20 Nov 2026 = group 17 (Ahmad is muadzin that day, so he moves to 27 Nov); cleanup 21/22 Nov = group 12.
+
+**Schedule (Sydney time).** Vercel Cron calls `/api/cron/piket` daily at 22, 23, 04, 05, 08 and 09 UTC; only the runs that land on 09:00, 15:00 or 19:00 Sydney act, which covers daylight saving.
+
+| When | What |
+|---|---|
+| Wed 09 | Jumat draft. The admin gets `piket_siap_admin` (or the preview directly if their 24h window is open). |
+| Thu 09 | One nudge if the Jumat draft is still waiting. |
+| Fri 09 | Last weekend's cleanup closes (kafaroh for anyone not Sudah), then this weekend's draft; the preview shows last weekend's result. |
+| Sat 09 | One nudge if the cleanup draft is still waiting. |
+| Fri 15 | `piket_cek` (Sudah/Belum) to the Jumat piket team. Answers are only recorded. |
+| Sun 19 | Cleanup check-in to members who haven't answered Sudah. A Belum reply is told the deadline is Thursday 7 PM. |
+| Thu 19 | Final cleanup check. |
+| Mon 09 | `kafaroh_pengingat` (Sudah/Belum), from the month after the absence, weekly until Sudah. |
+| Every run | A month (this or next) whose Fridays all have khotib and muadzin, and that hasn't been announced yet, becomes a monthly khotbah draft. |
+
+**Approval.** Tapping *Lihat pengumuman* sends the announcement text plus a list message:
+- one row per person ("❌ name": for Jumat it picks the next person in the queue, for cleanup it marks them absent);
+- "↩️" to undo;
+- "✅ Siap, kirim".
+
+*Siap* records who's on duty and sends the private messages:
+- Jumat: `piket_jumat_tugas` to the team, `khotbah_pengingat` to the khotib and muadzin.
+- Cleanup: `piket_bersih_leader` to the leader (assign jobs 1–5 in the group), `piket_bersih_anggota` to members who aren't absent.
+- Monthly: `khotbah_jadwal` with each person's dates.
+
+The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (show waiting previews) and `khotbah` (month status, or build the announcement once complete).
+
+**Messages.** Button payloads are `piket:adm:<weekId>:lihat|siap|x:<name>|u:<name>`, `piket:cek:<attendanceId>:sudah|belum` and `piket:kaf:<attendanceId>:sudah|belum`. They are routed before any renter/admin logic, because roster people include renters and the owner. Piket messages go as normal text with reply buttons inside the 24h window, otherwise as the approved template with quick-reply payloads. Templates are defined in `src/lib/piket/templates.ts` and created from Admin › Pengaturan with the other app templates.
+
+**Test mode.** `mode_uji = ya` (the default) sends every private message to `ADMIN_PHONES` instead, labelled "[uji, untuk <name> <number>]". Set it to `tidak` in the Pengaturan tab to go live.
+
+**Not done yet:** the cleanup leader doesn't get a summary of the week. The admin sees it in the Friday preview and on `/announcements`.
+
+## 16. v2: third-party WhatsApp gateway (2026-11-17, skeleton)
+
+**Why.** Meta refuses to deliver this business's messages to Indonesian (+62) numbers (error 130497: its cross-country anti-scam limit for businesses outside Indonesia). Several renters only have +62 numbers. The Groups API doesn't help either: it needs an Official Business Account, people can only join by invite link, and the block would likely still apply. v2 therefore tries an unofficial gateway, **Fonnte** (fonnte.com). It connects a normal WhatsApp number by QR code, so any country and real groups work. The risk: WhatsApp can ban the number, and no template approvals are involved.
+
+**Side by side.** `/sb-management` keeps using Meta, unchanged. `/sb-management-v2` shows the same data (same Sheet) with the bot on the gateway. The landing page has a button for it. Nothing in v1 changes unless the v2 env vars are set.
+
+**How it works.**
+- `src/lib/gateway/` defines the gateway interface plus a Fonnte implementation and a demo implementation.
+  - **Demo** is used when `FONNTE_TOKEN` is empty. Messages are logged and kept in `.data/gateway-outbox.json`.
+  - **Fonnte** sends via `POST https://api.fonnte.com/send` with the raw token as `Authorization` and `countryCode: "0"` (full international numbers).
+- **Same bot code, different transport.** `runWithGateway(gateway, fn)` (AsyncLocalStorage) makes every send inside `fn` go through the gateway. `whatsapp/client.ts` checks `activeGateway()`:
+  - text → text
+  - reply buttons and lists → the body plus "Balas dengan angka: 1. … 2. …"
+  - link buttons → the link written out
+  - templates → their filled text (no 24-hour window, so no template fallback)
+  - read receipts → skipped
+- **Numbered replies.** The offered options are saved as a bot session (`<phone>#gw-choices`, 6 h). A bare number reply becomes the matching `button_reply`, so `handleIncoming` runs unchanged.
+- **Webhook.** `POST /api/gateway/fonnte?secret=<GATEWAY_WEBHOOK_SECRET>`. Set it in Fonnte → device → edit, with **auto read on**. Fonnte signs nothing, so the URL secret is the only check. It also accepts Fonnte's device-status webhook (logged only for now).
+  - Attachments arrive as a URL (paid Fonnte packages only) and become media id `gw:<url>`, which `downloadMedia` fetches. The receipt reader then works as in v1.
+  - Group messages are logged and ignored.
+- **Cron.** `/api/cron/reminders?via=gateway` and `/api/cron/piket?via=gateway` run the same jobs through the gateway. They are **not** in `vercel.json`. Switch one transport off before scheduling the other, or renters get reminded twice. Reminders are deduplicated per renter per day either way.
+- **Piket group.** When `PIKET_GROUP_ID` (`…@g.us`) is set and a gateway is available, an approved announcement is posted straight into the group, and the "teruskan ke grup" reminders disappear. In test mode it goes to `ADMIN_PHONES` instead. This works from v1 approvals too once `FONNTE_TOKEN` is set.
+- **Console.** `/sb-management-v2/gateway` (admin) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send, a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
+
+**Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
+
+**Not done yet / to verify with a real Fonnte device:**
+- Proof images to the admin: Fonnte sends files by public URL only. For now the admin gets the text and the website link (`uploadMedia` returns null under a gateway).
+- Webhook details Fonnte doesn't document:
+  - the content type (JSON assumed, form accepted)
+  - whether `sender` is the group id when `member` is set
+  - how long attachment URLs stay valid
+  - retry behaviour (deduplication uses `inboxid` if the device inbox is on, else a content hash)
+- The "Balas dengan angka" footer is bilingual when the language isn't known; per-renter language could pick one.
+- Device disconnect alerts to the admin.
+- v2-specific renter and admin pages (renter links still open v1 pages).
+- Per-recipient routing (e.g. only +62 numbers via the gateway, everything else via Meta) is possible with the same `runWithGateway` seam, if that turns out better than a full switch.

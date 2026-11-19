@@ -1,0 +1,61 @@
+/**
+ * Third-party WhatsApp gateway (v2, spec §16). A gateway sends plain WhatsApp
+ * messages from a normal number (scanned with a QR code), so there are no Meta
+ * templates, no 24-hour window and no country limits, but also no interactive
+ * buttons or lists: those are turned into numbered text (see `render.ts`).
+ */
+
+export type GatewayName = "fonnte" | "demo";
+
+export interface GatewaySendResult {
+  ok: boolean;
+  id?: string;
+  error?: string;
+}
+
+export interface GatewayStatus {
+  connected: boolean;
+  /** e.g. "Fonnte: 61412345678, paket Reguler, kuota 78" or "Mode demo". */
+  detail: string;
+}
+
+export interface GatewayGroup {
+  id: string;
+  name: string;
+}
+
+export interface Gateway {
+  name: GatewayName;
+  /** False in demo mode: messages are only logged (and kept in the demo outbox). */
+  live: boolean;
+  /** `to` is a phone number in international digits ("6281234567890") or a group id ("…@g.us"). */
+  sendText(to: string, body: string): Promise<GatewaySendResult>;
+  /** Send a file by public URL (Fonnte: paid packages only). */
+  sendMedia(to: string, url: string, caption?: string): Promise<GatewaySendResult>;
+  status(): Promise<GatewayStatus>;
+  listGroups(): Promise<GatewayGroup[]>;
+}
+
+/** One incoming message, normalised from the gateway's webhook. */
+export interface GatewayIncoming {
+  /** Stable id for deduplication (gateways retry deliveries). */
+  id: string;
+  /** Sender's number, international digits. For a group message, the member who wrote it. */
+  from: string;
+  name?: string;
+  text?: string;
+  /** Attachment URL (Fonnte: paid packages only). */
+  mediaUrl?: string;
+  filename?: string;
+  extension?: string;
+  /** Set when the message was written in a group. */
+  groupId?: string;
+  timestamp?: string;
+}
+
+/** A numbered option the bot offered in place of a button or list row. */
+export interface GatewayChoice {
+  /** What the button/list row would have sent back (e.g. "approve:B-123"). */
+  id: string;
+  title: string;
+}

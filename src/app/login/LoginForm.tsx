@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { inputCls } from "@/components/styles";
 import { buttonCls } from "@/components/ui";
@@ -7,8 +8,11 @@ import { login } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, { message: "" });
+  // The proxy sends you here with ?next=<page you wanted>; go back there after login.
+  const next = useSearchParams().get("next") ?? "";
   return (
     <form action={action} className="space-y-4">
+      <input type="hidden" name="next" value={next} />
       <label className="block">
         <span className="mb-1.5 block font-medium">Kata sandi</span>
         <input

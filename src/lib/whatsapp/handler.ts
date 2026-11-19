@@ -1,4 +1,5 @@
 import "server-only";
+import { handlePiketButton, handlePiketCommand, isPiketPayload } from "../piket/replies";
 import crypto from "node:crypto";
 import { readReceipt, type ReceiptReading } from "../ai/receipt";
 import { computeStatus, currentFrequency, immediateFrequencyChange, oldDebtStatus, type StatusResult } from "../billing/engine";
@@ -94,6 +95,9 @@ export function describeIncoming(msg: IncomingMessage): string {
 export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   void markRead(msg.id);
   const from = msg.from;
+  // Piket buttons come from anyone on a roster (renters, the owner, other jamaah), so route them first.
+  const piketPayload = msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id ?? msg.button?.payload;
+  if (isPiketPayload(piketPayload)) return handlePiketButton(from, piketPayload);
   if (isAdminPhone(from)) return handleAdminNumber(msg);
   if (env.paymentNotifyPhones.includes(normalizePhone(from))) return handleNotifyOnly(msg);
 
@@ -191,7 +195,7 @@ function roomLabel(snap: Snapshot, renter: Renter): string {
 }
 
 function renterLink(renter: Renter): string {
-  return `${env.publicBaseUrl}/penyewa/${encodeURIComponent(renter.id)}`;
+  return `${env.publicBaseUrl}/sb-management/penyewa/${encodeURIComponent(renter.id)}`;
 }
 
 async function notifyAdmins(text: string): Promise<void> {
@@ -211,7 +215,7 @@ export async function alertFailedSend(to: string, waMessageId: string, error: st
   const renter = findRenterByPhone(await readSnapshot(), to);
   const name = env.contactNames.get(normalizePhone(to)) ?? renter?.nama;
   await notifyAdmins(
-    `⚠️ Pesan bot ke ${name ? `${name} (+${to})` : `+${to}`} gagal terkirim${error ? ` (${error})` : ""}. Detail: ${env.publicBaseUrl}/admin/log`,
+    `⚠️ Pesan bot ke ${name ? `${name} (+${to})` : `+${to}`} gagal terkirim${error ? ` (${error})` : ""}. Detail: ${env.publicBaseUrl}/sb-management/admin/log`,
   );
 }
 
@@ -628,12 +632,12 @@ async function createPendingPayment(input: {
     outcome ? "Salah? Tekan *Ubah jumlah* atau *Batalkan* (penyewa diminta kirim ulang bukti)." : splitLine(amount, reading),
     `Status: ${adminStatus}`,
     `ID: ${payment.id}`,
-    input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
+    input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/sb-management/admin`,
   ].filter(Boolean);
 
   let mediaId: string | null = null;
   if (input.adminImage) mediaId = await uploadMedia(input.adminImage.bytes, input.adminImage.mime);
-  if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/admin`);
+  if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/sb-management/admin`);
 
   const buttons = outcome
     ? [
@@ -676,6 +680,8 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
     await sendText(from, TEXT.adminHelp);
     return;
   }
+
+  if (await handlePiketCommand(from, text)) return;
 
   const today = todaySydney();
   const cmd = parseCommand(text, today);
@@ -975,5 +981,5 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
 }
 
 function ringkasanLink(): string {
-  return `🔗 Ringkasan lengkap: ${env.publicBaseUrl}`;
+  return `🔗 Ringkasan lengkap: ${env.publicBaseUrl}/sb-management`;
 }

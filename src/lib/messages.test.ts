@@ -99,8 +99,8 @@ describe("bot messages match the templates", () => {
     expect(fillTemplate("kuitansi_pembayaran", "id", ["Mas Yoga", "$80 (transfer)", "14 Nov 2026", "lunas s/d 15 Nov 2026"])).toBe(
       "Assalamualaikum wr wb, Mas Yoga,\n\nPembayaran sebesar $80 (transfer) telah diterima pada 14 Nov 2026.\n\nStatus sekarang: lunas s/d 15 Nov 2026.\n\nAlhamdulillahi jazakumullohu khoiro.",
     );
-    expect(templateLink("kuitansi_pembayaran", "en", "https://x.test", r.id)).toEqual({ text: "View rent status", url: "https://x.test/penyewa/P-ABC" });
-    expect(templateLink("ringkasan_mingguan", "id", "https://x.test")).toEqual({ text: "Lihat ringkasan", url: "https://x.test/" });
+    expect(templateLink("kuitansi_pembayaran", "en", "https://x.test", r.id)).toEqual({ text: "View rent status", url: "https://x.test/sb-management/penyewa/P-ABC" });
+    expect(templateLink("ringkasan_mingguan", "id", "https://x.test")).toEqual({ text: "Lihat ringkasan", url: "https://x.test/sb-management" });
   });
 
   it("puts the status in the payment notice, and leaves the line out when a value is missing", () => {
@@ -132,6 +132,6 @@ describe("old-debt reminder", () => {
     );
     const en = oldDebtReminderText(fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" }), { total: 400, paid: 0, remaining: 400 });
     expect(en).toContain("Your remaining old arrears are $400 (of $400 in total).");
-    expect(templateLink("pengingat_tunggakan_lama", "en", "https://x.test", "P-ABC")).toEqual({ text: "View status", url: "https://x.test/penyewa/P-ABC" });
+    expect(templateLink("pengingat_tunggakan_lama", "en", "https://x.test", "P-ABC")).toEqual({ text: "View status", url: "https://x.test/sb-management/penyewa/P-ABC" });
   });
 });

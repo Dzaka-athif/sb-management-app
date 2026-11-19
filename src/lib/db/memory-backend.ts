@@ -16,8 +16,11 @@ type DemoData = { tabs: Record<string, Cell[][]>; grids: Record<string, RekapCel
 export class MemoryBackend implements Backend {
   readonly kind = "demo" as const;
   private file: string;
+  private seed: () => Record<string, Cell[][]>;
 
-  constructor() {
+  /** `store: "piket"` keeps the piket sheet's demo data in its own file, seeded by `seed`. */
+  constructor(opts: { store?: "main" | "piket"; seed?: () => Record<string, Cell[][]> } = {}) {
+    this.seed = opts.seed ?? buildDemoSeed;
     const local = path.join(process.cwd(), ".data");
     let dir = local;
     try {
@@ -27,14 +30,15 @@ export class MemoryBackend implements Backend {
       dir = path.join(os.tmpdir(), "sb-demo");
       fs.mkdirSync(dir, { recursive: true });
     }
-    this.file = path.join(dir, "demo-db.json");
+    // Literal file names (not a variable) so the bundler doesn't trace the whole project.
+    this.file = opts.store === "piket" ? path.join(dir, "piket-demo.json") : path.join(dir, "demo-db.json");
   }
 
   private load(): DemoData {
     try {
       return JSON.parse(fs.readFileSync(this.file, "utf8")) as DemoData;
     } catch {
-      const data: DemoData = { tabs: buildDemoSeed(), grids: {} };
+      const data: DemoData = { tabs: this.seed(), grids: {} };
       this.save(data);
       return data;
     }
