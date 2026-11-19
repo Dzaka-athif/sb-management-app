@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
 import { BackLink, Skeleton } from "@/components/ui";
 import { computeStatus } from "@/lib/billing/engine";
-import { getSnapshotCached } from "@/lib/db/cached";
+import { getHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { roomLabel } from "@/lib/view";
 
@@ -30,12 +30,13 @@ async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["pa
   const today = todaySydney();
   const status = computeStatus(renter, snap.payments, today, 2);
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
+  const history = await getHistoryCached(renter.id);
 
   return (
     <div className="space-y-6">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <WeekGrid renter={renter} status={status} />
+        <WeekGrid renter={renter} status={status} history={history} />
         <PaymentHistory payments={payments} />
       </div>
     </div>

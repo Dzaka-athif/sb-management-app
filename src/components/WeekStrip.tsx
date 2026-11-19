@@ -11,7 +11,7 @@ import { formatMoney, formatRange } from "@/lib/format";
  * legend is always visible, because many readers are older and on phones.
  */
 
-export type StripState = WeekState | "gratis";
+export type StripState = WeekState | "gratis" | "dibebaskan" | "tidak_tinggal";
 
 export interface StripWeek {
   start: DateStr;
@@ -19,6 +19,8 @@ export interface StripWeek {
   state: StripState;
   amount: number;
   paid: number;
+  /** Extra detail for the week, e.g. "dibayar 22 Agu 2025" (old-sheet history). */
+  detail?: string;
 }
 
 export const STRIP_STYLE: Record<StripState, { block: string; label: string }> = {
@@ -28,13 +30,16 @@ export const STRIP_STYLE: Record<StripState, { block: string; label: string }> =
   berjalan: { block: "bg-white ring-2 ring-inset ring-ink/60", label: "Minggu berjalan" },
   mendatang: { block: "bg-white ring-1 ring-inset ring-line-strong", label: "Mendatang" },
   gratis: { block: "bg-out-block", label: "Gratis" },
+  dibebaskan: { block: "bg-[repeating-linear-gradient(135deg,var(--color-ok-block)_0_3px,var(--color-ok-soft)_3px_6px)] ring-1 ring-inset ring-ok-block", label: "Dibebaskan" },
+  tidak_tinggal: { block: "bg-paper ring-1 ring-inset ring-line", label: "Tidak di SB" },
 };
 
 function weekText(w: StripWeek) {
   const st = STRIP_STYLE[w.state].label;
-  if (w.state === "gratis") return `${formatRange(w.start, w.end)} · ${st}`;
-  if (w.state === "sebagian") return `${formatRange(w.start, w.end)} · ${st}: ${formatMoney(w.paid)} dari ${formatMoney(w.amount)}`;
-  return `${formatRange(w.start, w.end)} · ${st} · ${formatMoney(w.amount)}`;
+  const extra = w.detail ? ` · ${w.detail}` : "";
+  if (w.state === "gratis" || w.state === "tidak_tinggal") return `${formatRange(w.start, w.end)} · ${st}${extra}`;
+  if (w.state === "sebagian") return `${formatRange(w.start, w.end)} · ${st}: ${formatMoney(w.paid)} dari ${formatMoney(w.amount)}${extra}`;
+  return `${formatRange(w.start, w.end)} · ${st} · ${formatMoney(w.amount)}${extra}`;
 }
 
 /** Small, read-only strip for list rows. */
@@ -89,7 +94,16 @@ export function WeekStrip({ weeks, mobileCount = 12 }: { weeks: StripWeek[]; mob
           {weekText(sel)}
         </p>
       ) : null}
-      <StripLegend />
+      <StripLegend
+        states={[
+          "lunas",
+          "sebagian",
+          "belum",
+          "berjalan",
+          "gratis",
+          ...(["dibebaskan", "tidak_tinggal"] as const).filter((k) => weeks.some((w) => w.state === k)),
+        ]}
+      />
     </div>
   );
 }

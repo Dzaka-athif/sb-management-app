@@ -1,7 +1,7 @@
 import type { StatusResult, Week } from "@/lib/billing/engine";
 import { addDays, nextMondayOnOrAfter, type DateStr } from "@/lib/dates";
 import { formatDate, formatMoney, formatRange, monthName } from "@/lib/format";
-import { FREQUENCY_LABEL, type Payment, type Renter } from "@/lib/types";
+import { FREQUENCY_LABEL, type HistoryWeek, type Payment, type Renter } from "@/lib/types";
 import type { ReactNode } from "react";
 import { Card, SectionTitle, StatusBadge } from "./ui";
 import { WeekStrip } from "./WeekStrip";
@@ -133,24 +133,60 @@ function Fact({ icon, children }: { icon: keyof typeof ICONS; children: ReactNod
   );
 }
 
-const WEEK_STYLE: Record<Week["state"] | "gratis", { cls: string; dot: string; label: string }> = {
+const WEEK_STYLE: Record<GridWeek["state"], { cls: string; dot: string; label: string }> = {
   lunas: { cls: "bg-ok-soft text-ok", dot: "bg-ok", label: "Lunas" },
   sebagian: { cls: "bg-wait-soft text-wait", dot: "bg-wait", label: "Sebagian" },
   belum: { cls: "bg-late-soft text-late", dot: "bg-late", label: "Belum dibayar" },
   berjalan: { cls: "bg-white text-ink ring-1 ring-inset ring-line-strong", dot: "bg-white ring-1 ring-line-strong", label: "Minggu berjalan" },
   mendatang: { cls: "bg-white text-muted ring-1 ring-inset ring-line", dot: "bg-white ring-1 ring-line", label: "Mendatang" },
   gratis: { cls: "bg-out-soft text-out", dot: "bg-out/40", label: "Gratis" },
+  dibebaskan: { cls: "bg-ok-soft text-ok ring-1 ring-inset ring-ok-block", dot: "bg-ok", label: "Dibebaskan" },
+  tidak_tinggal: { cls: "bg-paper text-muted ring-1 ring-inset ring-line", dot: "bg-paper ring-1 ring-line", label: "Tidak di SB" },
 };
 
 interface GridWeek {
   start: DateStr;
   end: DateStr;
-  state: Week["state"] | "gratis";
+  state: Week["state"] | "gratis" | "dibebaskan" | "tidak_tinggal";
   amount: number;
   paid: number;
+  /** "dibayar 22 Agu 2025" and, on the admin page, the old sheet's note. */
+  detail?: string;
+  /** From the old sheet (RiwayatSewa), before the app's billing start. */
+  fromSheet?: boolean;
 }
 
-export function WeekGrid({ renter, status }: { renter: Renter; status: StatusResult }) {
+/** Old-sheet weeks as grid weeks: only those before the app's own first billed week. */
+function historyWeeks(history: HistoryWeek[], firstBilled: DateStr, showNotes: boolean): GridWeek[] {
+  return history
+    .filter((h) => h.minggu < firstBilled)
+    .map((h) => {
+      const bits = [h.tanggal_bayar ? `dibayar ${formatDate(h.tanggal_bayar)}` : "", showNotes ? h.catatan : ""].filter(Boolean);
+      return {
+        start: h.minggu,
+        end: addDays(h.minggu, 6),
+        state: h.status,
+        amount: h.tarif,
+        paid: h.status === "lunas" ? h.tarif : h.dibayar,
+        detail: bits.join(" · ") || undefined,
+        fromSheet: true,
+      };
+    });
+}
+
+export function WeekGrid({
+  renter,
+  status,
+  history = [],
+  showNotes = false,
+}: {
+  renter: Renter;
+  status: StatusResult;
+  /** Old-sheet weeks (RiwayatSewa), shown before the app's billing start. */
+  history?: HistoryWeek[];
+  /** Show the old sheet's notes (admin only). */
+  showNotes?: boolean;
+}) {
   const weeks: GridWeek[] = status.weeks.map((w) => ({ ...w }));
   // Free days between move-in and the first billed Monday (§4.1). Not shown for
   // renters entered at go-live with an earlier move-in date (§9).
@@ -163,6 +199,10 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
       paid: 0,
     });
   }
+
+  const firstBilled = weeks[0]?.start ?? renter.mulai_tagih;
+  const old = historyWeeks(history, firstBilled < renter.mulai_tagih ? firstBilled : renter.mulai_tagih, showNotes);
+  weeks.unshift(...old);
 
   const byMonth = new Map<string, GridWeek[]>();
   for (const w of weeks) {
@@ -177,7 +217,11 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
 
   return (
     <Card>
-      <SectionTitle sub="Satu kotak = satu minggu (Senin – Minggu). Ketuk kotak untuk melihat detail.">
+      <SectionTitle
+        sub={`Satu kotak = satu minggu (Senin – Minggu). Ketuk kotak untuk melihat detail.${
+          old.length ? ` Minggu sebelum ${formatDate(renter.mulai_tagih)} dari catatan lama (sheet).` : ""
+        }`}
+      >
         Pembayaran per minggu
       </SectionTitle>
       <WeekStrip weeks={strip} />
@@ -205,9 +249,10 @@ export function WeekGrid({ renter, status }: { renter: Renter; status: StatusRes
                         <div className="tabular text-sm">
                           {formatMoney(w.paid)} dari {formatMoney(w.amount)}
                         </div>
-                      ) : w.state !== "gratis" ? (
+                      ) : w.state !== "gratis" && w.state !== "tidak_tinggal" ? (
                         <div className="tabular text-sm opacity-80">{formatMoney(w.amount)}</div>
                       ) : null}
+                      {w.detail ? <div className="mt-0.5 text-xs text-ink-2 [overflow-wrap:anywhere]">{w.detail}</div> : null}
                     </li>
                   );
                 })}

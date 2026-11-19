@@ -304,6 +304,8 @@ Existing renters are entered once with:
 
 Importing full past payment history is optional (Q3); opening balances are enough to start.
 
+**Old-sheet history (RiwayatSewa tab), added 2026-11-19:** the weeks before each renter's `mulai_tagih` are imported read-only from the old per-renter tabs: one row per week with the rate then, `dibayar`, `status` (`lunas`, `sebagian`, `belum`, `dibebaskan` = keringanan, `tidak_tinggal` = away, not charged), the payment date if the old sheet noted it, and the old note. The renter pages show these weeks in the same week grid before the app's own weeks (notes on the admin page only). History never feeds billing, reminders or balances; old unpaid weeks stay tracked through `utang_lama`. Import: `POST /api/admin/riwayat` (admin session) with `{ renters: [{ penyewa_id, weeks: [...] }] }`; each renter's history is replaced, and weeks on or after `mulai_tagih` are refused. `GET` lists how many weeks each renter has.
+
 ---
 
 ## 10. Architecture

@@ -3,12 +3,14 @@
  * A malformed row is skipped and reported as a warning instead of crashing.
  */
 import { z } from "zod";
-import { isDateStr, nextMondayOnOrAfter, parseLooseDate, type DateStr } from "../dates";
+import { isDateStr, mondayOf, nextMondayOnOrAfter, parseLooseDate, type DateStr } from "../dates";
 import {
   FREQUENCIES,
+  HISTORY_STATES,
   HOUSES,
   PAYMENT_PURPOSES,
   type BotSession,
+  type HistoryWeek,
   type Payment,
   type ReminderLog,
   type Renter,
@@ -26,6 +28,7 @@ export const TABS = {
   logWa: "LogWA",
   sesi: "SesiBot",
   rekap: "Rekap Mingguan",
+  riwayat: "RiwayatSewa",
 } as const;
 
 export const COLUMNS = {
@@ -69,6 +72,7 @@ export const COLUMNS = {
   [TABS.logPengingat]: ["id", "penyewa_id", "tanggal", "jenis", "jumlah", "periode", "status", "catatan", "dibuat_pada"],
   [TABS.logWa]: ["id", "wa_message_id", "arah", "no_wa", "jenis", "isi", "status", "catatan", "dibuat_pada", "status_wa", "status_wa_pada", "wa_diterima", "wa_dibaca"],
   [TABS.sesi]: ["no_wa", "state", "kedaluwarsa"],
+  [TABS.riwayat]: ["penyewa_id", "minggu", "tarif", "dibayar", "status", "tanggal_bayar", "catatan"],
 } as const;
 
 export type DataTab = keyof typeof COLUMNS;
@@ -301,3 +305,17 @@ export function parseSessions(rows: Cell[][], today: DateStr): BotSession[] {
 }
 
 export { isDateStr };
+
+/** Old-sheet history rows (RiwayatSewa). A `minggu` that isn't a Monday is moved to its week's Monday. */
+export function parseHistory(rows: Cell[][], today: DateStr): HistoryWeek[] {
+  const schema = z.object({
+    penyewa_id: reqStr("penyewa_id"),
+    minggu: dateField("minggu", today).transform((d) => mondayOf(d)),
+    tarif: optMoneyField("tarif").transform((n) => n ?? 0),
+    dibayar: optMoneyField("dibayar").transform((n) => n ?? 0),
+    status: enumField(HISTORY_STATES, "status"),
+    tanggal_bayar: optDateField("tanggal_bayar", today),
+    catatan: str,
+  });
+  return parseRows<HistoryWeek>(TABS.riwayat, rows, schema as z.ZodType<HistoryWeek>, []);
+}

@@ -4,6 +4,7 @@ import { env } from "../env";
 import { samePhone } from "../phone";
 import type {
   BotSession,
+  HistoryWeek,
   Payment,
   ReminderLog,
   Renter,
@@ -20,6 +21,7 @@ import {
   type DataTab,
   TABS,
   parseCore,
+  parseHistory,
   parseReminderLogs,
   parseSessions,
   parseWaLogs,
@@ -123,6 +125,25 @@ export async function addPayment(
 }
 export async function updatePayment(id: string, patch: Partial<Payment>) {
   return updateByKey(TABS.pembayaran, id, patch);
+}
+
+// ---------- Old-sheet history (RiwayatSewa) ----------
+export async function readHistory(renterId?: string): Promise<HistoryWeek[]> {
+  const b = await getBackend();
+  const all = parseHistory((await b.readTabs([TABS.riwayat]))[TABS.riwayat], todaySydney());
+  return (renterId ? all.filter((h) => h.penyewa_id === renterId) : all).sort((a, b) => a.minggu.localeCompare(b.minggu));
+}
+/**
+ * Replace one renter's history: clears their existing rows, then appends the
+ * new ones, so re-running an import never duplicates weeks.
+ */
+export async function replaceHistory(renterId: string, weeks: Omit<HistoryWeek, "penyewa_id">[]): Promise<{ removed: number; added: number }> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([TABS.riwayat]))[TABS.riwayat];
+  const mine = rows.map((r, i) => (String(r[0] ?? "").trim() === renterId ? i : -1)).filter((i) => i >= 0);
+  await b.clearRows(TABS.riwayat, mine);
+  if (weeks.length) await b.appendRows(TABS.riwayat, weeks.map((w) => recordToRow(TABS.riwayat, { ...w, penyewa_id: renterId })));
+  return { removed: mine.length, added: weeks.length };
 }
 
 // ---------- Logs ----------
