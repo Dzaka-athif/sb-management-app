@@ -36,8 +36,8 @@ async function Overview() {
     <>
       <PageTitle sub={`Per ${formatDateLong(today)} · ketuk nama untuk melihat detail`}>Status sewa</PageTitle>
       <div className="space-y-8">
-        {/* One summary card (after Mercury's account summary), cells split by hairlines. */}
-        <Panel className="grid auto-rows-fr grid-cols-2 gap-px overflow-hidden !bg-line lg:grid-cols-4">
+        {/* One ruled summary, like the totals line of a passbook: label, then the printed figure. */}
+        <Panel className="grid divide-y divide-line lg:grid-cols-2 lg:divide-y-0 lg:[&>*]:border-line lg:[&>*:nth-child(-n+2)]:border-b lg:[&>*:nth-child(odd)]:border-r">
           <Summary
             label="Belum dibayar"
             value={formatMoney(unpaidTotal)}
@@ -45,8 +45,8 @@ async function Overview() {
             note={
               unpaidTotal > 0 ? (
                 <>
-                  <span className="whitespace-nowrap">Baru {formatMoney(all.totalOverdue)}</span> ·{" "}
-                  <span className="whitespace-nowrap">Lama {formatMoney(oldDebtTotal)}</span>
+                  <span className="whitespace-nowrap">Baru <span className="tabular">{formatMoney(all.totalOverdue)}</span></span> ·{" "}
+                  <span className="whitespace-nowrap">Lama <span className="tabular">{formatMoney(oldDebtTotal)}</span></span>
                 </>
               ) : (
                 "Alhamdulillah, semua lunas"
@@ -68,7 +68,7 @@ async function Overview() {
         </Panel>
 
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Penyewa</h2>
+          <h2 className="mb-3 text-lg font-bold text-sampul">Penyewa</h2>
           <OverviewTable rows={rows} />
         </section>
       </div>
@@ -87,12 +87,14 @@ function Summary({
   note?: ReactNode;
   tone?: "late" | "ok" | "wait";
 }) {
-  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
+  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-figure";
   return (
-    <div className="min-w-0 bg-white p-4 sm:p-5">
-      <div className="text-sm text-muted">{label}</div>
-      <div className={`tabular mt-1 text-2xl font-semibold tracking-tight sm:text-[1.75rem] ${color}`}>{value}</div>
-      {note ? <div className="mt-1 text-sm leading-snug text-muted">{note}</div> : null}
+    <div className="flex min-w-0 items-baseline justify-between gap-4 px-4 py-3.5 sm:px-5">
+      <div className="min-w-0">
+        <div className="font-semibold text-ink-2">{label}</div>
+        {note ? <div className="text-[0.95rem] leading-snug text-muted">{note}</div> : null}
+      </div>
+      <div className={`tabular shrink-0 text-[1.6rem] leading-tight font-bold sm:text-[1.8rem] ${color}`}>{value}</div>
     </div>
   );
 }

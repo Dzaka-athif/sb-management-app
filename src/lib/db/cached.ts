@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
-import { readSnapshot } from "./store";
+import { readHistory, readSnapshot } from "./store";
 
 export const DATA_TAG = "sheet-data";
 
@@ -10,6 +10,14 @@ export async function getSnapshotCached() {
   cacheTag(DATA_TAG);
   cacheLife({ stale: 30, revalidate: 60, expire: 300 });
   return readSnapshot();
+}
+
+/** One renter's old-sheet history, cached like the snapshot. */
+export async function getHistoryCached(renterId: string) {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  return readHistory(renterId);
 }
 
 /** Call from Server Actions after a write (read-your-own-writes). */

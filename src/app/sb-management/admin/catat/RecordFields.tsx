@@ -38,7 +38,7 @@ function Chip({ onClick, children }: { onClick: () => void; children: React.Reac
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full border border-line-strong bg-white px-3 py-1.5 text-sm font-medium text-ink-2 hover:bg-paper"
+      className="rounded-md border border-line-strong bg-slip px-3 py-2 text-sm font-medium text-ink-2 hover:bg-paper"
     >
       {children}
     </button>
@@ -70,7 +70,7 @@ export function RecordFields({ renters, preselect, oldDebtHint }: { renters: Ren
       {r ? (
         <div className="py-5 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
           <span className="hidden sm:block" />
-          <div className="rounded-xl bg-paper px-4 py-3 text-[0.95rem]">
+          <div className="rounded-md bg-paper px-4 py-3 text-[0.95rem]">
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               <span>
                 Lunas s/d <strong>{r.paidUntil ? formatDate(r.paidUntil) : "belum ada"}</strong>
@@ -107,7 +107,7 @@ export function RecordFields({ renters, preselect, oldDebtHint }: { renters: Ren
       {p ? (
         <div className="py-5 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
           <span className="hidden text-sm text-muted sm:block">Perkiraan yang ditutup</span>
-          <ul className="space-y-1 rounded-xl border border-line px-4 py-3 text-[0.95rem]">
+          <ul className="space-y-1 rounded-md border border-line px-4 py-3 text-[0.95rem]">
             <li className="text-sm text-muted sm:hidden">Perkiraan yang ditutup:</li>
             {p.lines.map((l) => (
               <li key={l.label} className="flex justify-between gap-3">

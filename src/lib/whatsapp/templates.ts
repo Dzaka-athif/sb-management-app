@@ -160,6 +160,7 @@ function linkButton(name: string, language: string) {
 /** Example values Meta needs for {{n}} that a template didn't have before. */
 const NEW_EXAMPLES: Record<string, Record<number, string>> = {
   info_pembayaran: { 4: "lunas s/d 15 Nov 2026" },
+  notifikasi_admin: { 4: "lunas s/d 15 Nov 2026, tunggakan $80" },
 };
 
 /**
@@ -282,6 +283,21 @@ export const APP_TEMPLATES: TemplateDef[] = [
       "Balas *status* untuk melihat rincian lengkap.",
     ].join("\n"),
     example: ["Senin, 16 Nov 2026", "Yoga (SB7) $80, 1 mgg; Ratna (SB3) $100, 1 mgg", "$180", "tidak ada"],
+  },
+  // Monthly old-debt reminder, filled by oldDebtReminderParams (src/lib/messages.ts).
+  {
+    name: "pengingat_tunggakan_lama",
+    language: "id",
+    category: "UTILITY",
+    body: TEMPLATE_TEXT.pengingat_tunggakan_lama.id!,
+    example: ["Mas Bima", "$1,660", "$1,660"],
+  },
+  {
+    name: "pengingat_tunggakan_lama",
+    language: "en",
+    category: "UTILITY",
+    body: TEMPLATE_TEXT.pengingat_tunggakan_lama.en!,
+    example: ["Brother Omar", "$400", "$400"],
   },
   // Piket (Jumatan / bersih masjid), see src/lib/piket/templates.ts.
   ...Object.values(PIKET_TEMPLATES).map(

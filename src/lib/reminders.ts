@@ -1,15 +1,22 @@
 import "server-only";
-import { computeStatus, type StatusResult } from "./billing/engine";
+import { computeStatus, type OldDebt, oldDebtStatus, type StatusResult } from "./billing/engine";
 import { type DateStr, todaySydney } from "./dates";
 import { addReminderLog, readReminderLogs, readSnapshot } from "./db/store";
 import { env } from "./env";
-import { formatRange } from "./format";
-import { langOf, reminderTemplateParams, reminderText, templateLink, fillTemplate } from "./messages";
-import { adminDigestTemplateParams, isDigestDay, planReminders, type SkippedReminder } from "./reminders-plan";
+import { formatMoney, formatRange } from "./format";
+import { fillTemplate, langOf, oldDebtReminderParams, oldDebtReminderText, reminderTemplateParams, reminderText, templateLink } from "./messages";
+import {
+  adminDigestTemplateParams,
+  isDigestDay,
+  isOldDebtReminderDay,
+  planOldDebtReminders,
+  planReminders,
+  type SkippedReminder,
+} from "./reminders-plan";
 import type { Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
-export { isDigestDay, planReminders, reminderDue } from "./reminders-plan";
+export { isDigestDay, isOldDebtReminderDay, planOldDebtReminders, planReminders, reminderDue } from "./reminders-plan";
 
 /** The approved reminder template, used when the renter's 24-hour window is closed. */
 function reminderFallback(renter: Renter, status: StatusResult) {
@@ -21,6 +28,32 @@ function reminderLink(renter: Renter) {
   return templateLink("pengingat_sewa", langOf(renter), env.publicBaseUrl, renter.id);
 }
 
+/** Send one old-debt reminder (template when the 24-hour window is closed) and log it. */
+async function sendOldDebtReminder(renter: Renter, old: OldDebt, today: DateStr, how: string): Promise<{ ok: boolean; error: string }> {
+  const name = env.waTemplates.oldDebtReminder;
+  const fallback = name ? { name, lang: langOf(renter), params: oldDebtReminderParams(renter, old), urlParam: renter.id } : null;
+  const link = templateLink("pengingat_tunggakan_lama", langOf(renter), env.publicBaseUrl, renter.id);
+  let ok = false;
+  let error = "";
+  try {
+    const r = await sendNotice(renter.no_wa, oldDebtReminderText(renter, old), fallback, link);
+    ok = r.ok;
+    error = r.error ?? "";
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  await addReminderLog({
+    penyewa_id: renter.id,
+    tanggal: today,
+    jenis: "pengingat_utang_lama",
+    jumlah: old.remaining,
+    periode: "tunggakan lama",
+    status: ok ? "terkirim" : "gagal",
+    catatan: ok ? how : `${how}: ${error}`,
+  });
+  return { ok, error };
+}
+
 export interface ReminderJobSummary {
   date: DateStr;
   sent: { id: string; nama: string; jumlah: number; hari: number }[];
@@ -28,6 +61,8 @@ export interface ReminderJobSummary {
   failed: { id: string; nama: string; error: string }[];
   /** Number of admin numbers that received the Monday digest. */
   digestSent: number;
+  /** Monthly old-debt reminders (1st of the month). */
+  oldDebt: { sent: { id: string; nama: string; sisa: number }[]; failed: { id: string; nama: string; error: string }[] };
 }
 
 /**
@@ -38,7 +73,14 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
   const today = opts.today ?? todaySydney();
   const [snapshot, logs] = await Promise.all([readSnapshot(), readReminderLogs()]);
   const plan = planReminders(snapshot, logs, today);
-  const summary: ReminderJobSummary = { date: today, sent: [], skipped: plan.skipped, failed: [], digestSent: 0 };
+  const summary: ReminderJobSummary = {
+    date: today,
+    sent: [],
+    skipped: plan.skipped,
+    failed: [],
+    digestSent: 0,
+    oldDebt: { sent: [], failed: [] },
+  };
 
   for (const item of plan.toSend) {
     const text = reminderText(item.renter, item.status);
@@ -62,6 +104,16 @@ export async function runReminderJob(opts: { today?: DateStr } = {}): Promise<Re
     });
     if (ok) summary.sent.push({ id: item.renter.id, nama: item.renter.nama, jumlah: item.status.overdue, hari: item.day });
     else summary.failed.push({ id: item.renter.id, nama: item.renter.nama, error });
+  }
+
+  if (isOldDebtReminderDay(today)) {
+    const oldPlan = planOldDebtReminders(snapshot, logs, today);
+    summary.skipped.push(...oldPlan.skipped);
+    for (const item of oldPlan.toSend) {
+      const r = await sendOldDebtReminder(item.renter, item.oldDebt, today, "bulanan");
+      if (r.ok) summary.oldDebt.sent.push({ id: item.renter.id, nama: item.renter.nama, sisa: item.oldDebt.remaining });
+      else summary.oldDebt.failed.push({ id: item.renter.id, nama: item.renter.nama, error: r.error });
+    }
   }
 
   if (isDigestDay(today) && env.adminPhones.length) {
@@ -143,4 +195,23 @@ export async function sendReminderNow(renterId: string): Promise<{ ok: boolean; 
   return ok
     ? { ok: true, message: `Pengingat terkirim ke +${renter.no_wa}.` }
     : { ok: false, message: `Pengingat gagal terkirim: ${error || "tanpa keterangan"}` };
+}
+
+/**
+ * Send one renter their old-debt reminder right now (admin button on the
+ * renter page). Works for renters who have moved out too. Logged, so the
+ * monthly run skips them if this happens on the 1st before 9 AM.
+ */
+export async function sendOldDebtReminderNow(renterId: string): Promise<{ ok: boolean; message: string }> {
+  const today = todaySydney();
+  const snapshot = await readSnapshot();
+  const renter = snapshot.renters.find((r) => r.id === renterId);
+  if (!renter) return { ok: false, message: "Penyewa tidak ditemukan" };
+  if (!renter.no_wa) return { ok: false, message: "Nomor WhatsApp penyewa kosong" };
+  const old = oldDebtStatus(renter, snapshot.payments);
+  if (!old || old.remaining <= 0) return { ok: false, message: "Tidak ada sisa tunggakan lama" };
+  const r = await sendOldDebtReminder(renter, old, today, "manual");
+  return r.ok
+    ? { ok: true, message: `Pengingat tunggakan lama (${formatMoney(old.remaining)}) terkirim ke +${renter.no_wa}.` }
+    : { ok: false, message: `Pengingat gagal terkirim: ${r.error || "tanpa keterangan"}` };
 }

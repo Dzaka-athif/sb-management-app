@@ -99,6 +99,26 @@ export function buildDemoSeed(): Record<string, Cell[][]> {
     pay("P-010", 14, 300, "tunai"),
   ];
 
+  // Ahmad: 8 weeks from the old sheet before go-live (rate change, a waived week, a week away, one unpaid).
+  const history = [
+    [60, "lunas"],
+    [60, "lunas"],
+    [80, "lunas"],
+    [80, "dibebaskan"],
+    [0, "tidak_tinggal"],
+    [80, "belum"],
+    [80, "sebagian"],
+    [80, "lunas"],
+  ].map(([tarif, status], i) => ({
+    penyewa_id: "P-001",
+    minggu: addDays(goLive, -7 * (8 - i)),
+    tarif,
+    dibayar: status === "lunas" ? tarif : status === "sebagian" ? 20 : 0,
+    status,
+    tanggal_bayar: status === "lunas" ? addDays(goLive, -7 * (8 - i) + 6) : "",
+    catatan: status === "tidak_tinggal" ? "(pulang)" : status === "sebagian" ? "60 belum" : "",
+  }));
+
   return {
     [TABS.kamar]: rooms.map((r) => recordToRow(TABS.kamar, r)),
     [TABS.penyewa]: renters.map((r) => recordToRow(TABS.penyewa, r)),
@@ -106,5 +126,6 @@ export function buildDemoSeed(): Record<string, Cell[][]> {
     [TABS.logPengingat]: [],
     [TABS.logWa]: [],
     [TABS.sesi]: [],
+    [TABS.riwayat]: history.map((h) => recordToRow(TABS.riwayat, h)),
   } satisfies Record<keyof typeof COLUMNS, Cell[][]>;
 }

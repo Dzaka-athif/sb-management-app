@@ -161,11 +161,11 @@ async function Queue() {
                     <img
                       src={`/api/admin/bukti/${p.id}`}
                       alt={`Bukti transfer ${renter?.nama ?? ""}`}
-                      className="max-h-96 w-full rounded-lg border border-line object-contain"
+                      className="max-h-96 w-full rounded-md border border-line object-contain"
                     />
                   </a>
                 ) : (
-                  <div className="flex h-32 items-center justify-center rounded-lg bg-paper text-muted md:w-64">
+                  <div className="flex h-32 items-center justify-center rounded-md bg-paper text-muted md:w-64">
                     Tanpa gambar
                   </div>
                 )}
@@ -188,7 +188,7 @@ async function Queue() {
                       </>
                     ) : null}
                   </dl>
-                  {p.catatan ? <p className="mt-2 rounded-lg bg-wait-soft px-3 py-2 text-wait">{p.catatan}</p> : null}
+                  {p.catatan ? <p className="mt-2 rounded-md bg-wait-soft px-3 py-2 text-wait">{p.catatan}</p> : null}
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
                     <ActionForm action={approveAction} submitLabel="Setujui" className="flex-1">
                       <input type="hidden" name="id" value={p.id} />

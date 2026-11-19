@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Public_Sans, Spline_Sans_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/NavLinks";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", display: "swap" });
+const splineMono = Spline_Sans_Mono({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-spline-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Sabilillah Sydney", template: "%s · Sabilillah Sydney" },
@@ -16,19 +17,19 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ffffff",
+  themeColor: "#0d4f4b",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${inter.variable} h-full antialiased`}>
+    <html lang="id" className={`${publicSans.variable} ${splineMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="border-b border-line bg-white">
+        <header className="stitch bg-sampul text-sampul-ink">
           <SiteHeader />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">{children}</main>
-        <footer className="border-t border-line bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-9">{children}</main>
+        <footer className="border-t border-line">
+          <div className="mx-auto max-w-6xl px-4 py-6 text-[0.95rem] text-muted">
             Rumah Sabilillah dibeli dengan infaq jamaah. Jazakumullahu khairan atas amanahnya.
           </div>
         </footer>

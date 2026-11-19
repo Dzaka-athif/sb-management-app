@@ -86,6 +86,10 @@ export class MemoryBackend implements Backend {
     this.save(data);
   }
 
+  async clearRows(tab: string, rowIndexes: number[]): Promise<void> {
+    for (const i of rowIndexes) await this.clearRow(tab, i);
+  }
+
   async writeGrid(tab: string, grid: RekapCell[][]): Promise<void> {
     const data = this.load();
     data.grids[tab] = grid;
