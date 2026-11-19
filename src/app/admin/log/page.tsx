@@ -99,7 +99,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/admin/log">["s
             <p className="text-muted">{filtered ? "Tidak ada pesan yang cocok." : "Belum ada pesan."}</p>
           </Card>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+          <ul className="sheet divide-y divide-line overflow-hidden">
             {shown.map((t) => (
               <li key={t.phone}>
                 <Thread thread={t} open={!!only} />
@@ -154,9 +154,9 @@ function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean 
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{title}</span>
-            {t.isAdmin ? <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
+            {t.isAdmin ? <span className="rounded-[4px] bg-paper px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
             {t.errors ? (
-              <span className="rounded-full bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">{t.errors} gagal</span>
+              <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">{t.errors} gagal</span>
             ) : null}
           </span>
           <span className="block truncate text-sm text-muted">
@@ -189,7 +189,7 @@ function Bubble({ m }: { m: WaLog }) {
   return (
     <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
       <div
-        className={`max-w-[85%] rounded-xl px-3 py-2 ring-1 ring-inset ${
+        className={`max-w-[85%] rounded-md px-3 py-2 ring-1 ring-inset ${
           m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-brand-soft ring-brand/15"
         }`}
       >

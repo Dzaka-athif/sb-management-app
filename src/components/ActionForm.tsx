@@ -48,7 +48,7 @@ export function ActionForm({
   const message = state.message ? (
     <p
       role="status"
-      className={`whitespace-pre-line rounded-lg px-3 py-2 text-[0.95rem] ${state.ok ? "bg-ok-soft text-ok-ink" : "bg-late-soft text-late-ink"}`}
+      className={`whitespace-pre-line rounded-md px-3 py-2 text-[0.95rem] ${state.ok ? "bg-ok-soft text-ok-ink" : "bg-late-soft text-late-ink"}`}
     >
       {state.message}
     </p>

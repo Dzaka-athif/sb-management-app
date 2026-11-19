@@ -44,16 +44,16 @@ function SiteNavLinks({ pathname }: { pathname: string }) {
     },
   ];
   return (
-    <nav className="flex items-center gap-1" aria-label="Utama">
+    <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Utama">
       {items.map((n) => (
         <Link
           key={n.href}
           href={n.href}
           aria-current={n.active ? "page" : undefined}
-          className={`rounded-lg px-3 py-2 font-medium transition-colors ${
+          className={`rounded-md px-2 py-2 text-[0.95rem] font-semibold transition-colors min-[420px]:px-2.5 sm:px-3 sm:text-base ${
             n.active
-              ? "bg-paper text-ink"
-              : "text-muted hover:bg-paper hover:text-ink"
+              ? "bg-slip text-sampul"
+              : "text-sampul-muted hover:bg-sampul-dark hover:text-sampul-ink"
           }`}
         >
           {n.label}
@@ -110,8 +110,8 @@ function TabNavLinks({
                   href={n.href}
                   aria-current={active ? "page" : undefined}
                   ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
-                  className={`block rounded-full px-3.5 py-2 text-[0.95rem] font-medium whitespace-nowrap transition-colors ${
-                    active ? "bg-ink text-white" : "border border-line bg-white text-ink-2 active:bg-paper"
+                  className={`block rounded-md px-3.5 py-2.5 font-semibold whitespace-nowrap transition-colors ${
+                    active ? "bg-sampul text-sampul-ink" : "border border-line bg-slip text-ink-2 active:bg-paper"
                   }`}
                 >
                   {n.label}
@@ -119,7 +119,7 @@ function TabNavLinks({
               </li>
             );
           })}
-          {trailing ? <li className="[&_button]:rounded-full [&_button]:px-3.5 [&_button]:py-2 [&_button]:whitespace-nowrap">{trailing}</li> : null}
+          {trailing ? <li className="[&_button]:rounded-md [&_button]:px-3.5 [&_button]:py-2.5 [&_button]:whitespace-nowrap">{trailing}</li> : null}
         </ul>
       </div>
 
@@ -130,12 +130,11 @@ function TabNavLinks({
             const active = i === activeIndex;
             return (
               <li key={n.href} className="relative">
-                {active ? <span className="absolute top-1/2 -left-3 h-5 w-[3px] -translate-y-1/2 rounded-full bg-ink" aria-hidden="true" /> : null}
                 <Link
                   href={n.href}
                   aria-current={active ? "page" : undefined}
-                  className={`block rounded-lg px-3 py-2 transition-colors ${
-                    active ? "bg-white font-semibold text-ink ring-1 ring-line" : "text-ink-2 hover:bg-white/70 hover:text-ink"
+                  className={`block rounded-md px-3 py-2.5 transition-colors ${
+                    active ? "bg-sampul font-semibold text-sampul-ink" : "font-medium text-ink-2 hover:bg-slip hover:text-ink"
                   }`}
                 >
                   {n.label}

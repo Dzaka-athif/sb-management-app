@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { StatusBlock, WeekGrid } from "@/components/RenterDetail";
-import { BackLink, buttonCls, FormCard, Panel, Skeleton } from "@/components/ui";
+import { buttonCls, FormCard, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { applyOldDebtPayments } from "@/lib/history";
 import { computeStatus } from "@/lib/billing/engine";
@@ -30,7 +30,6 @@ export const metadata = { title: "Ubah penyewa" };
 export default function AdminRenterPage({ params }: PageProps<"/admin/penyewa/[id]">) {
   return (
     <>
-      <BackLink href="/admin/penyewa">Semua penyewa</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Detail params={params} />
       </Suspense>
@@ -54,76 +53,93 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
 
   return (
     <div className="space-y-8">
-      <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/admin/catat?penyewa=${renter.id}`} className={buttonCls("primary")}>
-            Catat pembayaran
-          </Link>
-          <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
-            Lihat halaman publik
-          </Link>
-          {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
-            <ActionForm
-              action={sendReminderAction}
-              submitLabel="Kirim pengingat"
-              pendingLabel="Mengirim…"
-              variant="secondary"
-              confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
-              layout="button"
-            >
-              <input type="hidden" name="id" value={renter.id} />
-            </ActionForm>
-          ) : null}
-          {renter.no_wa && (status.oldDebt?.remaining ?? 0) > 0 ? (
-            <ActionForm
-              action={sendOldDebtReminderAction}
-              submitLabel="Kirim pengingat tunggakan lama"
-              pendingLabel="Mengirim…"
-              variant="secondary"
-              confirmText={`Kirim pengingat tunggakan lama (${formatMoney(status.oldDebt?.remaining ?? 0)}) ke ${renter.nama} sekarang?`}
-              layout="button"
-            >
-              <input type="hidden" name="id" value={renter.id} />
-            </ActionForm>
-          ) : null}
-        </div>
-        {renter.no_wa ? (
-          <p className="tabular text-sm text-muted">
-            WhatsApp +{renter.no_wa} ·{" "}
-            <Link href={`/admin/log?no=${renter.no_wa}`} className="font-medium text-brand underline underline-offset-2">
-              Lihat chat WhatsApp
-            </Link>
-          </p>
-        ) : null}
-      </div>
+      <StatusBlock
+        renter={renter}
+        status={status}
+        room={roomLabel(renter, snap.rooms)}
+        back={{ href: "/admin/penyewa", label: "Semua penyewa" }}
+        actions={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/admin/catat?penyewa=${renter.id}`} className={`${buttonCls("primary")} w-full sm:w-auto`}>
+                Catat pembayaran
+              </Link>
+              <Link href={`/penyewa/${renter.id}`} className={buttonCls("secondary")}>
+                Lihat halaman publik
+              </Link>
+              {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
+                <ActionForm
+                  action={sendReminderAction}
+                  submitLabel="Kirim pengingat"
+                  pendingLabel="Mengirim…"
+                  variant="secondary"
+                  confirmText={`Kirim pengingat WhatsApp ke ${renter.nama} sekarang?`}
+                  layout="button"
+                >
+                  <input type="hidden" name="id" value={renter.id} />
+                </ActionForm>
+              ) : null}
+              {renter.no_wa && (status.oldDebt?.remaining ?? 0) > 0 ? (
+                <ActionForm
+                  action={sendOldDebtReminderAction}
+                  submitLabel="Kirim pengingat tunggakan lama"
+                  pendingLabel="Mengirim…"
+                  variant="secondary"
+                  confirmText={`Kirim pengingat tunggakan lama (${formatMoney(status.oldDebt?.remaining ?? 0)}) ke ${renter.nama} sekarang?`}
+                  layout="button"
+                >
+                  <input type="hidden" name="id" value={renter.id} />
+                </ActionForm>
+              ) : null}
+            </div>
+            {renter.no_wa ? (
+              <p className="text-[0.95rem] text-ink-2">
+                WhatsApp <span className="tabular">+{renter.no_wa}</span> ·{" "}
+                <Link href={`/admin/log?no=${renter.no_wa}`} className="font-semibold text-sampul underline">
+                  Lihat chat WhatsApp
+                </Link>
+              </p>
+            ) : null}
+          </>
+        }
+      />
 
       <Panel className="overflow-hidden">
-        <div className="border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold">Semua pembayaran</h2>
+        <div className="border-b border-line-strong px-4 py-4 sm:px-6">
+          <h2 className="text-lg font-bold text-sampul">Semua pembayaran</h2>
         </div>
         {payments.length === 0 ? (
           <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
         ) : (
           <ul className="divide-y divide-line">
             {payments.map((p) => {
-              const summary = (
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <span className="tabular text-lg font-semibold">{formatMoney(p.jumlah)}</span>
-                    <span className="text-ink-2">{formatDate(p.tanggal_bayar)}</span>
-                  </div>
-                  <div className="text-sm text-muted">
-                    {p.untuk === "utang_lama" ? <span className="font-medium text-ink-2">Tunggakan lama · </span> : null}
-                    {p.metode === "tunai" ? "Tunai" : "Transfer"} · {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
-                  </div>
+              // One passbook line: printed date, what it was, amount (as on the public page).
+              // Phones: date + amount, then keterangan + Kelola. Wider: one row.
+              const line = (trailing: ReactNode) => (
+                <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[4.75rem_minmax(0,1fr)_auto_auto]">
+                  <span className="tabular order-1 text-[0.95rem] text-figure">
+                    {formatDate(p.tanggal_bayar).replace(/ \d{4}$/, "")}
+                    <span className="text-muted sm:block sm:text-[0.8rem]"> {p.tanggal_bayar.slice(0, 4)}</span>
+                  </span>
+                  <span className={`tabular order-2 text-right text-[1.05rem] font-bold sm:order-3 ${p.status === "ditolak" ? "text-muted line-through" : "text-figure"}`}>
+                    {formatMoney(p.jumlah)}
+                  </span>
+                  <span className="order-3 min-w-0 sm:order-2">
+                    <span className="block font-medium">
+                      {p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"}
+                      <span className="font-normal text-ink-2"> · {p.metode === "tunai" ? "tunai" : "transfer"}</span>
+                    </span>
+                    <span className="block text-sm text-muted">
+                      {PAYMENT_STATUS[p.status]} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
+                    </span>
+                  </span>
+                  <span className="order-4 justify-self-end">{trailing}</span>
                 </div>
               );
               if (p.status !== "disetujui") {
                 return (
-                  <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6">
-                    {summary}
-                    {p.bukti_url ? <ProofLink id={p.id} /> : null}
+                  <li key={p.id} className="px-4 py-3 sm:px-6">
+                    {line(p.bukti_url ? <ProofLink id={p.id} /> : null)}
                   </li>
                 );
               }
@@ -131,17 +147,18 @@ async function Detail({ params }: { params: PageProps<"/admin/penyewa/[id]">["pa
               return (
                 <li key={p.id}>
                   <details className="group">
-                    <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
-                      {summary}
-                      <span className="flex shrink-0 items-center gap-3">
-                        {p.bukti_url ? <ProofLink id={p.id} /> : null}
-                        <span className={`${buttonCls("secondary")} !h-9 !px-3 text-sm`}>
-                          Kelola
-                          <svg viewBox="0 0 20 20" fill="currentColor" className="size-4 transition-transform group-open:rotate-180" aria-hidden="true">
-                            <path fillRule="evenodd" d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
-                          </svg>
-                        </span>
-                      </span>
+                    <summary className="cursor-pointer list-none px-4 py-3 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+                      {line(
+                        <span className="flex items-center gap-3">
+                          {p.bukti_url ? <ProofLink id={p.id} /> : null}
+                          <span className={`${buttonCls("secondary")} !min-h-9 !px-3 text-sm`}>
+                            Kelola
+                            <svg viewBox="0 0 20 20" fill="currentColor" className="size-4 transition-transform group-open:rotate-180" aria-hidden="true">
+                              <path fillRule="evenodd" d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+                            </svg>
+                          </span>
+                        </span>,
+                      )}
                     </summary>
                     <div className="grid gap-3 bg-paper/70 px-4 py-4 sm:grid-cols-2 sm:px-6">
                       {renter.no_wa && !splitPart ? (
@@ -271,7 +288,7 @@ function ProofLink({ id }: { id: string }) {
 /** One action in a payment's "Kelola" panel: title, what it does, then its button. */
 function ActionCard({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col rounded-xl border border-line bg-white p-4">
+    <div className="sheet flex flex-col p-4">
       <h3 className="font-semibold">{title}</h3>
       <p className="mt-1 flex-1 text-sm leading-snug text-muted">{text}</p>
       <div className="mt-3">{children}</div>

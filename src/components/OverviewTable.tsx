@@ -21,46 +21,53 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "keluar", label: "Keluar" },
 ];
 
-const AVATAR: Record<DisplayStatus, string> = {
-  lunas: "bg-ok-soft text-ok-ink",
-  terlambat: "bg-late-soft text-late-ink",
-  menunggu: "bg-wait-soft text-wait-ink",
-  keluar: "bg-out-soft text-out-ink",
-};
-
 /** Moved-out renters stay in the default list while they still owe rent or old debt. */
 function owesMoney(r: PublicRenterRow) {
   return r.overdue > 0 || r.oldDebt > 0;
-}
-
-function initials(name: string) {
-  const parts = name.replace(/[()]/g, " ").split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-}
-
-function Avatar({ r }: { r: PublicRenterRow }) {
-  return (
-    <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${AVATAR[r.status]}`} aria-hidden="true">
-      {initials(r.nama)}
-    </span>
-  );
 }
 
 function Owed({ r }: { r: PublicRenterRow }) {
   if (r.overdue > 0)
     return (
       <>
-        <div className="tabular font-semibold text-late">{formatMoney(r.overdue)}</div>
+        <div className="tabular text-[1.05rem] font-bold text-late">{formatMoney(r.overdue)}</div>
         <div className="text-sm text-muted">{r.overdueWeeks} minggu</div>
-        {r.oldDebt > 0 ? <div className="text-sm text-muted">+ tunggakan lama {formatMoney(r.oldDebt)}</div> : null}
+        {r.oldDebt > 0 ? (
+          <div className="text-sm text-muted">
+            + tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+          </div>
+        ) : null}
       </>
     );
-  if (r.status === "keluar") return <div className="text-sm text-muted">Keluar{r.oldDebt > 0 ? ` · tunggakan lama ${formatMoney(r.oldDebt)}` : ""}</div>;
+  if (r.status === "keluar")
+    return (
+      <div className="text-sm text-muted">
+        Keluar
+        {r.oldDebt > 0 ? (
+          <>
+            {" "}
+            · tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+          </>
+        ) : null}
+      </div>
+    );
   return (
     <>
-      <div className="tabular font-medium text-ink">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
-      <div className="text-sm text-muted">{r.credit > 0 ? `kredit ${formatMoney(r.credit)}` : "lunas s/d"}</div>
-      {r.oldDebt > 0 ? <div className="text-sm text-muted">tunggakan lama {formatMoney(r.oldDebt)}</div> : null}
+      <div className="tabular font-bold text-figure">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
+      <div className="text-sm text-muted">
+        {r.credit > 0 ? (
+          <>
+            kredit <span className="tabular">{formatMoney(r.credit)}</span>
+          </>
+        ) : (
+          "lunas s/d"
+        )}
+      </div>
+      {r.oldDebt > 0 ? (
+        <div className="text-sm text-muted">
+          tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -82,18 +89,18 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
   const hiddenOut = rows.some((r) => r.status === "keluar" && !owesMoney(r));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-white">
+    <div className="sheet overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-col gap-2 border-b border-line p-3 sm:flex-row sm:items-center">
-        <div className="flex rounded-lg bg-paper p-1" role="group" aria-label="Pilih rumah">
+      <div className="flex flex-col gap-2 border-b border-line-strong bg-paper p-3 sm:flex-row sm:items-center">
+        <div className="flex rounded-md border border-line-strong bg-slip p-1" role="group" aria-label="Pilih rumah">
           {(["Semua", "SB3", "SB7"] as const).map((h) => (
             <button
               key={h}
               type="button"
               onClick={() => setHouse(h)}
               aria-pressed={house === h}
-              className={`flex-1 rounded-md px-3.5 py-1.5 text-sm font-medium transition sm:flex-none ${
-                house === h ? "bg-white text-ink shadow-xs ring-1 ring-line" : "text-muted hover:text-ink"
+              className={`min-h-9 flex-1 rounded-[4px] px-4 py-1.5 font-semibold transition sm:flex-none ${
+                house === h ? "bg-sampul text-sampul-ink" : "text-ink-2 hover:text-sampul"
               }`}
             >
               {h}
@@ -123,20 +130,19 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-12 text-center text-muted">Tidak ada penyewa yang cocok.</p>
+        <p className="py-12 text-center text-ink-2">Tidak ada penyewa yang cocok.</p>
       ) : (
         <>
           {/* Phones */}
           <ul className="divide-y divide-line md:hidden">
             {filtered.map((r) => (
               <li key={r.id}>
-                <Link href={`${basePath}/${r.id}`} className="flex gap-3 px-4 py-3.5 active:bg-paper">
-                  <Avatar r={r} />
+                <Link href={`${basePath}/${r.id}`} className="flex gap-3 px-4 py-4 active:bg-paper">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="leading-snug font-semibold">{r.nama}</div>
-                        <div className="text-sm text-muted">
+                        <div className="text-[1.05rem] leading-snug font-semibold">{r.nama}</div>
+                        <div className="text-[0.95rem] text-muted">
                           {r.rumah} · {r.kamar}
                         </div>
                       </div>
@@ -156,29 +162,24 @@ export function OverviewTable({ rows, basePath = "/penyewa" }: { rows: PublicRen
 
           {/* Wider screens */}
           <table className="hidden w-full text-left md:table">
-            <thead className="border-b border-line text-sm text-muted">
+            <thead className="border-b border-line-strong text-[0.8rem] tracking-wider text-muted uppercase">
               <tr>
-                <th className="py-2.5 pr-4 pl-5 font-medium">Penyewa</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 font-medium">8 minggu terakhir</th>
-                <th className="px-4 py-2.5 font-medium">Frekuensi</th>
-                <th className="py-2.5 pr-5 pl-4 text-right font-medium">Tunggakan / lunas s/d</th>
+                <th className="py-2.5 pr-4 pl-5 font-semibold">Penyewa</th>
+                <th className="px-4 py-2.5 font-semibold">Status</th>
+                <th className="px-4 py-2.5 font-semibold">8 minggu terakhir</th>
+                <th className="px-4 py-2.5 font-semibold">Frekuensi</th>
+                <th className="py-2.5 pr-5 pl-4 text-right font-semibold">Tunggakan / lunas s/d</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {filtered.map((r) => (
                 <tr key={r.id} className="group relative hover:bg-paper/60">
                   <td className="py-3 pr-4 pl-5">
-                    <div className="flex items-center gap-3">
-                      <Avatar r={r} />
-                      <div className="min-w-0">
-                        <Link href={`${basePath}/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:text-brand">
-                          {r.nama}
-                        </Link>
-                        <div className="text-sm text-muted">
-                          {r.rumah} · {r.kamar} · {formatMoney(r.tarif)}/mgg
-                        </div>
-                      </div>
+                    <Link href={`${basePath}/${r.id}`} className="text-[1.05rem] font-semibold after:absolute after:inset-0 group-hover:text-sampul group-hover:underline">
+                      {r.nama}
+                    </Link>
+                    <div className="text-[0.95rem] text-muted">
+                      {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg
                     </div>
                   </td>
                   <td className="px-4 py-3">

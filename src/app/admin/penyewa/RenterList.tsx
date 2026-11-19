@@ -12,23 +12,28 @@ import type { PublicRenterRow } from "@/lib/view";
 export type AdminRenterRow = PublicRenterRow & { noWa: string };
 
 function Amount({ r }: { r: AdminRenterRow }) {
-  const old = r.oldDebt > 0 ? <span className="block text-sm font-normal text-muted">tunggakan lama {formatMoney(r.oldDebt)}</span> : null;
+  const old =
+    r.oldDebt > 0 ? (
+      <span className="block text-sm font-normal text-muted">
+        tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+      </span>
+    ) : null;
   if (r.overdue > 0)
     return (
-      <span className="tabular font-semibold text-late">
-        {formatMoney(r.overdue)}
+      <span className="font-semibold text-late">
+        <span className="tabular font-bold">{formatMoney(r.overdue)}</span>
         <span className="block text-sm font-normal text-late-ink">{r.overdueWeeks} minggu</span>
         {old}
       </span>
     );
   if (r.credit > 0)
     return (
-      <span className="tabular text-ok">
-        kredit {formatMoney(r.credit)}
+      <span className="text-ok">
+        kredit <span className="tabular font-semibold">{formatMoney(r.credit)}</span>
         {old}
       </span>
     );
-  return old ? <span className="tabular">–{old}</span> : <span className="text-muted">–</span>;
+  return old ? <span>–{old}</span> : <span className="text-muted">–</span>;
 }
 
 function phoneText(r: AdminRenterRow) {
@@ -47,7 +52,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
                 <div className="min-w-0">
                   <div className="font-semibold">{r.nama}</div>
                   <div className="text-sm text-muted">
-                    {r.rumah} · {r.kamar} · {formatMoney(r.tarif)}/mgg
+                    {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
@@ -81,11 +86,11 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
                   {r.nama}
                 </Link>
                 <div className="text-sm text-muted">
-                  {r.rumah} · {r.kamar} · {formatMoney(r.tarif)}/mgg · {FREQUENCY_LABEL[r.frekuensi]}
+                  {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
                 </div>
-                <div className="tabular text-sm text-muted">{phoneText(r)}</div>
+                <div className="text-sm text-muted">{phoneText(r)}</div>
               </td>
-              <td className={`${tdCls} whitespace-nowrap text-ink-2`}>{r.paidUntil ? formatDate(r.paidUntil) : "–"}</td>
+              <td className={`${tdCls} tabular whitespace-nowrap text-figure`}>{r.paidUntil ? formatDate(r.paidUntil) : "–"}</td>
               <td className={`${tdCls} text-right`}>
                 <Amount r={r} />
               </td>

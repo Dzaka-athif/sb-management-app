@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
-import { BackLink, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { applyOldDebtPayments } from "@/lib/history";
 import { computeStatus } from "@/lib/billing/engine";
 import { getHistoryCached, getSnapshotCached } from "@/lib/db/cached";
@@ -14,7 +14,6 @@ export const metadata = { title: "Detail penyewa" };
 export default function RenterPage({ params }: PageProps<"/penyewa/[id]">) {
   return (
     <>
-      <BackLink href="/">Ringkasan</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <RenterDetail params={params} />
       </Suspense>
@@ -35,7 +34,7 @@ async function RenterDetail({ params }: { params: PageProps<"/penyewa/[id]">["pa
 
   return (
     <div className="space-y-6">
-      <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} />
+      <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} back={{ href: "/", label: "Ringkasan" }} bleed="page" />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <WeekGrid renter={renter} status={status} history={history} />
         <PaymentHistory payments={payments} />

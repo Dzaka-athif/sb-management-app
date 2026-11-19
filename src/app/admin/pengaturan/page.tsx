@@ -254,7 +254,7 @@ async function Templates() {
                       {texts.map(({ lang, text, buttons }) => (
                         <div key={lang}>
                           {texts.length > 1 ? <div className="text-xs font-medium uppercase text-muted">{lang}</div> : null}
-                          <p className="rounded-lg bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
+                          <p className="rounded-md bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
                           {buttons.map((b) => (
                             <p key={b} className="mt-1 break-words text-ink-2 [overflow-wrap:anywhere]">
                               🔗 {b}
