@@ -386,14 +386,14 @@ export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> 
     id: "Pembayaran sewa telah diterima dan dikonfirmasi.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\nStatus: {{4}}\n\nPesan otomatis dari sistem Rumah Sabilillah.",
   },
   notifikasi_admin: {
-    id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
+    id: "Ada pembayaran sewa baru.\n\nPenyewa: {{1}}\nJumlah: {{2}}\nTanggal bayar: {{3}}\nStatus: {{4}}\n\nDetailnya bisa dilihat di chat ini atau di halaman admin Rumah Sabilillah.",
   },
   ringkasan_mingguan: {
     id: "Assalamualaikum wr wb. Ringkasan mingguan sewa Rumah Sabilillah, {{1}}.\n\nPenyewa dengan tunggakan: {{2}}\nTotal tunggakan: {{3}}\nMenunggu verifikasi: {{4}}\n\nBalas *status* untuk melihat rincian lengkap.",
   },
   pengingat_tunggakan_lama: {
-    id: "Assalamualaikum wr wb, {{1}},\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar {{2}} (dari total {{3}}).\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
-    en: "Assalamualaikum wr wb, {{1}},\n\nThis is a monthly reminder from Rumah Sabilillah. Your remaining old arrears are {{2}} (of {{3}} in total).\n\nInstalments can be transferred at any time. Please send the transfer screenshot to this number so it is recorded, or ignore this message if you paid the management in cash.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    id: "Assalamualaikum wr wb, {{1}},\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar {{2}} (dari total {{3}}).\n\nMinggu mana saja yang belum dibayar bisa dilihat di halaman status lewat tombol di bawah.\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
+    en: "Assalamualaikum wr wb, {{1}},\n\nThis is a monthly reminder from Rumah Sabilillah. Your remaining old arrears are {{2}} (of {{3}} in total).\n\nYou can see which weeks are still unpaid on your status page with the button below.\n\nInstalments can be transferred at any time. Please send the transfer screenshot to this number so it is recorded, or ignore this message if you paid the management in cash.\n\nAlhamdulillahi jazakumullohu khoiro.",
   },
 };
 

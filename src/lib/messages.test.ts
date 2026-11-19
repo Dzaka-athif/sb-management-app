@@ -8,6 +8,7 @@ import {
   reminderTemplateParams,
   reminderText,
   renterText,
+  statusLine,
   statusReplyText,
   templateLink,
 } from "./messages";
@@ -109,13 +110,25 @@ describe("bot messages match the templates", () => {
     expect(three).not.toContain("Status");
     expect(three).toContain("Tanggal bayar: 14 Nov 2026\n\nPesan otomatis");
   });
+
+  it("puts the status in the new-payment alert to admins", () => {
+    const four = fillTemplate("notifikasi_admin", "id", ["Yoga Pratama (SB7 – Kamar Depan 2)", "$80", "14 Nov 2026", "lunas s/d 15 Nov 2026"]);
+    expect(four).toContain("Tanggal bayar: 14 Nov 2026\nStatus: lunas s/d 15 Nov 2026\n\nDetailnya");
+  });
+
+  it("always shows lunas s/d to staff, also for an old-debt payment", () => {
+    const r = fxRenter({ utang_lama: 300 });
+    const after = computeStatus(r, [fxPayment(r.id, 100, "2026-11-12", { untuk: "utang_lama" })], "2026-11-14");
+    expect(statusLine(after, "id", false)).toBe("lunas s/d 8 Nov 2026, tunggakan lama $200");
+    expect(statusLine(after, "id", true)).toBe("sisa tunggakan lama $200");
+  });
 });
 
 describe("old-debt reminder", () => {
   it("matches the template text in both languages", () => {
     const old = { total: 1660, paid: 160, remaining: 1500 };
     expect(oldDebtReminderText(fxRenter({ nama: "Bima Santosa", sapaan: "Mas" }), old)).toBe(
-      "Assalamualaikum wr wb, Mas Bima,\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar $1,500 (dari total $1,660).\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
+      "Assalamualaikum wr wb, Mas Bima,\n\nIni pengingat bulanan dari Rumah Sabilillah. Sisa tunggakan lama yang belum dibayar sebesar $1,500 (dari total $1,660).\n\nMinggu mana saja yang belum dibayar bisa dilihat di halaman status lewat tombol di bawah.\n\nCicilan bisa ditransfer kapan saja. Mohon kirim bukti transfer ke nomor ini agar tercatat, atau abaikan pesan ini apabila sudah membayar tunai kepada pengurus.\n\nAlhamdulillahi jazakumullohu khoiro.",
     );
     const en = oldDebtReminderText(fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" }), { total: 400, paid: 0, remaining: 400 });
     expect(en).toContain("Your remaining old arrears are $400 (of $400 in total).");

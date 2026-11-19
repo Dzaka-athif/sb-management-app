@@ -153,6 +153,7 @@ function linkButton(name: string, language: string) {
 /** Example values Meta needs for {{n}} that a template didn't have before. */
 const NEW_EXAMPLES: Record<string, Record<number, string>> = {
   info_pembayaran: { 4: "lunas s/d 15 Nov 2026" },
+  notifikasi_admin: { 4: "lunas s/d 15 Nov 2026, tunggakan $80" },
 };
 
 /**

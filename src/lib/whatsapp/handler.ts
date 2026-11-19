@@ -18,6 +18,7 @@ import {
   languageOptionsText,
   langOf,
   renterText,
+  statusLine,
   TEXT,
 } from "../messages";
 import {
@@ -586,6 +587,10 @@ async function createPendingPayment(input: {
     }
   }
 
+  // "lunas s/d …" after this payment; while it waits for approval, the status without it.
+  const adminStatus = outcome
+    ? statusLine(outcome.after, "id", false)
+    : `${statusLine(computeStatus(renter, snap.payments, todaySydney()), "id", false)} (belum termasuk pembayaran ini)`;
   const lines = [
     outcome
       ? input.method === "tunai"
@@ -621,6 +626,7 @@ async function createPendingPayment(input: {
         ? "Jumlah belum diketahui — pilih *Ubah jumlah*."
         : `Dicatat: ${formatMoney(amount)}`,
     outcome ? "Salah? Tekan *Ubah jumlah* atau *Batalkan* (penyewa diminta kirim ulang bukti)." : splitLine(amount, reading),
+    `Status: ${adminStatus}`,
     `ID: ${payment.id}`,
     input.adminImage || input.method === "tunai" ? "" : `Bukti: ${env.publicBaseUrl}/admin`,
   ].filter(Boolean);
@@ -649,7 +655,7 @@ async function createPendingPayment(input: {
         await sendTemplate(p, {
           name: env.waTemplates.adminPayment,
           lang: "id",
-          params: [`${renter.nama} (${roomLabel(snap, renter)})`, amount > 0 ? formatMoney(amount) : "belum terbaca", formatDate(date)],
+          params: [`${renter.nama} (${roomLabel(snap, renter)})`, amount > 0 ? formatMoney(amount) : "belum terbaca", formatDate(date), adminStatus],
         });
       }
     }),
@@ -742,7 +748,8 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
         await sendText(
           from,
           `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (tunggakan lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
-            (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."),
+            (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa.") +
+            `\nStatus: ${statusLine(outcome.after, "id", false)}`,
         );
         return true;
       }
@@ -858,7 +865,8 @@ async function handleAdminButton(from: string, buttonId: string) {
             ? wasApproved
               ? "Penyewa sudah diminta mengirim ulang bukti."
               : "Penyewa sudah diberi tahu."
-            : "⚠️ Pemberitahuan ke penyewa gagal terkirim."),
+            : "⚠️ Pemberitahuan ke penyewa gagal terkirim.") +
+          `\nStatus sekarang: ${statusLine(outcome.after, "id", false)}`,
       );
     } catch (err) {
       await sendText(from, `Tidak bisa menolak ${paymentId}: ${(err as Error).message}`);
@@ -880,7 +888,8 @@ async function doApprove(from: string, paymentId: string, amount?: number) {
     await sendText(
       from,
       `✅ Disetujui: ${approvedSummary(outcome)} dari ${outcome.renter.nama}. ` +
-        (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa."),
+        (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa.") +
+        `\nStatus: ${statusLine(outcome.after, "id", false)}`,
     );
   } catch (err) {
     await sendText(from, `Tidak bisa menyetujui ${paymentId}: ${(err as Error).message}`);
@@ -893,7 +902,8 @@ async function doCorrect(from: string, paymentId: string, amount: number) {
     await sendText(
       from,
       `✏️ Jumlah diubah: ${formatMoney(outcome.payment.jumlah)} dari ${outcome.renter.nama}. ` +
-        (outcome.receiptSent ? "Kwitansi baru sudah dikirim ke penyewa." : "⚠️ Kwitansi baru gagal dikirim ke penyewa."),
+        (outcome.receiptSent ? "Kwitansi baru sudah dikirim ke penyewa." : "⚠️ Kwitansi baru gagal dikirim ke penyewa.") +
+        `\nStatus: ${statusLine(outcome.after, "id", false)}`,
     );
   } catch (err) {
     await sendText(from, `Tidak bisa mengubah ${paymentId}: ${(err as Error).message}`);
