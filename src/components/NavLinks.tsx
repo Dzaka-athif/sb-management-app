@@ -27,7 +27,7 @@ function sectionOf(pathname: string): Section {
 }
 
 const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; icon: string[] }> = {
-  home: { href: "/", title: "Sabilillah Sydney", sub: "Halaman pengurus", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
+  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
   sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
   sbv2: { href: "/sb-management-v2", title: "Rumah Sabilillah v2", sub: "Uji coba gateway WhatsApp", icon: ["M4 5h16v11H8l-4 4V5Z", "M8.5 10.5h7"] },
   piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", icon: ["M4 10v4h3l6 4V6L7 10H4Z", "M16.5 9a4 4 0 0 1 0 6", "M19 6.5a7.5 7.5 0 0 1 0 11"] },
@@ -79,7 +79,7 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
             </svg>
           </Link>
         ) : null}
-        <Link href={brand.href} className="flex min-w-0 items-center gap-2 rounded-md sm:gap-2.5">
+        <Link href={brand.href} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md sm:gap-2.5">
           <span
             className="grid size-8 shrink-0 place-items-center rounded-md border border-sampul-muted/50 bg-sampul-dark min-[420px]:size-9 sm:size-10"
             aria-hidden="true"
