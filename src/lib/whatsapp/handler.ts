@@ -56,8 +56,9 @@ export interface IncomingMessage {
 }
 
 type AdminSession =
-  | { kind: "cash_pick"; candidates: string[]; amount: number; date: DateStr | null; oldDebt?: boolean }
-  | { kind: "cash_confirm"; renterId: string; amount: number; date: DateStr | null; oldDebt?: boolean }
+  // `method` is missing on sessions saved before the transfer command existed: those are cash.
+  | { kind: "cash_pick"; candidates: string[]; amount: number; date: DateStr | null; oldDebt?: boolean; method?: PaymentMethod }
+  | { kind: "cash_confirm"; renterId: string; amount: number; date: DateStr | null; oldDebt?: boolean; method?: PaymentMethod }
   | { kind: "edit_amount"; paymentId: string };
 
 type RenterSession =
@@ -691,17 +692,19 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
 
   switch (cmd.type) {
     case "cash":
-      return startCash(from, cmd.name, cmd.amount, cmd.date, today, cmd.oldDebt);
-    case "cash_invalid":
+      return startCash(from, cmd.name, cmd.amount, cmd.date, today, cmd.oldDebt, cmd.method);
+    case "cash_invalid": {
+      const verb = cmd.method === "transfer" ? "transfer" : "cash";
       await sendText(
         from,
         cmd.reason === "date"
-          ? "Tanggal tidak dikenali. Contoh: cash Ahmad 120 3/11"
+          ? `Tanggal tidak dikenali. Contoh: ${verb} Ahmad 120 3/11`
           : cmd.reason === "amount"
-            ? "Jumlah tidak dikenali. Contoh: cash Ahmad 120"
-            : "Format: cash <nama> <jumlah> [tgl]. Contoh: cash Ahmad 120",
+            ? `Jumlah tidak dikenali. Contoh: ${verb} Ahmad 120`
+            : `Format: ${verb} <nama> <jumlah> [tgl]. Contoh: ${verb} Ahmad 120`,
       );
       return;
+    }
     case "status":
       return adminStatus(from, cmd.name, today);
     case "yes":
@@ -737,23 +740,24 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
       const snap = await readSnapshot();
       const renter = snap.renters.find((r) => r.id === renterId);
       if (!renter) break;
-      await askCashConfirm(from, snap, renter, session.amount, session.date, today, !!session.oldDebt);
+      await askCashConfirm(from, snap, renter, session.amount, session.date, today, !!session.oldDebt, session.method ?? "tunai");
       return true;
     }
     case "cash_confirm": {
       if (cmd.type === "yes") {
         await clearBotSession(from);
+        const method = session.method ?? "tunai";
         const outcome = await recordApprovedPayment({
           renterId: session.renterId,
           amount: session.amount,
           date: session.date ?? today,
-          method: "tunai",
+          method,
           source: "wa",
           purpose: session.oldDebt ? "utang_lama" : "sewa",
         });
         await sendText(
           from,
-          `✅ Tercatat: tunai ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (tunggakan lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
+          `✅ Tercatat: ${method} ${formatMoney(outcome.payment.jumlah)}${session.oldDebt ? " (tunggakan lama)" : ""} dari ${outcome.renter.nama} (${formatDate(outcome.payment.tanggal_bayar)}). ` +
             (outcome.receiptSent ? "Kwitansi sudah dikirim ke penyewa." : "⚠️ Kwitansi gagal dikirim ke penyewa.") +
             `\nStatus: ${statusLine(outcome.after, "id", false)}`,
         );
@@ -785,14 +789,22 @@ async function continueAdminSession(from: string, session: AdminSession, cmd: Co
   return false;
 }
 
-async function startCash(from: string, name: string, amount: number, date: DateStr | null, today: DateStr, oldDebt = false) {
+async function startCash(
+  from: string,
+  name: string,
+  amount: number,
+  date: DateStr | null,
+  today: DateStr,
+  oldDebt = false,
+  method: PaymentMethod = "tunai",
+) {
   const snap = await readSnapshot();
   const matches = matchRenters(name, snap.renters);
   if (matches.length === 0) {
     await sendText(from, `Penyewa "${name}" tidak ditemukan. Ketik *status* untuk melihat daftar nama.`);
     return;
   }
-  if (matches.length === 1) return askCashConfirm(from, snap, matches[0], amount, date, today, oldDebt);
+  if (matches.length === 1) return askCashConfirm(from, snap, matches[0], amount, date, today, oldDebt, method);
 
   const list = matches.slice(0, 9);
   await setBotSession(from, {
@@ -801,6 +813,7 @@ async function startCash(from: string, name: string, amount: number, date: DateS
     amount,
     date,
     oldDebt,
+    method,
   } satisfies AdminSession);
   await sendText(
     from,
@@ -818,6 +831,7 @@ async function askCashConfirm(
   date: DateStr | null,
   today: DateStr,
   oldDebt = false,
+  method: PaymentMethod = "tunai",
 ) {
   if (oldDebt) {
     const remaining = oldDebtStatus(renter, snap.payments)?.remaining ?? 0;
@@ -830,11 +844,11 @@ async function askCashConfirm(
       return;
     }
   }
-  await setBotSession(from, { kind: "cash_confirm", renterId: renter.id, amount, date, oldDebt } satisfies AdminSession);
+  await setBotSession(from, { kind: "cash_confirm", renterId: renter.id, amount, date, oldDebt, method } satisfies AdminSession);
   const when = date && date !== today ? ` pada ${formatDate(date)}` : "";
   await sendText(
     from,
-    `Catat tunai ${formatMoney(amount)}${oldDebt ? " untuk *tunggakan lama*" : ""} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`,
+    `Catat ${method} ${formatMoney(amount)}${oldDebt ? " untuk *tunggakan lama*" : ""} dari ${renter.nama} (${roomLabel(snap, renter)})${when}? Balas YA.`,
   );
 }
 

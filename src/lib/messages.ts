@@ -350,6 +350,7 @@ export const TEXT = {
     "• *cash <nama> <jumlah>* — catat tunai hari ini (contoh: cash Ahmad 120)",
     "• *cash <nama> <jumlah> <tgl>* — dengan tanggal (contoh: cash Ahmad 120 3/11)",
     "• *cash <nama> <jumlah> utang* — bayar tunggakan lama (contoh: cash Ratna 50 utang)",
+    "• *transfer <nama> <jumlah> [tgl]* — catat transfer tanpa bukti di bot, sama seperti cash (contoh: transfer Salsa 320 21/11)",
     "• *status* — ringkasan semua penyewa",
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",

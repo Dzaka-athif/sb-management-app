@@ -2,16 +2,20 @@
  * Pure parsing of WhatsApp text commands (spec §5.1 B, §5.2). Case-insensitive.
  */
 import { parseLooseDate, type DateStr } from "../dates";
-import type { Frequency } from "../types";
+import type { Frequency, PaymentMethod } from "../types";
 
 export type Command =
-  /** `oldDebt`: the trailing word "utang" sends it to the separate old debt. */
-  | { type: "cash"; name: string; amount: number; date: DateStr | null; oldDebt: boolean }
+  /**
+   * Admin records a payment: `cash`/`tunai` (method "tunai") or `transfer`/`tf`
+   * (method "transfer", e.g. a transfer seen in the bank app without a screenshot
+   * sent to the bot). `oldDebt`: the trailing word "utang" sends it to the separate old debt.
+   */
+  | { type: "cash"; method: PaymentMethod; name: string; amount: number; date: DateStr | null; oldDebt: boolean }
   /** `frekuensi` (show options) or `frekuensi <pilihan>`; value null = not recognised. */
   | { type: "frequency"; value: Frequency | null; given: string }
   /** `bahasa` / `language` (show options) or with a choice; value null = not recognised. */
   | { type: "language"; value: "id" | "en" | null; given: string }
-  | { type: "cash_invalid"; reason: string }
+  | { type: "cash_invalid"; method: PaymentMethod; reason: string }
   | { type: "status"; name: string | null }
   | { type: "help" }
   | { type: "yes" }
@@ -132,7 +136,8 @@ export function parseCommand(input: string, today: DateStr): Command {
     return { type: "status", name: name || null };
   }
 
-  if (verb === "cash" || verb === "tunai") {
+  if (verb === "cash" || verb === "tunai" || verb === "transfer" || verb === "tf" || verb === "trf") {
+    const method: PaymentMethod = verb === "cash" || verb === "tunai" ? "tunai" : "transfer";
     const tokens = [...rest];
     // Optional trailing "utang" / "hutang" / "tunggakan lama": pay the separate old debt.
     let oldDebt = false;
@@ -143,23 +148,23 @@ export function parseCommand(input: string, today: DateStr): Command {
       tokens.pop();
       oldDebt = true;
     }
-    if (tokens.length < 2) return { type: "cash_invalid", reason: "format" };
+    if (tokens.length < 2) return { type: "cash_invalid", method, reason: "format" };
     let date: DateStr | null = null;
     const last = tokens[tokens.length - 1];
     // Optional trailing date (must not itself look like an amount)
     if (parseAmount(last) === null) {
       const d = parseLooseDate(last, today);
-      if (!d) return { type: "cash_invalid", reason: "date" };
+      if (!d) return { type: "cash_invalid", method, reason: "date" };
       date = d;
       tokens.pop();
     }
-    if (tokens.length < 2) return { type: "cash_invalid", reason: "format" };
+    if (tokens.length < 2) return { type: "cash_invalid", method, reason: "format" };
     const amount = parseAmount(tokens[tokens.length - 1]);
-    if (amount === null) return { type: "cash_invalid", reason: "amount" };
+    if (amount === null) return { type: "cash_invalid", method, reason: "amount" };
     tokens.pop();
     const name = tokens.join(" ").trim();
-    if (!name) return { type: "cash_invalid", reason: "format" };
-    return { type: "cash", name, amount, date, oldDebt };
+    if (!name) return { type: "cash_invalid", method, reason: "format" };
+    return { type: "cash", method, name, amount, date, oldDebt };
   }
 
   return { type: "unknown", text };

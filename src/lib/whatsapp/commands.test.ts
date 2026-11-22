@@ -19,9 +19,10 @@ describe("parseAmount", () => {
 
 describe("parseCommand", () => {
   it("parses cash with and without date", () => {
-    expect(parseCommand("cash Ahmad 120", today)).toEqual({ type: "cash", name: "Ahmad", amount: 120, date: null, oldDebt: false });
+    expect(parseCommand("cash Ahmad 120", today)).toEqual({ type: "cash", method: "tunai", name: "Ahmad", amount: 120, date: null, oldDebt: false });
     expect(parseCommand("CASH Ahmad Fauzi $120 3/11", today)).toEqual({
       type: "cash",
+      method: "tunai",
       name: "Ahmad Fauzi",
       amount: 120,
       date: "2026-11-03",
@@ -31,9 +32,10 @@ describe("parseCommand", () => {
   });
 
   it("parses cash for the old debt", () => {
-    expect(parseCommand("cash Ratna 50 utang", today)).toEqual({ type: "cash", name: "Ratna", amount: 50, date: null, oldDebt: true });
+    expect(parseCommand("cash Ratna 50 utang", today)).toEqual({ type: "cash", method: "tunai", name: "Ratna", amount: 50, date: null, oldDebt: true });
     expect(parseCommand("cash Ratna 50 3/11 hutang lama", today)).toEqual({
       type: "cash",
+      method: "tunai",
       name: "Ratna",
       amount: 50,
       date: "2026-11-03",
@@ -42,11 +44,25 @@ describe("parseCommand", () => {
     expect(parseCommand("cash Teddy 80 tunggakan lama", today)).toMatchObject({ name: "Teddy", amount: 80, oldDebt: true });
   });
 
+  it("parses transfer like cash, with method transfer", () => {
+    expect(parseCommand("transfer salsa 320 21/11", today)).toEqual({
+      type: "cash",
+      method: "transfer",
+      name: "salsa",
+      amount: 320,
+      date: "2026-11-21",
+      oldDebt: false,
+    });
+    expect(parseCommand("tf Ahmad Fauzi $120", today)).toEqual({ type: "cash", method: "transfer", name: "Ahmad Fauzi", amount: 120, date: null, oldDebt: false });
+    expect(parseCommand("TRF Ratna 50 utang", today)).toMatchObject({ type: "cash", method: "transfer", name: "Ratna", amount: 50, oldDebt: true });
+    expect(parseCommand("transfer Ahmad", today)).toEqual({ type: "cash_invalid", method: "transfer", reason: "format" });
+  });
+
   it("reports invalid cash commands", () => {
-    expect(parseCommand("cash Ahmad", today)).toEqual({ type: "cash_invalid", reason: "format" });
-    expect(parseCommand("cash Ahmad seratus", today)).toEqual({ type: "cash_invalid", reason: "date" });
-    expect(parseCommand("cash Ahmad 120 31/2", today)).toEqual({ type: "cash_invalid", reason: "date" });
-    expect(parseCommand("cash 120", today)).toEqual({ type: "cash_invalid", reason: "format" });
+    expect(parseCommand("cash Ahmad", today)).toEqual({ type: "cash_invalid", method: "tunai", reason: "format" });
+    expect(parseCommand("cash Ahmad seratus", today)).toEqual({ type: "cash_invalid", method: "tunai", reason: "date" });
+    expect(parseCommand("cash Ahmad 120 31/2", today)).toEqual({ type: "cash_invalid", method: "tunai", reason: "date" });
+    expect(parseCommand("cash 120", today)).toEqual({ type: "cash_invalid", method: "tunai", reason: "format" });
   });
 
   it("parses status, help, yes/no", () => {
