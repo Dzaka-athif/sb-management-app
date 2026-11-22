@@ -165,21 +165,43 @@ const NEW_EXAMPLES: Record<string, Record<number, string>> = {
 
 /**
  * Submit the bot's text (TEMPLATE_TEXT) for every template whose body on Meta
- * differs, keeping its buttons. Meta re-reviews each edit and allows about one
- * edit per template per day.
+ * differs, and the bot's link (TEMPLATE_LINKS) for every template whose link
+ * button points elsewhere (e.g. the old /penyewa/{{1}}), in one edit per
+ * template. Meta re-reviews each edit and allows about one edit per template
+ * per day.
  */
 export async function syncTemplateTexts(): Promise<{ name: string; language: string; result: string }[]> {
   const out: { name: string; language: string; result: string }[] = [];
   for (const t of await listTemplates()) {
-    if (!textDiffersFromBot(t)) continue;
-    const ours = botBody(t.name, t.language)!;
-    const count = Math.max(0, ...[...ours.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
-    const body = (t.components ?? []).find((c) => c.type === "BODY");
-    const old = ((body?.example as { body_text?: string[][] } | undefined)?.body_text?.[0] ?? []).slice(0, count);
-    const example = Array.from({ length: count }, (_, i) => old[i] ?? NEW_EXAMPLES[t.name]?.[i + 1] ?? "contoh");
-    const components = (t.components ?? []).map((c) =>
-      c.type === "BODY" ? { type: "BODY", text: ours, ...(count ? { example: { body_text: [example] } } : {}) } : c,
-    );
+    const textDiffers = textDiffersFromBot(t);
+    const linkDiffers = linkDiffersFromBot(t);
+    if (!textDiffers && !linkDiffers) continue;
+    let components = t.components ?? [];
+    if (textDiffers) {
+      const ours = botBody(t.name, t.language)!;
+      const count = Math.max(0, ...[...ours.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
+      const body = components.find((c) => c.type === "BODY");
+      const old = ((body?.example as { body_text?: string[][] } | undefined)?.body_text?.[0] ?? []).slice(0, count);
+      const example = Array.from({ length: count }, (_, i) => old[i] ?? NEW_EXAMPLES[t.name]?.[i + 1] ?? "contoh");
+      components = components.map((c) =>
+        c.type === "BODY" ? { type: "BODY", text: ours, ...(count ? { example: { body_text: [example] } } : {}) } : c,
+      );
+    }
+    if (linkDiffers) {
+      const url = botLinkUrl(t.name)!;
+      components = components.map((c) =>
+        c.type === "BUTTONS"
+          ? {
+              ...c,
+              buttons: (c.buttons ?? []).map((b) =>
+                b.type === "URL"
+                  ? { type: "URL", text: b.text, url, ...(url.includes("{{1}}") ? { example: [url.replace("{{1}}", "P-MWCOGPP55ZI")] } : {}) }
+                  : b,
+              ),
+            }
+          : c,
+      );
+    }
     try {
       await graph(`/${t.id}`, { method: "POST", body: { components } });
       out.push({ name: t.name, language: t.language, result: "diubah, menunggu review Meta" });
@@ -196,6 +218,19 @@ export function textDiffersFromBot(t: TemplateInfo): boolean {
   const ours = botBody(t.name, t.language);
   const theirs = (t.components ?? []).find((c) => c.type === "BODY")?.text;
   return ours !== undefined && theirs !== undefined && ours !== theirs;
+}
+
+/** The bot's link-button URL for a template (PUBLIC_BASE_URL + TEMPLATE_LINKS path), or null if it has none. */
+function botLinkUrl(name: string): string | null {
+  const link = name in TEMPLATE_LINKS ? TEMPLATE_LINKS[name as TemplateName] : null;
+  return link ? `${env.publicBaseUrl}${link.path}` : null;
+}
+
+/** True if the template's link button on Meta opens a different URL than the bot's (TEMPLATE_LINKS). */
+export function linkDiffersFromBot(t: TemplateInfo): boolean {
+  const ours = botLinkUrl(t.name);
+  const theirs = (t.components ?? []).flatMap((c) => (c.type === "BUTTONS" ? (c.buttons ?? []) : [])).find((b) => b.type === "URL")?.url;
+  return ours !== null && theirs !== undefined && ours !== theirs;
 }
 
 /**

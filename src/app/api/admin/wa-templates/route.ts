@@ -14,7 +14,7 @@ export async function GET() {
 /**
  * Admin-only: submit the app-defined templates that don't exist yet (see
  * APP_TEMPLATES); `?action=links` adds the link buttons to existing ones,
- * `?action=sync` submits the bot's text where Meta's differs.
+ * `?action=sync` submits the bot's text and link where Meta's differ.
  */
 export async function POST(request: Request) {
   if (!(await isAdmin())) return new Response("Unauthorized", { status: 401 });

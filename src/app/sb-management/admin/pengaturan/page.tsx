@@ -6,7 +6,7 @@ import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatNamedPhone } from "@/lib/phone";
-import { APP_TEMPLATES, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
+import { APP_TEMPLATES, linkDiffersFromBot, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
 import { createTemplatesAction, regenerateRekapAction, syncTemplatesAction, runRemindersAction, setupSchemaAction } from "../actions";
 
 export const metadata = { title: "Pengaturan" };
@@ -217,7 +217,7 @@ async function Templates() {
   const usedNames = new Set(used.map((u) => u.name));
   const others = templates.filter((t) => !usedNames.has(t.name));
   const missingAppTemplates = !error && APP_TEMPLATES.some((a) => !find(a.name, a.language));
-  const differs = error ? [] : templates.filter(textDiffersFromBot);
+  const differs = error ? [] : templates.filter((t) => textDiffersFromBot(t) || linkDiffersFromBot(t));
 
   return (
     <Panel className="overflow-hidden">
@@ -251,6 +251,7 @@ async function Templates() {
                           <span className="text-late">({t.rejected_reason})</span>
                         ) : null}
                         {t && textDiffersFromBot(t) ? <span className="text-late">teks bot berbeda dari template</span> : null}
+                        {t && linkDiffersFromBot(t) ? <span className="text-late">link tombol masih alamat lama</span> : null}
                       </span>
                     );
                   })}
@@ -286,8 +287,8 @@ async function Templates() {
       {differs.length ? (
         <div className="border-t border-line px-4 py-4 sm:px-6">
           <p className="mb-3 text-[0.95rem] text-ink-2">
-            Teks bot sudah berubah untuk: {differs.map((t) => `${t.name} (${t.language})`).join(", ")}. Ajukan teks baru ke Meta supaya pesan template sama dengan
-            pesan biasa. Meta mereview ulang dan hanya mengizinkan sekitar satu perubahan per template per hari.
+            Teks atau link bot sudah berubah untuk: {differs.map((t) => `${t.name} (${t.language})`).join(", ")}. Ajukan ke Meta supaya pesan template sama dengan
+            pesan biasa (teks dan link tombol diajukan sekaligus). Meta mereview ulang dan hanya mengizinkan sekitar satu perubahan per template per hari.
           </p>
           <ActionForm
             action={syncTemplatesAction}

@@ -426,7 +426,7 @@ export async function syncTemplatesAction(): Promise<ActionState> {
     const results = await syncTemplateTexts();
     refresh();
     const summary = results.map((r) => `${r.name} (${r.language}): ${r.result}`).join("; ");
-    return results.some((r) => r.result.startsWith("gagal")) ? fail(summary) : done(summary || "Semua template sudah sama dengan teks bot.");
+    return results.some((r) => r.result.startsWith("gagal")) ? fail(summary) : done(summary || "Semua template sudah sama dengan teks dan link bot.");
   } catch (err) {
     return fail(errorMessage(err));
   }
