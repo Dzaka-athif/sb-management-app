@@ -183,6 +183,34 @@ export async function updateWaDelivery(waMessageId: string, status: string, at: 
   return true;
 }
 /**
+ * Delivery update for a broadcast message (no id of ours comes back): the
+ * latest outgoing "broadcast:…" row to this number from the last two days.
+ */
+export async function updateWaDeliveryForBroadcast(phone: string, status: string, at: string, error?: string): Promise<boolean> {
+  if (!phone) return false;
+  const b = await getBackend();
+  const rows = (await b.readTabs([TABS.logWa]))[TABS.logWa];
+  const since = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  let best = -1;
+  let bestAt = 0;
+  rows.forEach((row, i) => {
+    const [log] = parseWaLogs([row], todaySydney());
+    if (!log || log.arah !== "keluar" || !log.jenis.startsWith("broadcast:") || !samePhone(log.no_wa, phone)) return;
+    const t = Date.parse(log.dibuat_pada);
+    if (t >= since && t >= bestAt) {
+      best = i;
+      bestAt = t;
+    }
+  });
+  if (best < 0) return false;
+  const [log] = parseWaLogs([rows[best]], todaySydney());
+  const patch = deliveryCells(log, status, at, error) as Record<string, string>;
+  const cols: readonly string[] = COLUMNS[TABS.logWa];
+  const cells = Object.entries(patch).map(([k, value]) => ({ col: cols.indexOf(k), value }));
+  if (cells.length) await b.updateCells(TABS.logWa, best, cells);
+  return true;
+}
+/**
  * When this number last messaged the bot (ISO time), or null if never. Each
  * incoming message opens WhatsApp's 24-hour window for free-form replies.
  */

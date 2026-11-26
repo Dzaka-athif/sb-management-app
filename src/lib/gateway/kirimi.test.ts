@@ -54,7 +54,7 @@ describe("parseKirimiWebhook", () => {
 
   it("ignores our own messages, other events and empty messages", () => {
     expect(parseKirimiWebhook({ ...sample, isFromMe: true }).kind).toBe("ignored");
-    expect(parseKirimiWebhook({ ...sample, event: "message.sent" }).kind).toBe("ignored");
+    expect(parseKirimiWebhook({ ...sample, event: "message.reaction" }).kind).toBe("ignored");
     expect(parseKirimiWebhook({ ...sample, message: "", mediaUrl: "" }).kind).toBe("ignored");
     expect(parseKirimiWebhook(null).kind).toBe("ignored");
   });
@@ -102,5 +102,22 @@ describe("kirimiSignatureMatch variants", () => {
     expect(verifyKirimiSignature(body, "1", mac(`1.${body}`).digest("base64"), key)).toBe(true);
     expect(verifyKirimiSignature(body, null, mac(body).digest("hex"), key)).toBe(true);
     expect(verifyKirimiSignature(body, "1", `v1=${mac(`1.${body}`).digest("hex").toUpperCase()}`, key)).toBe(true);
+  });
+});
+
+describe("Kirimi delivery statuses", () => {
+  it("reads message.sent, message.ack and message.failed", () => {
+    const sent = parseKirimiWebhook({ event: "message.sent", msgId: "3EB0", to: "6281234567890", clientMsgId: "sb-1", timestamp: 1745208000 });
+    expect(sent).toMatchObject({ kind: "status", status: "sent", clientMsgId: "sb-1", msgId: "3EB0", to: "6281234567890", at: "2025-04-21T04:00:00.000Z" });
+    const read = parseKirimiWebhook({ event: "message.ack", msgId: "3EB0", to: "6289876543210@s.whatsapp.net", status: "read", clientMsgId: "sb-1" });
+    expect(read).toMatchObject({ kind: "status", status: "read", to: "6289876543210" });
+    const delivered = parseKirimiWebhook({ event: "message.ack", to: "61412345678@s.whatsapp.net", status: "delivered" });
+    expect(delivered).toMatchObject({ kind: "status", status: "delivered", clientMsgId: undefined });
+    const failed = parseKirimiWebhook({ event: "message.failed", to: "6281234567890", error: "session is not connected" });
+    expect(failed).toMatchObject({ kind: "status", status: "failed", error: "session is not connected" });
+  });
+
+  it("ignores ack values it doesn't know", () => {
+    expect(parseKirimiWebhook({ event: "message.ack", to: "6281", status: "pending" }).kind).toBe("ignored");
   });
 });

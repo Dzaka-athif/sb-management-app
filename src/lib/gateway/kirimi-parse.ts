@@ -33,10 +33,15 @@ export interface KirimiWebhookBody {
   participant?: string;
   timestamp?: string | number;
   status?: string;
+  /** message.sent / .ack / .failed: the recipient and our own id, echoed back. */
+  to?: string;
+  clientMsgId?: string;
+  error?: string;
 }
 
 export type KirimiEvent =
   | { kind: "message"; message: GatewayIncoming }
+  | { kind: "status"; status: "sent" | "delivered" | "read" | "failed"; clientMsgId?: string; msgId?: string; to: string; at: string; error?: string }
   | { kind: "device"; event: string; status?: string; detail?: string }
   | { kind: "ignored"; reason: string };
 
@@ -77,6 +82,20 @@ export function parseKirimiWebhook(body: KirimiWebhookBody | null | undefined, h
 
   if (/^(connection\.|logged_out|device\.|qr$)/.test(event)) {
     return { kind: "device", event, status: str(body.status) || undefined, detail: str(body.message) || undefined };
+  }
+  if (event === "message.sent" || event === "message.ack" || event === "message.failed") {
+    const status = event === "message.sent" ? "sent" : event === "message.failed" ? "failed" : ackStatus(str(body.status));
+    if (!status) return { kind: "ignored", reason: `ack ${str(body.status) || "?"}` };
+    const seconds = Number(body.timestamp);
+    return {
+      kind: "status",
+      status,
+      clientMsgId: str(body.clientMsgId) || undefined,
+      msgId: str(body.msgId) || undefined,
+      to: kirimiReceiver(str(body.to).replace(/@s\.whatsapp\.net$/, "")),
+      at: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : new Date().toISOString(),
+      error: event === "message.failed" ? str(body.error) || str(body.message) || undefined : undefined,
+    };
   }
   if (event !== "message") return { kind: "ignored", reason: `event ${event || "?"}` };
   if (body.isFromMe) return { kind: "ignored", reason: "own message" };
@@ -146,6 +165,23 @@ export function kirimiSignatureMatch(rawBody: string, timestamp: string | null, 
     }
   }
   return null;
+}
+
+/** Kirimi's ack status → the delivery ticks the WA log keeps (Meta's names). */
+function ackStatus(s: string): "sent" | "delivered" | "read" | null {
+  switch (s.toLowerCase()) {
+    case "server":
+    case "sent":
+      return "sent";
+    case "delivery":
+    case "delivered":
+      return "delivered";
+    case "read":
+    case "played":
+      return "read";
+    default:
+      return null;
+  }
 }
 
 /** Kirimi's `receiver`: digits for a number, group ids and LIDs as they are. */

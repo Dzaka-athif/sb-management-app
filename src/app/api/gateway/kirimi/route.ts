@@ -3,6 +3,8 @@ import { invalidateFromRoute } from "@/lib/db/cached";
 import { env } from "@/lib/env";
 import { liveGatewayFromEnv } from "@/lib/gateway";
 import { processGatewayIncoming } from "@/lib/gateway/inbound";
+import { updateWaDelivery, updateWaDeliveryForBroadcast } from "@/lib/db/store";
+import { alertFailedSend } from "@/lib/whatsapp/handler";
 import { parseKirimiWebhook, verifyKirimiSignature, type KirimiWebhookBody } from "@/lib/gateway/kirimi-parse";
 
 /** Screenshot → AI → Sheet work runs after the response; allow time for it. */
@@ -72,6 +74,24 @@ export async function POST(request: Request) {
     return Response.json({ ok: true });
   }
   if (event.kind === "ignored") return Response.json({ ok: true, ignored: event.reason });
+  if (event.kind === "status") {
+    // Sent / delivered / read ticks on the outgoing log row, like Meta's status webhook.
+    after(async () => {
+      try {
+        const s = event;
+        let found = false;
+        for (const id of [s.clientMsgId, s.msgId]) {
+          if (!found && id) found = await updateWaDelivery(id, s.status, s.at, s.error);
+        }
+        if (!found && !s.clientMsgId) found = await updateWaDeliveryForBroadcast(s.to, s.status, s.at, s.error);
+        if (found) invalidateFromRoute();
+        if (s.status === "failed" && s.to) await alertFailedSend(s.to, s.clientMsgId ?? s.msgId ?? "", s.error ?? "gagal terkirim");
+      } catch (err) {
+        console.error("[gateway:kirimi] failed to record status", err);
+      }
+    });
+    return Response.json({ ok: true });
+  }
 
   const gateway = liveGatewayFromEnv();
   if (!gateway || gateway.name !== "kirimi") {

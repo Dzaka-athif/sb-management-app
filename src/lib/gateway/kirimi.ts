@@ -35,7 +35,9 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
 
   async function send(to: string, message: string, mediaUrl?: string): Promise<GatewaySendResult> {
     try {
-      // clientMsgId makes the send safe to retry (Kirimi remembers it for 24 hours).
+      // clientMsgId makes the send safe to retry (Kirimi remembers it for 24 hours), and Kirimi echoes it
+      // in message.sent / message.ack / message.failed, so it's the id we log the message under.
+      const clientMsgId = `sb-${crypto.randomUUID()}`;
       const d = await call(
         "/v1/send-message",
         {
@@ -43,13 +45,13 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
           receiver: kirimiReceiver(to),
           message,
           ...(mediaUrl ? { media_url: mediaUrl } : {}),
-          clientMsgId: `sb-${crypto.randomUUID()}`,
+          clientMsgId,
         },
         // Sends can take a while (typing effect, slow LIDs); stay inside the function limit.
         45_000,
       );
       if (d.success !== true) return { ok: false, error: d.message || "Kirimi error" };
-      return { ok: true, id: String(d.data?.message_id ?? d.data?.messageId ?? "") || undefined };
+      return { ok: true, id: clientMsgId };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -67,11 +69,12 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
       form.append("file", new Blob([new Uint8Array(file.bytes)], { type: file.mime }), name);
       form.append("fileName", name);
       if (caption) form.append("caption", caption);
-      form.append("clientMsgId", `sb-${crypto.randomUUID()}`);
+      const clientMsgId = `sb-${crypto.randomUUID()}`;
+      form.append("clientMsgId", clientMsgId);
       const res = await fetch(`${API}/v1/send-message-file`, { method: "POST", body: form, signal: AbortSignal.timeout(45_000) });
       const d = (await res.json().catch(() => ({}))) as Envelope;
       if (d.success !== true) return { ok: false, error: d.message || `HTTP ${res.status}` };
-      return { ok: true, id: String(d.data?.message_id ?? d.data?.messageId ?? "") || undefined };
+      return { ok: true, id: clientMsgId };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
