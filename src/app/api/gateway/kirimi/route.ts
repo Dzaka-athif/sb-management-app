@@ -31,7 +31,13 @@ export async function POST(request: Request) {
   if (!urlSecretOk(request)) return new Response("Forbidden", { status: 403 });
 
   const raw = await request.text();
-  if (env.kirimiWebhookKey) {
+  const signed = !!request.headers.get("x-kirimi-signature");
+  // Kirimi's "Tambah URL" test arrives unsigned (only X-Kirimi-Event-Id), so a missing signature
+  // falls back to the URL secret, which is checked above; a signature that's present must match.
+  if (env.kirimiWebhookKey && !signed) {
+    console.warn(`[gateway:kirimi] unsigned delivery (event-id ${request.headers.get("x-kirimi-event-id") ?? "-"}, ${raw.length} chars), accepted on the URL secret`);
+  }
+  if (env.kirimiWebhookKey && signed) {
     const ok = verifyKirimiSignature(
       raw,
       request.headers.get("x-kirimi-timestamp"),
