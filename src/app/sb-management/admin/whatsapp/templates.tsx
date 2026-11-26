@@ -1,6 +1,6 @@
 import { ActionForm } from "@/components/ActionForm";
 import { SyncControls } from "@/components/AutoRefresh";
-import { Panel } from "@/components/ui";
+import { CollapsibleSheet } from "@/components/ui";
 import { env } from "@/lib/env";
 import { APP_TEMPLATES, linkDiffersFromBot, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
 import { createTemplatesAction, syncTemplatesAction } from "../actions";
@@ -43,31 +43,30 @@ const TEMPLATE_STATUS: Record<string, { label: string; cls: string }> = {
 function TemplateBadge({ t }: { t: TemplateInfo | undefined }) {
   const s = t ? (TEMPLATE_STATUS[t.status] ?? { label: t.status, cls: "bg-out-soft text-out-ink" }) : null;
   return (
-    <span className={`inline-flex shrink-0 rounded-md px-2.5 py-1 text-sm ${s ? s.cls : "bg-out-soft text-out-ink"}`}>
+    <span className={`inline-flex shrink-0 rounded-[4px] px-2 py-0.5 text-sm ${s ? s.cls : "bg-out-soft text-out-ink"}`}>
       {s ? s.label : "Belum dibuat"}
     </span>
   );
 }
 
+const TITLE = "Template WhatsApp";
+const SUB = "Dipakai nomor Meta lama di luar 24 jam. Lewat Kirimi isinya dikirim sebagai pesan biasa.";
+
 export async function Templates() {
-  const header = (
-    <div className="border-b border-line px-4 py-4 sm:px-6">
-      <h2 className="text-lg font-semibold">Template WhatsApp</h2>
-      <p className="mt-0.5 text-[0.95rem] text-muted">
-        Dikirim bila penerima belum membalas bot dalam 24 jam. Status langsung dari Meta (terakhir diperiksa{" "}
-        {new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "medium" })}).
+  const intro = (
+    <div className="flex flex-col gap-3 border-b border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <p className="text-[0.95rem] text-ink-2">
+        Status langsung dari Meta, diperiksa{" "}
+        <span className="tabular text-figure">{new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}</span>.
       </p>
-      <div className="mt-3">
-        <SyncControls seconds={60} storageKey="sb.templates.autoSync" />
-      </div>
+      <SyncControls seconds={60} storageKey="sb.templates.autoSync" />
     </div>
   );
   if (!env.waEnabled) {
     return (
-      <Panel className="overflow-hidden">
-        {header}
-        <p className="px-4 py-4 text-muted sm:px-6">WhatsApp belum diatur (mode demo).</p>
-      </Panel>
+      <CollapsibleSheet title={TITLE} sub={SUB}>
+        <p className="px-4 py-4 text-muted sm:px-6">WhatsApp Meta belum diatur (mode demo).</p>
+      </CollapsibleSheet>
     );
   }
 
@@ -84,10 +83,31 @@ export async function Templates() {
   const others = templates.filter((t) => !usedNames.has(t.name));
   const missingAppTemplates = !error && APP_TEMPLATES.some((a) => !find(a.name, a.language));
   const differs = error ? [] : templates.filter((t) => textDiffersFromBot(t) || linkDiffersFromBot(t));
+  const slots = used.flatMap((u) => u.languages.map((lang) => find(u.name, lang)));
+  const approved = slots.filter((t) => t?.status === "APPROVED").length;
+  const needsWork = slots.length - approved;
 
   return (
-    <Panel className="overflow-hidden">
-      {header}
+    <CollapsibleSheet
+      title={TITLE}
+      sub={SUB}
+      aside={
+        error ? (
+          <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-late-ink">Gagal dibaca</span>
+        ) : (
+          <span className="hidden sm:inline">
+            <span className="tabular text-figure">{approved}</span> disetujui
+            {needsWork ? (
+              <>
+                {" · "}
+                <span className="tabular text-figure">{needsWork}</span> belum
+              </>
+            ) : null}
+          </span>
+        )
+      }
+    >
+      {intro}
       {error ? (
         <p className="px-4 py-4 text-late sm:px-6">Tidak bisa membaca template dari Meta: {error}</p>
       ) : (
@@ -132,7 +152,7 @@ export async function Templates() {
                           <p className="rounded-md bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
                           {buttons.map((b) => (
                             <p key={b} className="mt-1 break-words text-ink-2 [overflow-wrap:anywhere]">
-                              {b.includes(" → ") ? "🔗" : "↩️"} {b}
+                              <span className="text-muted">{b.includes(" → ") ? "Tombol link:" : "Tombol balas:"}</span> {b}
                             </p>
                           ))}
                         </div>
@@ -176,6 +196,6 @@ export async function Templates() {
           />
         </div>
       ) : null}
-    </Panel>
+    </CollapsibleSheet>
   );
 }

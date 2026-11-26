@@ -88,6 +88,44 @@ export function PageTitle({ children, sub, action }: { children: ReactNode; sub?
   );
 }
 
+/**
+ * A sheet whose body folds away under its heading (native <details>, so it works without JS
+ * and keeps its open state across refreshes). `aside` sits at the right of the heading row.
+ */
+export function CollapsibleSheet({
+  title,
+  sub,
+  aside,
+  defaultOpen = false,
+  children,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  aside?: ReactNode;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="sheet overflow-hidden">
+      <details open={defaultOpen} className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <h2 className="text-lg font-bold text-sampul">{title}</h2>
+            {sub ? <p className="mt-0.5 text-[0.95rem] text-muted">{sub}</p> : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+            {aside}
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none">
+              <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+            </svg>
+          </span>
+        </summary>
+        <div className="border-t border-line">{children}</div>
+      </details>
+    </section>
+  );
+}
+
 /** Card that holds a footer-layout <ActionForm> (the form provides its own padding). */
 export function FormCard({ title, description, children, className = "" }: { title?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (

@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { env } from "@/lib/env";
 import { gatewayFromEnv, liveGatewayFromEnv, runWithGateway } from "@/lib/gateway";
-import { NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
+import { NEW_NUMBER_SENT_KEY, NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
 import { addWaLog, getBotSession, readSnapshot, setBotSession } from "@/lib/db/store";
 import { clearOutbox, createDemoGateway } from "@/lib/gateway/demo";
 import { processGatewayIncoming } from "@/lib/gateway/inbound";
@@ -96,8 +96,6 @@ export async function clearOutboxAction(): Promise<ActionState> {
   refresh();
   return done("Outbox dikosongkan.");
 }
-
-const NEW_NUMBER_SENT_KEY = "broadcast#nomor-baru-2026-11";
 
 /**
  * Tell active renters, renters with old debt and admins about the new bot

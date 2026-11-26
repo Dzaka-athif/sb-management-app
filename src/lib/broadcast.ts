@@ -10,6 +10,9 @@ import type { Payment, Renter } from "./types";
 
 export const BOT_NUMBER_DISPLAY = "+61 468 363 784";
 
+/** Bot-session key set once the announcement has gone out (it is sent only once). */
+export const NEW_NUMBER_SENT_KEY = "broadcast#nomor-baru-2026-11";
+
 export const NEW_NUMBER_TEXT = {
   id: `Assalamu'alaikum. Mulai sekarang, kirim bukti pembayaran sewa Rumah Sabilillah ke nomor ini (${BOT_NUMBER_DISPLAY}). Nomor ini juga bisa dipakai dari nomor Indonesia. Mohon simpan nomor ini dan tidak lagi mengirim ke nomor bot yang lama. Alhamdulillahi jazakumullohu khoiro.`,
   en: `Assalamu'alaikum. From now on, please send your Rumah Sabilillah rent payment proof to this number (${BOT_NUMBER_DISPLAY}). It also works from Indonesian numbers. Please save this number and stop using the old bot number. Alhamdulillahi jazakumullohu khoiro.`,

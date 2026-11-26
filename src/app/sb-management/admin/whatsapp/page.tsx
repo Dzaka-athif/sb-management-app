@@ -1,23 +1,24 @@
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
-import { FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
+import { CollapsibleSheet, FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { BOT_NUMBER_DISPLAY, NEW_NUMBER_SENT_KEY, NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
+import { getBotSession, readSnapshot } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { gatewayFromEnv } from "@/lib/gateway";
 import { readOutbox } from "@/lib/gateway/demo";
-import { NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
-import { readSnapshot } from "@/lib/db/store";
 import { Templates } from "./templates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
 export const metadata = { title: "WhatsApp" };
 
-export default function GatewayConsolePage() {
+export default function WhatsAppPage() {
   return (
     <>
-      <PageTitle sub="Nomor bot, status gateway, tes kirim dan pengumuman.">WhatsApp</PageTitle>
+      <PageTitle sub="Nomor bot, ke mana pesan dikirim, tes kirim dan template.">WhatsApp</PageTitle>
       <Suspense fallback={<Skeleton rows={6} />}>
         <Console />
       </Suspense>
@@ -25,135 +26,110 @@ export default function GatewayConsolePage() {
   );
 }
 
-function Row({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
+/** Connected / disconnected tag: state ink with its word and a drawn mark (never colour alone). */
+function ConnectionTag({ connected }: { connected: boolean }) {
   return (
-    <li className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:px-6">
-      <span className="shrink-0 font-semibold">{label}</span>
-      <span className={`min-w-0 text-[0.95rem] break-words [overflow-wrap:anywhere] sm:text-right ${ok === false ? "text-late-ink" : "text-muted"}`}>{value}</span>
-    </li>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-sm font-semibold ring-1 ring-inset ${
+        connected ? "bg-ok-soft text-ok-ink ring-ok/35" : "bg-late-soft text-late-ink ring-late/35"
+      }`}
+    >
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden="true">
+        {connected ? <path d="m3.5 8.5 3 3 6-7" /> : <path d="M8 4.5v4M8 11.5h.01" />}
+      </svg>
+      {connected ? "Terhubung" : "Terputus"}
+    </span>
   );
+}
+
+/** One ruled row of the status sheet: label left, value beside it from sm. */
+function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="grid gap-1 px-4 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6 sm:px-6">
+      <dt className="font-semibold text-ink-2">{label}</dt>
+      <dd className="min-w-0">
+        <div className="break-words [overflow-wrap:anywhere]">{children}</div>
+        {hint ? <p className="mt-0.5 text-[0.95rem] text-muted">{hint}</p> : null}
+      </dd>
+    </div>
+  );
+}
+
+function formatSentAt(iso: string) {
+  return new Date(iso).toLocaleString("id-ID", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 async function Console() {
   await connection();
   await requireAdmin();
   const gw = gatewayFromEnv();
-  const [status, outbox, snap] = await Promise.all([gw.status(), readOutbox(), readSnapshot()]);
+  const [status, outbox, snap, sent] = await Promise.all([
+    gw.status(),
+    env.demoMode ? readOutbox() : Promise.resolve([]),
+    readSnapshot(),
+    getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null),
+  ]);
   const recipients = newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts);
-  const groupLabel = { admin: "Admin", id: "Indonesia", en: "English" } as const;
+  const groupLabel = { id: "Penyewa, bahasa Indonesia", en: "Penyewa, English", admin: "Pengurus" } as const;
   const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
   const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
   const prefixes = env.gatewayRoutePrefixes;
+  const allThroughGateway = gw.live && prefixes.includes("*");
   const routing = !gw.live
     ? "Semua lewat Meta (belum ada gateway)"
-    : prefixes.includes("*")
+    : allThroughGateway
       ? `Semua nomor lewat ${gwLabel}`
       : prefixes.length
         ? `Nomor +${prefixes.join(", +")} lewat ${gwLabel}, lainnya lewat Meta`
         : `Semua lewat Meta; ${gwLabel} hanya membalas yang menulis ke nomornya`;
+  // Fonnte can list groups through its API; Kirimi shows them only in its dashboard.
+  const showGroups = gw.name === "fonnte";
+  // With everything on the gateway, Pengaturan's "Kirim pengingat sekarang" already sends through it.
+  const showReminders = gw.live && !allThroughGateway;
 
   return (
     <div className="space-y-8">
       <Panel className="overflow-hidden">
-        <ul className="divide-y divide-line">
-          <Row label="Gateway" value={gw.live ? `${gwLabel} (aktif)` : "Demo (KIRIMI_* atau FONNTE_TOKEN belum diisi)"} />
-          <Row label="Status" value={status.detail} ok={status.connected} />
-          <Row label={`Webhook untuk ${gw.live ? gwLabel : "gateway"}`} value={gw.live && !env.gatewayWebhookSecret ? `${webhook} (isi GATEWAY_WEBHOOK_SECRET dulu)` : webhook} ok={!gw.live || !!env.gatewayWebhookSecret} />
-          <Row label="Grup pengumuman piket" value={env.piketGroupId || "Belum diatur (PIKET_GROUP_ID); pengumuman tetap diteruskan manual"} />
-          <Row label="Rute pesan keluar" value={routing} />
-          <Row label="Meta Cloud API" value={env.waEnabled ? "Aktif" : "Mode demo"} />
-        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-sampul">Nomor bot</h2>
+            <p className="mt-0.5 text-[0.95rem] text-muted">
+              {gw.live ? `Lewat ${gwLabel}` : "Mode demo: pesan hanya dicatat, tidak dikirim."}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {gw.name === "kirimi" ? <span className="tabular text-lg font-bold text-figure">{BOT_NUMBER_DISPLAY}</span> : null}
+            {gw.live ? <ConnectionTag connected={status.connected} /> : null}
+          </div>
+        </div>
+        <dl className="divide-y divide-line">
+          {!status.connected && gw.live ? (
+            <Row label="Status" hint="Scan ulang QR di dashboard gateway. Pesan yang dikirim selama terputus tidak sampai.">
+              <span className="text-late-ink">{status.detail}</span>
+            </Row>
+          ) : null}
+          <Row label="Pesan keluar">{routing}</Row>
+          <Row
+            label="Webhook"
+            hint={gw.live && !env.gatewayWebhookSecret ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu." : `Pasang di ${gwLabel} dengan event Pesan Masuk.`}
+          >
+            <span className="tabular text-[0.95rem] text-figure">{webhook}</span>
+          </Row>
+          <Row label="Nomor Meta lama" hint={env.waEnabled ? "Pesan ke nomor lama tetap diproses; balasannya dikirim dari nomor bot." : undefined}>
+            {env.waEnabled ? "Masih menerima pesan" : "Mode demo"}
+          </Row>
+          <Row label="Grup piket" hint={env.piketGroupId ? undefined : "Pengumuman piket tetap diteruskan manual ke grup."}>
+            {env.piketGroupId ? <span className="tabular text-figure">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
+          </Row>
+        </dl>
       </Panel>
 
-      <Suspense fallback={<Skeleton rows={3} />}>
-        <Templates />
-      </Suspense>
-
-      <FormCard
-        title="Pengumuman nomor baru"
-        description={`Ke ${recipients.length} orang: penyewa aktif, yang masih punya tunggakan lama, admin dan penerima notifikasi bayar. Lewat broadcast Kirimi, jeda 30–60 detik per pesan. Hanya bisa dikirim sekali.`}
-      >
-        <div className="space-y-4">
-          {(["id", "en", "admin"] as const).map((g) => (
-            <div key={g}>
-              <p className="text-sm font-semibold">
-                {groupLabel[g]} ({recipients.filter((r) => r.group === g).length})
-              </p>
-              <p className="mt-1 text-[0.95rem] whitespace-pre-wrap text-ink-2">{NEW_NUMBER_TEXT[g]}</p>
-              <p className="mt-1 text-sm text-muted">
-                {recipients
-                  .filter((r) => r.group === g)
-                  .map((r) => `${r.name} (${r.reason})`)
-                  .join(", ") || "—"}
-              </p>
-            </div>
-          ))}
-          <ActionForm
-            action={sendNewNumberBroadcastAction}
-            submitLabel={`Kirim ke ${recipients.length} orang`}
-            pendingLabel="Menjadwalkan…"
-            confirmText={`Kirim pengumuman nomor baru ke ${recipients.length} orang lewat ${gwLabel}?`}
-          />
-        </div>
-      </FormCard>
-
-      <FormCard
-        title="Simulator pesan masuk"
-        description={
-          env.demoMode
-            ? "Pura-pura ada pesan WhatsApp masuk lewat gateway. Selalu memakai gateway demo: balasan bot masuk ke outbox, tidak benar-benar dikirim."
-            : "Tidak aktif di situs ini: data penyewa asli (Google Sheet) bisa berubah. Coba di komputer sendiri dengan mode demo (pnpm dev)."
-        }
-      >
-        <ActionForm action={simulateIncomingAction} submitLabel="Kirim ke bot" pendingLabel="Memproses…" layout="footer">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Dari nomor</span>
-              <input name="from" required placeholder="6281234567890" defaultValue={env.adminPhones[0] ?? ""} className={inputCls} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Pesan (atau angka pilihan)</span>
-              <input name="text" placeholder="status" className={inputCls} />
-            </label>
-            <label className="block sm:col-span-2">
-              <span className="mb-1 block text-sm font-medium">URL gambar bukti transfer (opsional)</span>
-              <input name="media_url" type="url" placeholder="https://…/bukti.jpg" className={inputCls} />
-            </label>
-          </div>
-        </ActionForm>
-      </FormCard>
-
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Outbox demo</h2>
-          <ActionForm action={clearOutboxAction} submitLabel="Kosongkan" pendingLabel="…" variant="secondary" layout="button" />
-        </div>
-        {outbox.length ? (
-          <Panel className="overflow-hidden">
-            <ul className="divide-y divide-line">
-              {outbox.slice(0, 30).map((m, i) => (
-                <li key={`${m.at}-${i}`} className="px-4 py-3 sm:px-6">
-                  <div className="text-sm text-muted">
-                    → <span className="tabular">{m.to}</span> ·{" "}
-                    <span className="tabular">{new Date(m.at).toLocaleString("id-ID", { timeZone: "Australia/Sydney" })}</span>
-                    {m.mediaUrl ? ` · file ${m.mediaUrl}` : ""}
-                  </div>
-                  <pre className="mt-1 font-sans text-[0.95rem] whitespace-pre-wrap">{m.text}</pre>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        ) : (
-          <p className="text-muted">Belum ada pesan.</p>
-        )}
-      </section>
-
-      <FormCard title="Tes kirim" description={gw.live ? `Mengirim pesan sungguhan lewat ${gwLabel}.` : "Mode demo: pesan hanya masuk outbox."}>
+      <FormCard title="Tes kirim" description={gw.live ? `Kirim satu pesan sungguhan lewat ${gwLabel}, misalnya ke nomor sendiri.` : "Mode demo: pesan hanya masuk outbox."}>
         <ActionForm action={testSendAction} submitLabel="Kirim" pendingLabel="Mengirim…" layout="footer">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Ke nomor atau id grup</span>
-              <input name="to" required placeholder="6281234567890 atau 1203…@g.us" className={inputCls} />
+              <input name="to" required inputMode="tel" placeholder="61412345678 atau 1203…@g.us" className={inputCls} />
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Pesan</span>
@@ -163,25 +139,133 @@ async function Console() {
         </ActionForm>
       </FormCard>
 
-      <Panel className="space-y-4 p-4 sm:p-6">
-        <h2 className="text-lg font-bold text-sampul">Tindakan</h2>
-        <div className="space-y-3">
-          <p className="text-[0.95rem] text-muted">Daftar grup WhatsApp nomor gateway, untuk mengisi PIKET_GROUP_ID.</p>
-          <ActionForm action={listGroupsAction} submitLabel="Lihat grup" pendingLabel="Memuat…" variant="secondary" />
+      <Suspense fallback={<Skeleton rows={2} />}>
+        <Templates />
+      </Suspense>
+
+      <CollapsibleSheet
+        title="Pengumuman nomor baru"
+        sub={
+          sent
+            ? `Dikirim ${formatSentAt(sent.at)} ke ${recipients.length} orang.`
+            : `Ke ${recipients.length} orang: penyewa aktif, yang masih punya tunggakan lama, dan pengurus.`
+        }
+        aside={
+          sent ? (
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-ok-soft px-2 py-0.5 font-semibold text-ok-ink ring-1 ring-inset ring-ok/35">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden="true">
+                <path d="m3.5 8.5 3 3 6-7" />
+              </svg>
+              Terkirim
+            </span>
+          ) : null
+        }
+        defaultOpen={!sent}
+      >
+        <div className="divide-y divide-line">
+          {(["id", "en", "admin"] as const).map((g) => {
+            const people = recipients.filter((r) => r.group === g);
+            if (!people.length) return null;
+            return (
+              <div key={g} className="space-y-2 px-4 py-4 sm:px-6">
+                <h3 className="font-semibold text-ink">
+                  {groupLabel[g]} <span className="tabular font-medium text-figure">({people.length})</span>
+                </h3>
+                <p className="max-w-[70ch] rounded-md bg-paper px-3 py-2.5 text-[0.95rem] text-ink-2">{NEW_NUMBER_TEXT[g]}</p>
+                <p className="text-[0.95rem] text-muted">{people.map((r) => `${r.name} (${r.reason})`).join(", ")}</p>
+              </div>
+            );
+          })}
         </div>
-        <div className="space-y-3 border-t border-line pt-4">
-          <p className="text-[0.95rem] text-muted">
-            Jalankan pengingat hari ini lewat gateway{gw.live ? " (pesan sungguhan ke penyewa)" : " (demo: ke outbox)"}. Pengingat tetap hanya sekali per penyewa per hari, termasuk yang sudah dikirim versi utama.
+        {sent ? (
+          <p className="border-t border-line bg-paper px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
+            Pengumuman ini hanya dikirim sekali. Kemajuan per nomor ada di dashboard Kirimi → Broadcast.
           </p>
-          <ActionForm
-            action={runRemindersViaGatewayAction}
-            submitLabel="Jalankan pengingat"
-            pendingLabel="Menjalankan…"
-            variant="secondary"
-            confirmText={gw.live ? `Kirim pengingat sungguhan lewat ${gwLabel}?` : undefined}
-          />
-        </div>
-      </Panel>
+        ) : (
+          <div className="border-t border-line px-4 py-4 sm:px-6">
+            <ActionForm
+              action={sendNewNumberBroadcastAction}
+              submitLabel={`Kirim ke ${recipients.length} orang`}
+              pendingLabel="Menjadwalkan…"
+              confirmText={`Kirim pengumuman nomor baru ke ${recipients.length} orang lewat ${gwLabel}? Jeda 30–60 detik per pesan, hanya bisa sekali.`}
+            />
+          </div>
+        )}
+      </CollapsibleSheet>
+
+      {showGroups || showReminders ? (
+        <Panel className="divide-y divide-line">
+          <h2 className="px-4 py-4 text-lg font-bold text-sampul sm:px-6">Tindakan</h2>
+          {showGroups ? (
+            <div className="space-y-3 px-4 py-4 sm:px-6">
+              <p className="text-[0.95rem] text-ink-2">Daftar grup WhatsApp nomor gateway, untuk mengisi PIKET_GROUP_ID.</p>
+              <ActionForm action={listGroupsAction} submitLabel="Lihat grup" pendingLabel="Memuat…" variant="secondary" />
+            </div>
+          ) : null}
+          {showReminders ? (
+            <div className="space-y-3 px-4 py-4 sm:px-6">
+              <p className="text-[0.95rem] text-ink-2">
+                Jalankan pengingat hari ini lewat {gwLabel} (pesan sungguhan ke penyewa). Tetap hanya sekali per penyewa per hari.
+              </p>
+              <ActionForm
+                action={runRemindersViaGatewayAction}
+                submitLabel="Jalankan pengingat"
+                pendingLabel="Menjalankan…"
+                variant="secondary"
+                confirmText={`Kirim pengingat sungguhan lewat ${gwLabel}?`}
+              />
+            </div>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      {env.demoMode ? (
+        <>
+          <FormCard title="Simulator pesan masuk" description="Pura-pura ada pesan WhatsApp masuk lewat gateway. Balasan bot masuk ke outbox di bawah, tidak benar-benar dikirim.">
+            <ActionForm action={simulateIncomingAction} submitLabel="Kirim ke bot" pendingLabel="Memproses…" layout="footer">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Dari nomor</span>
+                  <input name="from" required placeholder="6281234567890" defaultValue={env.adminPhones[0] ?? ""} className={inputCls} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Pesan (atau angka pilihan)</span>
+                  <input name="text" placeholder="status" className={inputCls} />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-sm font-medium">URL gambar bukti transfer (opsional)</span>
+                  <input name="media_url" type="url" placeholder="https://…/bukti.jpg" className={inputCls} />
+                </label>
+              </div>
+            </ActionForm>
+          </FormCard>
+
+          <section>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-sampul">Outbox demo</h2>
+              <ActionForm action={clearOutboxAction} submitLabel="Kosongkan" pendingLabel="…" variant="secondary" layout="button" />
+            </div>
+            {outbox.length ? (
+              <Panel className="overflow-hidden">
+                <ul className="divide-y divide-line">
+                  {outbox.slice(0, 30).map((m, i) => (
+                    <li key={`${m.at}-${i}`} className="px-4 py-3 sm:px-6">
+                      <div className="text-sm text-muted">
+                        → <span className="tabular">{m.to}</span> ·{" "}
+                        <span className="tabular">{new Date(m.at).toLocaleString("id-ID", { timeZone: "Australia/Sydney" })}</span>
+                        {m.mediaUrl ? ` · file ${m.mediaUrl}` : ""}
+                      </div>
+                      <pre className="mt-1 font-sans text-[0.95rem] whitespace-pre-wrap">{m.text}</pre>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : (
+              <p className="text-muted">Belum ada pesan.</p>
+            )}
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }
