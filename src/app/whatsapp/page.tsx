@@ -14,7 +14,7 @@ import { readOutbox } from "@/lib/gateway/demo";
 import { MetaTemplateStatus } from "./meta-templates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
-export const metadata = { title: "Nomor bot" };
+export const metadata = { title: { absolute: "Nomor bot · Bot WhatsApp" } };
 
 export default function WhatsAppPage() {
   return (
@@ -105,7 +105,7 @@ async function Console() {
         <div className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-6">
           <div className="min-w-0">
             <p className="text-[0.95rem] font-semibold text-ink-2">{gw.live ? `Lewat ${gwLabel}` : "Mode demo"}</p>
-            <p className="mt-1 tabular text-[1.9rem] leading-none font-bold text-figure sm:text-[2.25rem]">
+            <p className="mt-1 tabular text-[1.9rem] leading-none font-bold text-figure [word-spacing:-0.3em] sm:text-[2.25rem]">
               {gw.name === "kirimi" ? BOT_NUMBER_DISPLAY : gw.live ? gwLabel : "Belum ada nomor"}
             </p>
             <p className="mt-2 text-[0.95rem] text-muted">

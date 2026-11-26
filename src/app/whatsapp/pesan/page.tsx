@@ -68,7 +68,7 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
           <span className="min-w-0">
             <span className="block font-semibold text-ink">{entry.label}</span>
             <span className="mt-0.5 block text-[0.95rem] text-muted">
-              Ke {entry.to.charAt(0).toLowerCase() + entry.to.slice(1)} · {entry.when.charAt(0).toLowerCase() + entry.when.slice(1)}
+              Ke {entry.to.charAt(0).toLowerCase() + entry.to.slice(1)} · {entry.when}
             </span>
           </span>
           <span className="mt-0.5 flex shrink-0 items-center gap-2">
