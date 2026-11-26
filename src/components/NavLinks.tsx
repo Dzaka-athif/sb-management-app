@@ -17,19 +17,17 @@ function isActive(pathname: string, href: string, exact: boolean) {
 // usePathname() needs a Suspense boundary under Cache Components; the fallback
 // renders the header without the section-specific parts.
 
-type Section = "home" | "sb" | "piket" | "wa";
+type Section = "home" | "sb" | "piket";
 
 function sectionOf(pathname: string): Section {
   if (pathname === "/sb-management" || pathname.startsWith("/sb-management/")) return "sb";
   if (pathname === "/announcements" || pathname.startsWith("/announcements/")) return "piket";
-  if (pathname === "/whatsapp" || pathname.startsWith("/whatsapp/")) return "wa";
   return "home";
 }
 
 const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; icon: string[] }> = {
   home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
   sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
-  wa: { href: "/whatsapp", title: "Bot WhatsApp", sub: "Rumah Sabilillah · Piket", icon: ["M4.5 19.5l1.2-3.6A7.5 7.5 0 1 1 8.4 18.6Z", "M9 10.5h6", "M9 13.5h3.5"] },
   piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", icon: ["M4 10v4h3l6 4V6L7 10H4Z", "M16.5 9a4 4 0 0 1 0 6", "M19 6.5a7.5 7.5 0 0 1 0 11"] },
 };
 
@@ -59,13 +57,7 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
           },
           { href: "/sb-management/admin", label: "Admin", active: pathname.startsWith("/sb-management/admin") },
         ]
-      : section === "wa"
-        ? [
-            // The bot serves both sections: one tap back to either.
-            { href: "/sb-management/admin", label: "Sewa", active: false },
-            { href: "/announcements", label: "Piket", active: false },
-          ]
-        : [];
+      : [];
   return (
     <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 pt-3 pb-4">
       <div className="flex min-w-0 items-center gap-1">

@@ -1,61 +1,14 @@
-import { Suspense } from "react";
-import { PageTitle, Skeleton } from "@/components/ui";
-import { requireAdmin } from "@/lib/auth";
 import { messageCatalog, type CatalogEntry, type CatalogSection } from "@/lib/whatsapp/catalog";
 
-export const metadata = { title: "Pesan otomatis" };
-
-const SECTIONS: { key: CatalogSection; title: string; sub: string }[] = [
-  { key: "sewa", title: "Rumah Sabilillah", sub: "Ke penyewa, pengurus dan penerima notifikasi bayar." },
-  { key: "piket", title: "Piket & Pengumuman", sub: "Ke petugas piket, khotib, muadzin dan pengurus." },
-];
-
-export default function MessagesPage() {
+/** One section's automated messages as a ruled sheet; each row opens to an example. */
+export function MessageList({ section }: { section: CatalogSection }) {
+  const entries = messageCatalog().filter((e) => e.section === section);
   return (
-    <>
-      <PageTitle sub="Semua pesan yang dikirim bot. Buka satu pesan untuk melihat contohnya; bagian bergaris diisi otomatis.">Pesan otomatis</PageTitle>
-      <Suspense fallback={<Skeleton rows={6} />}>
-        <Catalog />
-      </Suspense>
-    </>
-  );
-}
-
-async function Catalog() {
-  await requireAdmin();
-  const catalog = messageCatalog();
-  return (
-    <>
-      <div className="space-y-10">
-        {SECTIONS.map((sec) => {
-          const entries = catalog.filter((e) => e.section === sec.key);
-          return (
-            <section key={sec.key} aria-labelledby={`sec-${sec.key}`}>
-              <div className="mb-3 flex items-baseline justify-between gap-3">
-                <div>
-                  <h2 id={`sec-${sec.key}`} className="text-lg font-bold text-sampul">
-                    {sec.title}
-                  </h2>
-                  <p className="mt-0.5 text-[0.95rem] text-muted">{sec.sub}</p>
-                </div>
-                <span className="shrink-0 text-sm text-muted">
-                  <span className="tabular text-figure">{entries.length}</span> pesan
-                </span>
-              </div>
-              <ul className="sheet divide-y divide-line overflow-hidden">
-                {entries.map((e) => (
-                  <MessageRow key={e.key} entry={e} />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-        <p className="max-w-[70ch] text-[0.95rem] text-muted">
-          Lewat Kirimi, tombol di bawah pesan dikirim sebagai link yang ditulis lengkap atau pilihan &ldquo;Balas dengan angka&rdquo;. Teksnya diatur di kode
-          aplikasi; minta perubahan ke pengurus teknis.
-        </p>
-      </div>
-    </>
+    <ul className="sheet divide-y divide-line overflow-hidden">
+      {entries.map((e) => (
+        <MessageRow key={e.key} entry={e} />
+      ))}
+    </ul>
   );
 }
 

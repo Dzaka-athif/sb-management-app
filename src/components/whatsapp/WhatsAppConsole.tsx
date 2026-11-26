@@ -4,28 +4,23 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
-import { CollapsibleSheet, FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
+import { CollapsibleSheet, FormCard, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { BOT_NUMBER_DISPLAY, NEW_NUMBER_SENT_KEY, NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
 import { getBotSession, readSnapshot } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { gatewayFromEnv } from "@/lib/gateway";
 import { readOutbox } from "@/lib/gateway/demo";
-import { MetaTemplateStatus } from "./meta-templates";
+import type { CatalogSection } from "@/lib/whatsapp/catalog";
+import { MessageList } from "./MessageList";
+import { MetaTemplateStatus } from "./MetaTemplates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
-export const metadata = { title: { absolute: "Nomor bot · Bot WhatsApp" } };
-
-export default function WhatsAppPage() {
-  return (
-    <>
-      <PageTitle sub="Satu nomor WhatsApp untuk sewa Rumah Sabilillah dan piket masjid.">Nomor bot</PageTitle>
-      <Suspense fallback={<Skeleton rows={6} />}>
-        <Console />
-      </Suspense>
-    </>
-  );
-}
+/**
+ * The WhatsApp page of one section (Rumah Sabilillah or Piket). Both show the
+ * same bot (one Kirimi number, one set of settings), but only their own
+ * messages and tools, so each section reads like its own app.
+ */
 
 /** Connected / disconnected tag: state ink with its word and a drawn mark (never colour alone). */
 function ConnectionTag({ connected }: { connected: boolean }) {
@@ -71,17 +66,18 @@ function formatSentAt(iso: string) {
   return new Date(iso).toLocaleString("id-ID", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-async function Console() {
+export async function WhatsAppConsole({ section }: { section: CatalogSection }) {
   await connection();
   await requireAdmin();
+  const sewa = section === "sewa";
   const gw = gatewayFromEnv();
   const [status, outbox, snap, sent] = await Promise.all([
     gw.status(),
-    env.demoMode ? readOutbox() : Promise.resolve([]),
-    readSnapshot(),
-    getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null),
+    sewa && env.demoMode ? readOutbox() : Promise.resolve([]),
+    sewa ? readSnapshot() : Promise.resolve(null),
+    sewa ? getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null) : Promise.resolve(null),
   ]);
-  const recipients = newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts);
+  const recipients = snap ? newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts) : [];
   const groupLabel = { id: "Penyewa, bahasa Indonesia", en: "Penyewa, English", admin: "Pengurus" } as const;
   const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
   const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
@@ -94,10 +90,10 @@ async function Console() {
       : prefixes.length
         ? `Nomor +${prefixes.join(", +")} lewat ${gwLabel}, lainnya lewat Meta`
         : `Semua lewat Meta; ${gwLabel} hanya membalas yang menulis ke nomornya`;
-  // Fonnte can list groups through its API; Kirimi shows them only in its dashboard.
-  const showGroups = gw.name === "fonnte";
+  // Fonnte can list groups through its API (for PIKET_GROUP_ID); Kirimi shows them only in its dashboard.
+  const showGroups = !sewa && gw.name === "fonnte";
   // With everything on the gateway, Pengaturan's "Kirim pengingat sekarang" already sends through it.
-  const showReminders = gw.live && !allThroughGateway;
+  const showReminders = sewa && gw.live && !allThroughGateway;
 
   return (
     <div className="space-y-8">
@@ -131,15 +127,29 @@ async function Console() {
           >
             <span className="tabular text-[0.95rem] text-figure">{webhook}</span>
           </Row>
-          <Row label="Grup piket" hint={env.piketGroupId ? undefined : "Pengumuman piket tetap diteruskan manual ke grup."}>
-            {env.piketGroupId ? <span className="tabular text-figure">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
-          </Row>
+          {!sewa ? (
+            <Row label="Grup piket" hint={env.piketGroupId ? "Pengumuman yang disetujui langsung dikirim ke grup ini." : "Pengumuman piket tetap diteruskan manual ke grup."}>
+              {env.piketGroupId ? <span className="tabular text-figure">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
+            </Row>
+          ) : null}
         </dl>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-line bg-paper px-4 py-2 sm:px-6">
-          <TextLink href="/whatsapp/pesan">Lihat semua pesan otomatis</TextLink>
-          <TextLink href="/sb-management/admin/log">Log pesan</TextLink>
-        </div>
+        <p className="border-t border-line bg-paper px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
+          Nomor dan pengaturan ini dipakai bersama {sewa ? "bagian Piket & Pengumuman" : "Rumah Sabilillah"}.{" "}
+          {sewa ? <TextLink href="/sb-management/admin/log">Log pesan</TextLink> : null}
+        </p>
       </Panel>
+
+      <section aria-labelledby="pesan-otomatis">
+        <div className="mb-3">
+          <h2 id="pesan-otomatis" className="text-lg font-bold text-sampul">
+            Pesan otomatis
+          </h2>
+          <p className="mt-0.5 text-[0.95rem] text-muted">
+            {sewa ? "Yang dikirim bot ke penyewa dan pengurus." : "Yang dikirim bot ke petugas piket, khotib, muadzin dan pengurus."} Buka satu pesan untuk melihat contohnya; bagian bergaris diisi otomatis.
+          </p>
+        </div>
+        <MessageList section={section} />
+      </section>
 
       <FormCard title="Tes kirim" description={gw.live ? `Kirim satu pesan sungguhan lewat ${gwLabel}, misalnya ke nomor sendiri.` : "Mode demo: pesan hanya masuk outbox."}>
         <ActionForm action={testSendAction} submitLabel="Kirim" pendingLabel="Mengirim…" layout="footer">
@@ -156,6 +166,7 @@ async function Console() {
         </ActionForm>
       </FormCard>
 
+      {sewa ? (
       <CollapsibleSheet
         title="Pengumuman nomor baru"
         sub={
@@ -205,6 +216,7 @@ async function Console() {
           </div>
         )}
       </CollapsibleSheet>
+      ) : null}
 
       <CollapsibleSheet
         title="Nomor Meta lama"
@@ -215,7 +227,7 @@ async function Console() {
           hanya dipakai bila nomor lama mengirim di luar 24 jam.
         </p>
         <Suspense fallback={<Skeleton rows={2} />}>
-          <MetaTemplateStatus />
+          <MetaTemplateStatus section={section} />
         </Suspense>
       </CollapsibleSheet>
 
@@ -245,7 +257,7 @@ async function Console() {
         </Panel>
       ) : null}
 
-      {env.demoMode ? (
+      {sewa && env.demoMode ? (
         <>
           <FormCard title="Simulator pesan masuk" description="Pura-pura ada pesan WhatsApp masuk lewat gateway. Balasan bot masuk ke outbox di bawah, tidak benar-benar dikirim.">
             <ActionForm action={simulateIncomingAction} submitLabel="Kirim ke bot" pendingLabel="Memproses…" layout="footer">

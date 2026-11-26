@@ -48,8 +48,14 @@ function TemplateBadge({ t }: { t: TemplateInfo | undefined }) {
   );
 }
 
-/** Approval status of each Meta template, for the "Nomor Meta lama" sheet (content only, no sheet of its own). */
-export async function MetaTemplateStatus() {
+/** Piket templates are named piket_*, khotbah_* and kafaroh_*; everything else belongs to rent. */
+const isPiket = (name: string) => /^(piket_|khotbah_|kafaroh_)/.test(name);
+
+/**
+ * Approval status of the Meta templates for one section, for its "Nomor Meta lama" sheet
+ * (content only, no sheet of its own).
+ */
+export async function MetaTemplateStatus({ section }: { section: "sewa" | "piket" }) {
   const intro = (
     <div className="flex flex-col gap-3 border-y border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p className="text-[0.95rem] text-ink-2">
@@ -71,11 +77,11 @@ export async function MetaTemplateStatus() {
     error = err instanceof Error ? err.message : String(err);
   }
   const find = (name: string, language: string) => templates.find((t) => t.name === name && t.language === language);
-  const used = usedTemplates();
+  const used = usedTemplates().filter((u) => (section === "piket") === isPiket(u.name));
   const usedNames = new Set(used.map((u) => u.name));
-  const others = templates.filter((t) => !usedNames.has(t.name));
-  const missingAppTemplates = !error && APP_TEMPLATES.some((a) => !find(a.name, a.language));
-  const differs = error ? [] : templates.filter((t) => textDiffersFromBot(t) || linkDiffersFromBot(t));
+  const others = section === "sewa" ? templates.filter((t) => !usedNames.has(t.name) && !isPiket(t.name)) : [];
+  const missingAppTemplates = !error && APP_TEMPLATES.some((a) => (section === "piket") === isPiket(a.name) && !find(a.name, a.language));
+  const differs = error ? [] : templates.filter((t) => (section === "piket") === isPiket(t.name) && (textDiffersFromBot(t) || linkDiffersFromBot(t)));
   const slots = used.flatMap((u) => u.languages.map((lang) => find(u.name, lang)));
   const approved = slots.filter((t) => t?.status === "APPROVED").length;
   const needsWork = slots.length - approved;

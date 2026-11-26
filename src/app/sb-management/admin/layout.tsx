@@ -7,7 +7,7 @@ const NAV = [
   { href: "/sb-management/admin/penyewa", label: "Penyewa" },
   { href: "/sb-management/admin/kamar", label: "Kamar" },
   { href: "/sb-management/admin/log", label: "Log" },
-  { href: "/whatsapp", label: "WhatsApp" },
+  { href: "/sb-management/admin/whatsapp", label: "WhatsApp" },
   { href: "/sb-management/admin/pengaturan", label: "Pengaturan" },
 ];
 
