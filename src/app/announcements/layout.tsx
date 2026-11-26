@@ -11,6 +11,7 @@ const NAV = [
   { href: "/announcements/riwayat", label: "Riwayat" },
   { href: "/announcements/kafaroh", label: "Kafaroh" },
   { href: "/announcements/pengaturan", label: "Pengaturan" },
+  { href: "/whatsapp", label: "WhatsApp" },
 ];
 
 export default function AnnouncementsLayout({ children }: LayoutProps<"/announcements">) {

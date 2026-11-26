@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 export const metadata = { title: { absolute: "Sabilillah Sydney" } };
 
 /**
- * Landing page: the two sections as doors, the v2 trial as a quiet row below,
- * and a pointer for renters who arrive here instead of on their own page.
+ * Landing page: the two sections and the shared WhatsApp bot as doors, and a
+ * pointer for renters who arrive here instead of on their own page.
  */
 export default function HomePage() {
   return (
@@ -41,6 +41,20 @@ export default function HomePage() {
             </>
           }
         />
+        <SectionDoor
+          href="/whatsapp"
+          title="Bot WhatsApp"
+          description="Nomor bot untuk sewa dan piket: status, tes kirim dan semua pesan otomatis."
+          adminOnly
+          wide
+          icon={
+            <>
+              <path d="M4.5 19.5l1.2-3.6A7.5 7.5 0 1 1 8.4 18.6Z" />
+              <path d="M9 10.5h6" />
+              <path d="M9 13.5h3.5" />
+            </>
+          }
+        />
       </div>
 
       <div className="mt-6 flex flex-col items-start gap-x-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -60,18 +74,21 @@ function SectionDoor({
   description,
   icon,
   adminOnly = false,
+  wide = false,
 }: {
   href: string;
   title: string;
   description: string;
   icon: ReactNode;
   adminOnly?: boolean;
+  /** Spans both columns (the shared bot sits under the two sections). */
+  wide?: boolean;
 }) {
   // The arrow rides on the title's last word, so it stays beside the title when it wraps.
   const words = title.split(" ");
   const last = words.pop();
   return (
-    <Link href={href} className="sheet group flex items-start gap-4 p-5 transition-colors hover:border-sampul/50 hover:bg-paper sm:p-6">
+    <Link href={href} className={`sheet group flex items-start gap-4 p-5 transition-colors hover:border-sampul/50 hover:bg-paper sm:p-6 ${wide ? "sm:col-span-2" : ""}`}>
       <span
         className="grid size-12 shrink-0 place-items-center rounded-md bg-paper text-sampul ring-1 ring-line ring-inset transition-colors group-hover:bg-sampul group-hover:text-sampul-ink group-hover:ring-sampul motion-reduce:transition-none"
         aria-hidden="true"

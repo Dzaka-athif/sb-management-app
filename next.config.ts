@@ -12,7 +12,8 @@ const nextConfig: NextConfig = {
       { source: "/penyewa/:id", destination: "/sb-management/penyewa/:id", permanent: false },
       { source: "/admin", destination: "/sb-management/admin", permanent: false },
       { source: "/admin/:path*", destination: "/sb-management/admin/:path*", permanent: false },
-      { source: "/sb-management-v2/gateway", destination: "/sb-management/admin/whatsapp", permanent: false },
+      { source: "/sb-management-v2/gateway", destination: "/whatsapp", permanent: false },
+      { source: "/sb-management/admin/whatsapp", destination: "/whatsapp", permanent: false },
       { source: "/sb-management-v2/:path*", destination: "/sb-management", permanent: false },
     ];
   },

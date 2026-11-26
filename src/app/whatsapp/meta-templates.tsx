@@ -1,9 +1,8 @@
 import { ActionForm } from "@/components/ActionForm";
 import { SyncControls } from "@/components/AutoRefresh";
-import { CollapsibleSheet } from "@/components/ui";
 import { env } from "@/lib/env";
 import { APP_TEMPLATES, linkDiffersFromBot, listTemplates, templateButtons, templateText, textDiffersFromBot, type TemplateInfo } from "@/lib/whatsapp/templates";
-import { createTemplatesAction, syncTemplatesAction } from "../actions";
+import { createTemplatesAction, syncTemplatesAction } from "@/app/sb-management/admin/actions";
 
 /*
  * Meta-approved WhatsApp templates (moved here from Pengaturan). Meta uses them when the 24-hour
@@ -49,25 +48,19 @@ function TemplateBadge({ t }: { t: TemplateInfo | undefined }) {
   );
 }
 
-const TITLE = "Template WhatsApp";
-const SUB = "Dipakai nomor Meta lama di luar 24 jam. Lewat Kirimi isinya dikirim sebagai pesan biasa.";
-
-export async function Templates() {
+/** Approval status of each Meta template, for the "Nomor Meta lama" sheet (content only, no sheet of its own). */
+export async function MetaTemplateStatus() {
   const intro = (
-    <div className="flex flex-col gap-3 border-b border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="flex flex-col gap-3 border-y border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p className="text-[0.95rem] text-ink-2">
-        Status langsung dari Meta, diperiksa{" "}
+        Status template langsung dari Meta, diperiksa{" "}
         <span className="tabular text-figure">{new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}</span>.
       </p>
       <SyncControls seconds={60} storageKey="sb.templates.autoSync" />
     </div>
   );
   if (!env.waEnabled) {
-    return (
-      <CollapsibleSheet title={TITLE} sub={SUB}>
-        <p className="px-4 py-4 text-muted sm:px-6">WhatsApp Meta belum diatur (mode demo).</p>
-      </CollapsibleSheet>
-    );
+    return <p className="border-t border-line px-4 py-4 text-muted sm:px-6">Meta Cloud API belum diatur.</p>;
   }
 
   let templates: TemplateInfo[] = [];
@@ -88,25 +81,16 @@ export async function Templates() {
   const needsWork = slots.length - approved;
 
   return (
-    <CollapsibleSheet
-      title={TITLE}
-      sub={SUB}
-      aside={
-        error ? (
-          <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-late-ink">Gagal dibaca</span>
-        ) : (
-          <span className="hidden sm:inline">
-            <span className="tabular text-figure">{approved}</span> disetujui
-            {needsWork ? (
-              <>
-                {" · "}
-                <span className="tabular text-figure">{needsWork}</span> belum
-              </>
-            ) : null}
-          </span>
-        )
-      }
-    >
+    <>
+      <p className="px-4 pb-3 text-[0.95rem] text-ink-2 sm:px-6">
+        <span className="tabular text-figure">{approved}</span> disetujui
+        {needsWork ? (
+          <>
+            , <span className="tabular text-figure">{needsWork}</span> belum dibuat atau belum disetujui
+          </>
+        ) : null}
+        .{error ? <span className="text-late-ink"> Gagal dibaca dari Meta.</span> : null}
+      </p>
       {intro}
       {error ? (
         <p className="px-4 py-4 text-late sm:px-6">Tidak bisa membaca template dari Meta: {error}</p>
@@ -196,6 +180,6 @@ export async function Templates() {
           />
         </div>
       ) : null}
-    </CollapsibleSheet>
+    </>
   );
 }

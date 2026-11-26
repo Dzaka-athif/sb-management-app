@@ -53,8 +53,7 @@ async function Settings() {
   // Same conditions as the rows below; the list folds away when everything is ready.
   const checks = [
     !env.demoMode,
-    env.waEnabled,
-    !!env.waVerifyToken && !!env.waAppSecret,
+    env.kirimiEnabled,
     env.adminPhones.length > 0,
     env.paymentNotifyPhones.length > 0,
     !!env.anthropicApiKey,
@@ -87,8 +86,11 @@ async function Settings() {
             ok={!env.demoMode}
             detail={env.demoMode ? "Mode demo (file lokal). Isi GOOGLE_SHEET_ID dan GOOGLE_SERVICE_ACCOUNT_JSON." : `Sheet ${env.sheetId}`}
           />
-          <Row label="WhatsApp Cloud API" ok={env.waEnabled} detail="WA_ACCESS_TOKEN, WA_PHONE_NUMBER_ID" />
-          <Row label="Verifikasi webhook" ok={!!env.waVerifyToken && !!env.waAppSecret} detail="WA_VERIFY_TOKEN, WA_APP_SECRET" />
+          <Row
+            label="Bot WhatsApp (Kirimi)"
+            ok={env.kirimiEnabled}
+            detail={env.kirimiEnabled ? `Perangkat ${env.kirimiDeviceId}. Status dan pesan di halaman WhatsApp.` : "KIRIMI_USER_CODE, KIRIMI_SECRET, KIRIMI_DEVICE_ID"}
+          />
           <Row
             label="Nomor admin"
             ok={env.adminPhones.length > 0}

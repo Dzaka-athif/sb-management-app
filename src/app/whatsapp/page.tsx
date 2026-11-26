@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
@@ -10,15 +11,15 @@ import { getBotSession, readSnapshot } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { gatewayFromEnv } from "@/lib/gateway";
 import { readOutbox } from "@/lib/gateway/demo";
-import { Templates } from "./templates";
+import { MetaTemplateStatus } from "./meta-templates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
-export const metadata = { title: "WhatsApp" };
+export const metadata = { title: "Nomor bot" };
 
 export default function WhatsAppPage() {
   return (
     <>
-      <PageTitle sub="Nomor bot, ke mana pesan dikirim, tes kirim dan template.">WhatsApp</PageTitle>
+      <PageTitle sub="Satu nomor WhatsApp untuk sewa Rumah Sabilillah dan piket masjid.">Nomor bot</PageTitle>
       <Suspense fallback={<Skeleton rows={6} />}>
         <Console />
       </Suspense>
@@ -39,6 +40,17 @@ function ConnectionTag({ connected }: { connected: boolean }) {
       </svg>
       {connected ? "Terhubung" : "Terputus"}
     </span>
+  );
+}
+
+function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex min-h-11 items-center gap-1 font-semibold text-sampul underline-offset-4 hover:underline">
+      {children}
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden="true">
+        <path d="M6 3l5 5-5 5" />
+      </svg>
+    </Link>
   );
 }
 
@@ -90,38 +102,43 @@ async function Console() {
   return (
     <div className="space-y-8">
       <Panel className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+        <div className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-6">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-sampul">Nomor bot</h2>
-            <p className="mt-0.5 text-[0.95rem] text-muted">
-              {gw.live ? `Lewat ${gwLabel}` : "Mode demo: pesan hanya dicatat, tidak dikirim."}
+            <p className="text-[0.95rem] font-semibold text-ink-2">{gw.live ? `Lewat ${gwLabel}` : "Mode demo"}</p>
+            <p className="mt-1 tabular text-[1.9rem] leading-none font-bold text-figure sm:text-[2.25rem]">
+              {gw.name === "kirimi" ? BOT_NUMBER_DISPLAY : gw.live ? gwLabel : "Belum ada nomor"}
+            </p>
+            <p className="mt-2 text-[0.95rem] text-muted">
+              {gw.live ? (status.connected ? "Siap mengirim dan menerima pesan." : status.detail) : "Pesan hanya dicatat, tidak dikirim."}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            {gw.name === "kirimi" ? <span className="tabular text-lg font-bold text-figure">{BOT_NUMBER_DISPLAY}</span> : null}
-            {gw.live ? <ConnectionTag connected={status.connected} /> : null}
-          </div>
-        </div>
-        <dl className="divide-y divide-line">
-          {!status.connected && gw.live ? (
-            <Row label="Status" hint="Scan ulang QR di dashboard gateway. Pesan yang dikirim selama terputus tidak sampai.">
-              <span className="text-late-ink">{status.detail}</span>
-            </Row>
+          {gw.live ? (
+            <div className="shrink-0">
+              <ConnectionTag connected={status.connected} />
+            </div>
           ) : null}
+        </div>
+        {gw.live && !status.connected ? (
+          <p className="border-t border-line bg-late-soft px-4 py-3 text-[0.95rem] text-late-ink sm:px-6">
+            Scan ulang QR di dashboard {gwLabel}. Pesan yang dikirim selama terputus tidak sampai.
+          </p>
+        ) : null}
+        <dl className="divide-y divide-line border-t border-line">
           <Row label="Pesan keluar">{routing}</Row>
           <Row
             label="Webhook"
-            hint={gw.live && !env.gatewayWebhookSecret ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu." : `Pasang di ${gwLabel} dengan event Pesan Masuk.`}
+            hint={gw.live && !env.gatewayWebhookSecret ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu." : `Terpasang di ${gwLabel} untuk pesan masuk dan status kirim.`}
           >
             <span className="tabular text-[0.95rem] text-figure">{webhook}</span>
-          </Row>
-          <Row label="Nomor Meta lama" hint={env.waEnabled ? "Pesan ke nomor lama tetap diproses; balasannya dikirim dari nomor bot." : undefined}>
-            {env.waEnabled ? "Masih menerima pesan" : "Mode demo"}
           </Row>
           <Row label="Grup piket" hint={env.piketGroupId ? undefined : "Pengumuman piket tetap diteruskan manual ke grup."}>
             {env.piketGroupId ? <span className="tabular text-figure">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
           </Row>
         </dl>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-line bg-paper px-4 py-2 sm:px-6">
+          <TextLink href="/whatsapp/pesan">Lihat semua pesan otomatis</TextLink>
+          <TextLink href="/sb-management/admin/log">Log pesan</TextLink>
+        </div>
       </Panel>
 
       <FormCard title="Tes kirim" description={gw.live ? `Kirim satu pesan sungguhan lewat ${gwLabel}, misalnya ke nomor sendiri.` : "Mode demo: pesan hanya masuk outbox."}>
@@ -138,10 +155,6 @@ async function Console() {
           </div>
         </ActionForm>
       </FormCard>
-
-      <Suspense fallback={<Skeleton rows={2} />}>
-        <Templates />
-      </Suspense>
 
       <CollapsibleSheet
         title="Pengumuman nomor baru"
@@ -191,6 +204,19 @@ async function Console() {
             />
           </div>
         )}
+      </CollapsibleSheet>
+
+      <CollapsibleSheet
+        title="Nomor Meta lama"
+        sub={env.waEnabled ? "Masih menerima pesan; balasannya dikirim dari nomor bot." : "Tidak diatur."}
+      >
+        <p className="px-4 py-4 text-[0.95rem] text-ink-2 sm:px-6">
+          Nomor bot sebelumnya lewat Meta Cloud API. Meta tidak bisa mengirim ke nomor Indonesia, karena itu bot pindah ke {gwLabel}. Template di bawah
+          hanya dipakai bila nomor lama mengirim di luar 24 jam.
+        </p>
+        <Suspense fallback={<Skeleton rows={2} />}>
+          <MetaTemplateStatus />
+        </Suspense>
       </CollapsibleSheet>
 
       {showGroups || showReminders ? (
