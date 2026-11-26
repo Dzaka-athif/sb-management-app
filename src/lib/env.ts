@@ -40,7 +40,37 @@ export const env = {
   get fonnteToken() {
     return process.env.FONNTE_TOKEN?.trim() || "";
   },
-  /** Secret in the gateway webhook URL (`/api/gateway/fonnte?secret=…`); Fonnte signs nothing. */
+  /** v2: Kirimi (kirimi.id) API credentials, from dash.kirimi.id → Pengaturan → API. All three set → Kirimi is the gateway. */
+  get kirimiUserCode() {
+    return process.env.KIRIMI_USER_CODE?.trim() || "";
+  },
+  get kirimiSecret() {
+    return process.env.KIRIMI_SECRET?.trim() || "";
+  },
+  /** The linked number's device id, e.g. "D-M8GVH" (Akun WhatsApp → Salin ID). */
+  get kirimiDeviceId() {
+    return process.env.KIRIMI_DEVICE_ID?.trim() || "";
+  },
+  /** The device's webhook signing key ("Kunci tanda tangan" on its Webhook tab). Set → signatures are checked. */
+  get kirimiWebhookKey() {
+    return process.env.KIRIMI_WEBHOOK_KEY?.trim() || "";
+  },
+  get kirimiEnabled() {
+    return !!(this.kirimiUserCode && this.kirimiSecret && this.kirimiDeviceId);
+  },
+  /**
+   * Which numbers the main site sends through the gateway instead of Meta once
+   * a live gateway (Kirimi / Fonnte) is configured. "*" = everyone (the
+   * switch-over); country codes ("62") = only those numbers; empty or "-" =
+   * nobody, the default while testing on /sb-management-v2. People who write
+   * to the gateway number are always answered through it.
+   */
+  get gatewayRoutePrefixes(): string[] {
+    const raw = process.env.GATEWAY_ROUTE_PREFIXES?.trim() || "-";
+    if (raw === "-") return [];
+    return raw.split(",").map((p) => p.replace(/[^\d*]/g, "")).filter(Boolean);
+  },
+  /** Secret in the gateway webhook URL (`/api/gateway/<name>?secret=…`); Fonnte signs nothing. */
   get gatewayWebhookSecret() {
     return process.env.GATEWAY_WEBHOOK_SECRET?.trim() || "";
   },

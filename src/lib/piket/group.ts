@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "../env";
-import { activeGateway, gatewayFromEnv } from "../gateway";
+import { activeGateway, liveGatewayFromEnv } from "../gateway";
 
 /**
  * v2 (spec §16): post an approved announcement straight into the WhatsApp
@@ -25,7 +25,7 @@ export async function postAnnouncementToGroup(text: string, testMode: boolean): 
 
 /** The gateway that can post into the group, if group posting is set up. */
 function groupGateway() {
-  return activeGateway() ?? (env.fonnteToken ? gatewayFromEnv() : null);
+  return activeGateway() ?? liveGatewayFromEnv();
 }
 
 /** True when approved announcements go into the group by themselves (no manual forward). */

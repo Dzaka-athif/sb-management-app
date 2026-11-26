@@ -1,9 +1,10 @@
 import "server-only";
+import crypto from "node:crypto";
 import { env } from "../env";
 import { addWaLog, lastIncomingAt } from "../db/store";
 import { fillTemplate, TEMPLATE_LINKS, TEMPLATE_TEXT, templateLink, type TemplateName } from "../messages";
 import { fillPiketTemplate, PIKET_TEMPLATES, type PiketTemplateName } from "../piket/templates";
-import { activeGateway, rememberChoices, type Gateway, type GatewayChoice } from "../gateway";
+import { activeGateway, gatewayFor, rememberChoices, type Gateway, type GatewayChoice } from "../gateway";
 import { choicesFooter, renderPayload } from "../gateway/render";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
@@ -17,13 +18,46 @@ export interface SendResult {
 }
 
 /**
- * v2: inside `runWithGateway` (spec §16) the same payloads go out through the
- * third-party gateway as plain text; buttons and lists become numbered options.
+ * v2 (spec §16): messages for numbers Meta can't reach (+62), replies to
+ * people who wrote to the gateway number, and everything inside a forced
+ * `runWithGateway` go out through the third-party gateway as plain text;
+ * buttons and lists become numbered options.
  */
 async function postViaGateway(gw: Gateway, payload: Record<string, unknown>): Promise<SendResult> {
+  const to = String(payload.to ?? "");
+  // An image kept by `uploadMedia` (proof screenshots for the admin): send the file itself first.
+  const imageId = imageIdOf(payload);
+  const file = imageId?.startsWith("gwfile:") ? heldFiles.get(imageId) : undefined;
+  if (file && gw.sendFile) {
+    const caption = payload.type === "image" ? ((payload.image as { caption?: string } | undefined)?.caption ?? "") : "";
+    const r = await gw.sendFile(to, file, caption || undefined);
+    if (payload.type === "image") return { ok: r.ok, id: r.id, error: r.error };
+    if (!r.ok) console.error(`[gateway] image to ${to} failed: ${r.error}`);
+  }
   const rendered = renderPayload(payload);
   if (!rendered) return { ok: true };
-  return gatewaySend(gw, String(payload.to ?? ""), rendered.text, rendered.choices);
+  return gatewaySend(gw, to, rendered.text, rendered.choices);
+}
+
+function imageIdOf(payload: Record<string, unknown>): string | undefined {
+  if (payload.type === "image") return (payload.image as { id?: string } | undefined)?.id;
+  const header = (payload.interactive as { header?: { type?: string; image?: { id?: string } } } | undefined)?.header;
+  return header?.type === "image" ? header.image?.id : undefined;
+}
+
+/**
+ * Files `uploadMedia` holds for gateway sends ("gwfile:<uuid>"). They only live
+ * for the request that uploads and sends them, so a short expiry is plenty.
+ */
+const heldFiles = new Map<string, { bytes: Uint8Array; mime: string; at: number }>();
+const HELD_MS = 10 * 60 * 1000;
+
+function holdFile(bytes: Uint8Array, mime: string): string {
+  const now = Date.now();
+  for (const [k, v] of heldFiles) if (now - v.at > HELD_MS) heldFiles.delete(k);
+  const id = `gwfile:${crypto.randomUUID()}`;
+  heldFiles.set(id, { bytes, mime, at: now });
+  return id;
 }
 
 async function gatewaySend(gw: Gateway, to: string, text: string, choices: GatewayChoice[]): Promise<SendResult> {
@@ -33,7 +67,7 @@ async function gatewaySend(gw: Gateway, to: string, text: string, choices: Gatew
 }
 
 async function post(payload: Record<string, unknown>): Promise<SendResult> {
-  const gw = activeGateway();
+  const gw = gatewayFor(String(payload.to ?? ""));
   if (gw) return postViaGateway(gw, payload);
   if (!env.waEnabled) {
     console.log("[whatsapp:demo] would send", JSON.stringify(payload));
@@ -61,7 +95,7 @@ async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
       jenis,
       isi,
       status: r.ok ? "ok" : "error",
-      catatan: r.error ?? (activeGateway() ? `via ${activeGateway()!.name}` : ""),
+      catatan: r.error ?? (gatewayFor(to) ? `via ${gatewayFor(to)!.name}` : ""),
     });
   } catch (err) {
     console.error("failed to log outgoing WA message", err);
@@ -134,7 +168,7 @@ async function sendTemplateViaGateway(gw: Gateway, to: string, t: TemplateFallba
 
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
-  const gw = activeGateway();
+  const gw = gatewayFor(to);
   if (gw) return sendTemplateViaGateway(gw, to, t);
   const send =(params: string[], withButton: boolean) => {
     const components: Record<string, unknown>[] = [];
@@ -185,7 +219,7 @@ const WINDOW_MS = (24 * 60 - 15) * 60 * 1000;
  */
 export async function insideWindow(to: string): Promise<boolean> {
   // A gateway has no 24-hour window: free-form messages always go through.
-  if (activeGateway()) return true;
+  if (gatewayFor(to)) return true;
   try {
     const at = await lastIncomingAt(to);
     return !!at && Date.now() - Date.parse(at) < WINDOW_MS;
@@ -314,12 +348,16 @@ export async function sendLinkButton(to: string, body: string, link: { text: str
 }
 
 /** Upload bytes to WhatsApp and return a media id usable for sending (keeps blobs private). */
-export async function uploadMedia(bytes: Uint8Array, mime: string): Promise<string | null> {
-  if (activeGateway()) {
-    // TODO(v2): Fonnte sends files by public URL only (paid packages). Until proof images get a
-    // short-lived public link, the admin gets the text and opens the proof on the website.
-    console.log(`[gateway] skipping media upload (${bytes.byteLength} bytes, ${mime})`);
-    return null;
+export async function uploadMedia(bytes: Uint8Array, mime: string, forRecipients: string[] = []): Promise<string | null> {
+  // Recipients on a gateway get the file sent directly (Kirimi uploads bytes); Fonnte can't, so they get the link instead.
+  const gateways = forRecipients.length ? forRecipients.map((to) => gatewayFor(to)) : [activeGateway()];
+  if (gateways.some(Boolean)) {
+    if (gateways.every((g) => g?.sendFile)) return holdFile(bytes, mime);
+    if (gateways.every(Boolean)) {
+      console.log(`[gateway] no file sending on this gateway (${bytes.byteLength} bytes, ${mime})`);
+      return null;
+    }
+    // TODO(v2): mixed recipients (some Meta, some gateway); Meta gets the upload, the gateway side a note.
   }
   if (!env.waEnabled) {
     console.log(`[whatsapp:demo] would upload ${bytes.byteLength} bytes (${mime})`);
@@ -377,7 +415,8 @@ export async function downloadMedia(mediaId: string): Promise<{ bytes: Uint8Arra
 
 /** Mark an incoming message as read (blue ticks). Best effort. */
 export async function markRead(messageId: string): Promise<void> {
-  if (!env.waEnabled || !messageId || activeGateway()) return;
+  // Gateway messages carry their own ids ("kirimi:…", "fonnte:…"); Meta only knows wamid ids.
+  if (!env.waEnabled || !messageId || activeGateway() || !messageId.startsWith("wamid.")) return;
   try {
     await post({ status: "read", message_id: messageId });
   } catch {

@@ -4,29 +4,84 @@ import { clearBotSession, getBotSession, setBotSession } from "../db/store";
 import { env } from "../env";
 import { createDemoGateway } from "./demo";
 import { createFonnteGateway } from "./fonnte";
+import { createKirimiGateway } from "./kirimi";
 import type { Gateway, GatewayChoice } from "./types";
 
 export type { Gateway, GatewayChoice, GatewayIncoming } from "./types";
 
-/** The configured gateway: Fonnte when FONNTE_TOKEN is set, otherwise the demo outbox. */
+/** The configured live gateway (Kirimi first, then Fonnte), or null when none is set up. */
+export function liveGatewayFromEnv(): Gateway | null {
+  if (env.kirimiEnabled) {
+    return createKirimiGateway({ userCode: env.kirimiUserCode, secret: env.kirimiSecret, deviceId: env.kirimiDeviceId });
+  }
+  if (env.fonnteToken) return createFonnteGateway(env.fonnteToken);
+  return null;
+}
+
+/** The configured gateway, or the demo outbox when none is set up. */
 export function gatewayFromEnv(): Gateway {
-  return env.fonnteToken ? createFonnteGateway(env.fonnteToken) : createDemoGateway();
+  return liveGatewayFromEnv() ?? createDemoGateway();
 }
 
 /**
- * Which transport the current request uses. v1 code paths never set it, so
- * `whatsapp/client.ts` keeps talking to Meta; the v2 webhook, cron runs with
- * `?via=gateway` and the v2 console wrap their work in `runWithGateway`, and
- * every send inside goes through the gateway instead.
+ * Which transport the current request uses. The v2 console and cron runs with
+ * `?via=gateway` send everything through the gateway (`runWithGateway`).
+ * A message that arrived through the gateway is answered through it
+ * (`onlyFor` = the sender), while messages it triggers for other people (an
+ * admin, say) follow the normal routing below.
  */
-const current = new AsyncLocalStorage<Gateway>();
-
-export function runWithGateway<T>(gateway: Gateway, fn: () => Promise<T>): Promise<T> {
-  return current.run(gateway, fn);
+interface GatewayScope {
+  gateway: Gateway;
+  /** Set → only messages to this number use `gateway`. */
+  onlyFor?: string;
 }
 
+const current = new AsyncLocalStorage<GatewayScope>();
+
+export function runWithGateway<T>(gateway: Gateway, fn: () => Promise<T>, opts: { onlyFor?: string } = {}): Promise<T> {
+  return current.run({ gateway, onlyFor: opts.onlyFor }, fn);
+}
+
+/** The gateway forced for every message in this request (console, `?via=gateway` crons), if any. */
 export function activeGateway(): Gateway | undefined {
-  return current.getStore();
+  const scope = current.getStore();
+  return scope && !scope.onlyFor ? scope.gateway : undefined;
+}
+
+/** True when `to` belongs to a country routed through the gateway (GATEWAY_ROUTE_PREFIXES, default 62). */
+export function routedThroughGateway(to: string): boolean {
+  const prefixes = env.gatewayRoutePrefixes;
+  if (prefixes.includes("*")) return true;
+  if (to.endsWith("@g.us")) return true; // Meta can't post into groups at all
+  if (to.endsWith("@lid")) return true; // a hidden number only the gateway knows
+  const digits = to.replace(/\D/g, "");
+  return prefixes.some((p) => p && digits.startsWith(p));
+}
+
+let cachedLive: { key: string; gw: Gateway | null } | null = null;
+function liveGatewayCached(): Gateway | null {
+  const key = `${env.kirimiUserCode}|${env.kirimiDeviceId}|${env.fonnteToken}`;
+  if (!cachedLive || cachedLive.key !== key) cachedLive = { key, gw: liveGatewayFromEnv() };
+  return cachedLive.gw;
+}
+
+/**
+ * The gateway a message to `to` should go through, or undefined for Meta:
+ * 1. a gateway forced for this request;
+ * 2. the sender of a gateway message, answered on the same line;
+ * 3. numbers Meta can't reach (+62 by default) when a live gateway is configured.
+ */
+export function gatewayFor(to: string): Gateway | undefined {
+  const scope = current.getStore();
+  if (scope && !scope.onlyFor) return scope.gateway;
+  if (scope?.onlyFor && sameRecipient(scope.onlyFor, to)) return scope.gateway;
+  if (!routedThroughGateway(to)) return undefined;
+  return liveGatewayCached() ?? undefined;
+}
+
+function sameRecipient(a: string, b: string): boolean {
+  const norm = (s: string) => (s.includes("@") ? s : s.replace(/\D/g, ""));
+  return norm(a) === norm(b);
 }
 
 // ---------- Numbered choices (stand-ins for buttons and lists) ----------

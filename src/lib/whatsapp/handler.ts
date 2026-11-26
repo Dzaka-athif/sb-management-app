@@ -637,7 +637,7 @@ async function createPendingPayment(input: {
   ].filter(Boolean);
 
   let mediaId: string | null = null;
-  if (input.adminImage) mediaId = await uploadMedia(input.adminImage.bytes, input.adminImage.mime);
+  if (input.adminImage) mediaId = await uploadMedia(input.adminImage.bytes, input.adminImage.mime, env.adminPhones);
   if (input.adminImage && !mediaId) lines.push(`Bukti: ${env.publicBaseUrl}/sb-management/admin`);
 
   const buttons = outcome

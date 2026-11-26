@@ -5,7 +5,7 @@
  * buttons or lists: those are turned into numbered text (see `render.ts`).
  */
 
-export type GatewayName = "fonnte" | "demo";
+export type GatewayName = "kirimi" | "fonnte" | "demo";
 
 export interface GatewaySendResult {
   ok: boolean;
@@ -32,6 +32,8 @@ export interface Gateway {
   sendText(to: string, body: string): Promise<GatewaySendResult>;
   /** Send a file by public URL (Fonnte: paid packages only). */
   sendMedia(to: string, url: string, caption?: string): Promise<GatewaySendResult>;
+  /** Send a file from bytes (no public URL needed). Optional: gateways without it get a text note instead. */
+  sendFile?(to: string, file: { bytes: Uint8Array; mime: string; filename?: string }, caption?: string): Promise<GatewaySendResult>;
   status(): Promise<GatewayStatus>;
   listGroups(): Promise<GatewayGroup[]>;
 }

@@ -476,6 +476,12 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 
 **Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
 
+**Kirimi (2026-11-26).** Fonnte only passes incoming photos on its Rp 165.000 plans, so the gateway now also supports **Kirimi** (kirimi.id, Pro plan Rp 99.000/month: "Webhook Media", unlimited messages). When `KIRIMI_USER_CODE`, `KIRIMI_SECRET` and `KIRIMI_DEVICE_ID` are set, Kirimi is the gateway (it wins over Fonnte).
+- `src/lib/gateway/kirimi.ts` sends with `POST https://api.kirimi.id/v1/send-message` (JSON, credentials in the body, `clientMsgId` for retry safety) and files from bytes with `/v1/send-message-file`. So the admin gets the proof screenshot itself, not just a link.
+- Webhook: `POST /api/gateway/kirimi?secret=<GATEWAY_WEBHOOK_SECRET>`, added on the device's Webhook tab with the "Pesan Masuk" (`message`) event. With `KIRIMI_WEBHOOK_KEY` (the device's "Kunci tanda tangan") set, `X-Kirimi-Signature` = HMAC-SHA256 of `<X-Kirimi-Timestamp>.<body>` is checked too. Incoming photos arrive as `mediaUrl` → `gw:<url>`.
+- LID senders: Kirimi sends `senderAlt` with the real number when it can map it; an unmapped `…@lid` is answered as is but matches no renter.
+- **Routing.** `gatewayFor(to)` in `gateway/index.ts` picks the transport per recipient: a forced `runWithGateway` (console, `?via=gateway` crons) → that gateway; the sender of a gateway message → answered on the gateway; otherwise `GATEWAY_ROUTE_PREFIXES` decides: empty/`-` = Meta for everyone (default, for testing on v2), `*` = everyone through the gateway (the switch-over), or country codes such as `62`.
+
 **Not done yet / to verify with a real Fonnte device:**
 - Proof images to the admin: Fonnte sends files by public URL only. For now the admin gets the text and the website link (`uploadMedia` returns null under a gateway).
 - Webhook details Fonnte doesn't document:

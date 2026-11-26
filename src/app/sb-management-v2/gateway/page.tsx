@@ -36,17 +36,27 @@ async function Console() {
   await requireAdmin();
   const gw = gatewayFromEnv();
   const [status, outbox] = await Promise.all([gw.status(), readOutbox()]);
-  const webhook = `${env.publicBaseUrl}/api/gateway/fonnte${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
+  const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
+  const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
+  const prefixes = env.gatewayRoutePrefixes;
+  const routing = !gw.live
+    ? "Semua lewat Meta (belum ada gateway)"
+    : prefixes.includes("*")
+      ? `Semua nomor lewat ${gwLabel}`
+      : prefixes.length
+        ? `Nomor +${prefixes.join(", +")} lewat ${gwLabel}, lainnya lewat Meta`
+        : `Semua lewat Meta; ${gwLabel} hanya membalas yang menulis ke nomornya`;
 
   return (
     <div className="space-y-8">
       <Panel className="overflow-hidden">
         <ul className="divide-y divide-line">
-          <Row label="Gateway" value={gw.live ? "Fonnte (aktif)" : "Demo (FONNTE_TOKEN belum diisi)"} />
+          <Row label="Gateway" value={gw.live ? `${gwLabel} (aktif)` : "Demo (KIRIMI_* atau FONNTE_TOKEN belum diisi)"} />
           <Row label="Status" value={status.detail} ok={status.connected} />
-          <Row label="Webhook untuk Fonnte" value={gw.live && !env.gatewayWebhookSecret ? `${webhook} (isi GATEWAY_WEBHOOK_SECRET dulu)` : webhook} ok={!gw.live || !!env.gatewayWebhookSecret} />
+          <Row label={`Webhook untuk ${gw.live ? gwLabel : "gateway"}`} value={gw.live && !env.gatewayWebhookSecret ? `${webhook} (isi GATEWAY_WEBHOOK_SECRET dulu)` : webhook} ok={!gw.live || !!env.gatewayWebhookSecret} />
           <Row label="Grup pengumuman piket" value={env.piketGroupId || "Belum diatur (PIKET_GROUP_ID); pengumuman tetap diteruskan manual"} />
-          <Row label="Versi utama (/sb-management)" value={env.waEnabled ? "Tetap lewat Meta Cloud API" : "Meta Cloud API dalam mode demo"} />
+          <Row label="Rute pesan keluar" value={routing} />
+          <Row label="Meta Cloud API" value={env.waEnabled ? "Aktif" : "Mode demo"} />
         </ul>
       </Panel>
 
@@ -101,7 +111,7 @@ async function Console() {
         )}
       </section>
 
-      <FormCard title="Tes kirim" description={gw.live ? "Mengirim pesan sungguhan lewat Fonnte." : "Mode demo: pesan hanya masuk outbox."}>
+      <FormCard title="Tes kirim" description={gw.live ? `Mengirim pesan sungguhan lewat ${gwLabel}.` : "Mode demo: pesan hanya masuk outbox."}>
         <ActionForm action={testSendAction} submitLabel="Kirim" pendingLabel="Mengirim…" layout="footer">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
@@ -131,7 +141,7 @@ async function Console() {
             submitLabel="Jalankan pengingat"
             pendingLabel="Menjalankan…"
             variant="secondary"
-            confirmText={gw.live ? "Kirim pengingat sungguhan lewat Fonnte?" : undefined}
+            confirmText={gw.live ? `Kirim pengingat sungguhan lewat ${gwLabel}?` : undefined}
           />
         </div>
       </Panel>

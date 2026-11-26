@@ -1,0 +1,74 @@
+import { after } from "next/server";
+import { invalidateFromRoute } from "@/lib/db/cached";
+import { env } from "@/lib/env";
+import { liveGatewayFromEnv } from "@/lib/gateway";
+import { processGatewayIncoming } from "@/lib/gateway/inbound";
+import { parseKirimiWebhook, verifyKirimiSignature, type KirimiWebhookBody } from "@/lib/gateway/kirimi-parse";
+
+/** Screenshot → AI → Sheet work runs after the response; allow time for it. */
+export const maxDuration = 60;
+
+/**
+ * Kirimi webhook (spec §16). Add it on dash.kirimi.id → Akun WhatsApp → Detail
+ * → Webhook → Tambah URL, with the "Pesan Masuk" (message) event:
+ *   https://<site>/api/gateway/kirimi?secret=<GATEWAY_WEBHOOK_SECRET>
+ * Kirimi also signs each delivery (X-Kirimi-Signature); with KIRIMI_WEBHOOK_KEY
+ * set, unsigned or wrongly signed posts are refused too.
+ */
+function urlSecretOk(request: Request): boolean {
+  const secret = env.gatewayWebhookSecret;
+  // Without a secret only local demo data may be touched; with the real Sheet a forged post could record payments.
+  if (!secret) return env.demoMode && !env.kirimiEnabled;
+  return new URL(request.url).searchParams.get("secret") === secret;
+}
+
+export async function GET(request: Request) {
+  if (!urlSecretOk(request)) return new Response("Forbidden", { status: 403 });
+  return Response.json({ ok: true, gateway: env.kirimiEnabled ? "kirimi" : "not configured" });
+}
+
+export async function POST(request: Request) {
+  if (!urlSecretOk(request)) return new Response("Forbidden", { status: 403 });
+
+  const raw = await request.text();
+  if (env.kirimiWebhookKey) {
+    const ok = verifyKirimiSignature(
+      raw,
+      request.headers.get("x-kirimi-timestamp"),
+      request.headers.get("x-kirimi-signature"),
+      env.kirimiWebhookKey,
+    );
+    if (!ok) {
+      console.warn("[gateway:kirimi] bad signature", request.headers.get("x-kirimi-event"));
+      return new Response("Bad signature", { status: 401 });
+    }
+  }
+
+  let body: KirimiWebhookBody;
+  try {
+    body = JSON.parse(raw) as KirimiWebhookBody;
+  } catch {
+    // Kirimi's "test" when a URL is added may not be a message; answer 200 so the URL can be saved.
+    return Response.json({ ok: true, ignored: "not json" });
+  }
+
+  const event = parseKirimiWebhook(body, request.headers.get("x-kirimi-event"));
+  if (event.kind === "device") {
+    // TODO(v2): alert the admin when the number disconnects or is logged out.
+    console.warn(`[gateway:kirimi] ${event.event}${event.status ? ` ${event.status}` : ""}${event.detail ? ` (${event.detail})` : ""}`);
+    return Response.json({ ok: true });
+  }
+  if (event.kind === "ignored") return Response.json({ ok: true, ignored: event.reason });
+
+  const gateway = liveGatewayFromEnv();
+  if (!gateway || gateway.name !== "kirimi") {
+    console.error("[gateway:kirimi] message received but Kirimi isn't configured (KIRIMI_USER_CODE / KIRIMI_SECRET / KIRIMI_DEVICE_ID)");
+    return Response.json({ ok: true, ignored: "kirimi not configured" });
+  }
+
+  after(async () => {
+    await processGatewayIncoming(gateway, event.message);
+    invalidateFromRoute();
+  });
+  return Response.json({ ok: true });
+}

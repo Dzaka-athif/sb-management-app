@@ -38,7 +38,9 @@ export async function processGatewayIncoming(gateway: Gateway, m: GatewayIncomin
   }).catch((err) => console.error("gateway: failed to log incoming", err));
 
   try {
-    await runWithGateway(gateway, () => handleIncoming(msg));
+    // A live gateway answers the sender on the same number; messages for others (admins) follow the
+    // normal routing (+62 → gateway, the rest → Meta). The demo gateway keeps everything in its outbox.
+    await runWithGateway(gateway, () => handleIncoming(msg), gateway.live ? { onlyFor: m.from } : {});
     return "handled";
   } catch (err) {
     console.error("gateway: failed to process message", m.id, err);
