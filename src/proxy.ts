@@ -18,5 +18,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/sb-management/admin/:path*", "/sb-management-v2/gateway/:path*", "/sb-management-v2/gateway", "/announcements/:path*", "/announcements"],
+  matcher: ["/sb-management/admin/:path*", "/announcements/:path*", "/announcements"],
 };

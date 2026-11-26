@@ -5,7 +5,9 @@ import type { ActionState } from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/auth";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { env } from "@/lib/env";
-import { gatewayFromEnv, runWithGateway } from "@/lib/gateway";
+import { gatewayFromEnv, liveGatewayFromEnv, runWithGateway } from "@/lib/gateway";
+import { NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
+import { addWaLog, getBotSession, readSnapshot, setBotSession } from "@/lib/db/store";
 import { clearOutbox, createDemoGateway } from "@/lib/gateway/demo";
 import { processGatewayIncoming } from "@/lib/gateway/inbound";
 import { normalizePhone } from "@/lib/phone";
@@ -18,7 +20,7 @@ const errText = (err: unknown) => (err instanceof Error ? err.message : String(e
 /**
  * Pretend a WhatsApp message arrived through the gateway. Always uses the
  * demo gateway, so the bot's replies land in the outbox below and nothing is
- * really sent, even when Fonnte is configured.
+ * really sent, even when a live gateway is configured.
  */
 export async function simulateIncomingAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -50,7 +52,7 @@ export async function testSendAction(_prev: ActionState, form: FormData): Promis
   await requireAdmin();
   const raw = String(form.get("to") ?? "").trim();
   const to = raw.endsWith("@g.us") ? raw : normalizePhone(raw);
-  const text = String(form.get("text") ?? "").trim() || "Tes dari Rumah Sabilillah v2.";
+  const text = String(form.get("text") ?? "").trim() || "Tes dari Rumah Sabilillah.";
   if (!to) return fail("Isi nomor tujuan atau id grup.");
   const gw = gatewayFromEnv();
   const r = await gw.sendText(to, text);
@@ -63,7 +65,7 @@ export async function listGroupsAction(): Promise<ActionState> {
   await requireAdmin();
   try {
     const groups = await gatewayFromEnv().listGroups();
-    if (!groups.length) return done("Tidak ada grup. (Fonnte: jalankan sekali 'fetch-group' di dashboard Fonnte dulu.)");
+    if (!groups.length) return done("Tidak ada grup lewat API. (Kirimi: lihat id grup di tab Grup perangkat di dashboard Kirimi.)");
     return done(groups.map((g) => `${g.name}: ${g.id}`).join("\n"));
   } catch (err) {
     return fail(errText(err));
@@ -76,7 +78,7 @@ export async function runRemindersViaGatewayAction(): Promise<ActionState> {
   try {
     const gw = gatewayFromEnv();
     // A demo gateway would mark today's reminders as sent without sending them, so the real ones would be skipped.
-    if (!gw.live && !env.demoMode) return fail("FONNTE_TOKEN belum diisi. Dengan data asli, pengingat lewat gateway demo akan menandai pengingat hari ini terkirim padahal tidak.");
+    if (!gw.live && !env.demoMode) return fail("Gateway belum diatur (KIRIMI_* / FONNTE_TOKEN). Dengan data asli, pengingat lewat gateway demo akan menandai pengingat hari ini terkirim padahal tidak.");
     const r = await runWithGateway(gw, () => runReminderJob({}));
     invalidateFromAction();
     refresh();
@@ -93,4 +95,46 @@ export async function clearOutboxAction(): Promise<ActionState> {
   await clearOutbox();
   refresh();
   return done("Outbox dikosongkan.");
+}
+
+const NEW_NUMBER_SENT_KEY = "broadcast#nomor-baru-2026-11";
+
+/**
+ * Tell active renters, renters with old debt and admins about the new bot
+ * number, in their language. Kirimi paces the messages (30–60 s apart), so
+ * this returns as soon as the broadcasts are queued. Runs once.
+ */
+export async function sendNewNumberBroadcastAction(): Promise<ActionState> {
+  await requireAdmin();
+  const gw = liveGatewayFromEnv();
+  if (!gw?.broadcast) return fail("Butuh gateway Kirimi (KIRIMI_* di Vercel) untuk broadcast.");
+  const already = await getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null);
+  if (already) return fail(`Sudah dikirim (${already.at}). Tidak dikirim ulang.`);
+
+  const snap = await readSnapshot();
+  const list = newNumberRecipients(snap.renters, snap.payments, env.adminContacts);
+  const lines: string[] = [];
+  let failed = 0;
+  for (const group of ["admin", "id", "en"] as const) {
+    const people = list.filter((r) => r.group === group);
+    if (!people.length) continue;
+    const r = await gw.broadcast(people.map((p) => p.phone), NEW_NUMBER_TEXT[group], `nomor-baru-${group}`);
+    if (!r.ok) failed++;
+    lines.push(`${group === "admin" ? "Admin" : group === "id" ? "Bahasa Indonesia" : "English"}: ${people.length} orang, ${r.ok ? "dijadwalkan" : `gagal (${r.error})`}`);
+    for (const p of people) {
+      await addWaLog({
+        wa_message_id: r.id ? `${r.id}:${p.phone}` : "",
+        arah: "keluar",
+        no_wa: p.phone,
+        jenis: "broadcast:nomor_baru",
+        isi: NEW_NUMBER_TEXT[group],
+        status: r.ok ? "ok" : "error",
+        catatan: r.ok ? `via ${gw.name} broadcast` : (r.error ?? "gagal"),
+      }).catch(() => {});
+    }
+  }
+  if (failed === 0) await setBotSession(NEW_NUMBER_SENT_KEY, { at: new Date().toISOString() }, 60 * 24 * 60).catch(() => {});
+  refresh();
+  const minutes = Math.ceil((list.length * 45) / 60);
+  return (failed ? fail : done)([...lines, failed ? "" : `Kirimi mengirim satu per satu (jeda 30–60 detik), selesai sekitar ${minutes} menit lagi.`].filter(Boolean).join("\n"));
 }

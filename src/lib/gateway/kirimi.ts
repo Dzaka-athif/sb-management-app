@@ -83,6 +83,23 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
     sendText: (to, body) => send(to, body),
     sendMedia: (to, url, caption) => send(to, caption ?? "", url),
     sendFile,
+    async broadcast(numbers, message, label): Promise<GatewaySendResult> {
+      try {
+        // Random 30–60 s gaps: a burst from a freshly linked number is the usual trigger for WhatsApp limits.
+        const d = await call("/v1/broadcast-message", {
+          device_id: cfg.deviceId,
+          label: label.slice(0, 100),
+          numbers: numbers.map(kirimiReceiver),
+          message,
+          delayMin: 30,
+          delayMax: 60,
+        });
+        if (d.success !== true) return { ok: false, error: d.message || "Kirimi error" };
+        return { ok: true, id: String(d.data?.broadcast_id ?? d.data?.id ?? "") || undefined };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    },
     async status(): Promise<GatewayStatus> {
       try {
         const d = await call("/v1/device-status", { device_id: cfg.deviceId });

@@ -454,7 +454,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 
 **Why.** Meta refuses to deliver this business's messages to Indonesian (+62) numbers (error 130497: its cross-country anti-scam limit for businesses outside Indonesia). Several renters only have +62 numbers. The Groups API doesn't help either: it needs an Official Business Account, people can only join by invite link, and the block would likely still apply. v2 therefore tries an unofficial gateway, **Fonnte** (fonnte.com). It connects a normal WhatsApp number by QR code, so any country and real groups work. The risk: WhatsApp can ban the number, and no template approvals are involved.
 
-**Side by side.** `/sb-management` keeps using Meta, unchanged. `/sb-management-v2` shows the same data (same Sheet) with the bot on the gateway. The landing page has a button for it. Nothing in v1 changes unless the v2 env vars are set.
+**Main path since 2026-11-26.** The trial site `/sb-management-v2` is gone (its URLs redirect). With Kirimi configured, every number goes through Kirimi (`GATEWAY_ROUTE_PREFIXES` defaults to `*`); Meta is only used if no gateway is set up or the variable is `-`. The console moved to **Admin → WhatsApp** (`/sb-management/admin/whatsapp`), which also holds the one-off "Pengumuman nomor baru" broadcast (`src/lib/broadcast.ts`: active renters, renters with old debt, admins; Indonesian or English per renter; sent once through Kirimi's paced broadcast).
 
 **How it works.**
 - `src/lib/gateway/` defines the gateway interface plus a Fonnte implementation and a demo implementation.
@@ -472,7 +472,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
   - Group messages are logged and ignored.
 - **Cron.** `/api/cron/reminders?via=gateway` and `/api/cron/piket?via=gateway` run the same jobs through the gateway. They are **not** in `vercel.json`. Switch one transport off before scheduling the other, or renters get reminded twice. Reminders are deduplicated per renter per day either way.
 - **Piket group.** When `PIKET_GROUP_ID` (`…@g.us`) is set and a gateway is available, an approved announcement is posted straight into the group, and the "teruskan ke grup" reminders disappear. In test mode it goes to `ADMIN_PHONES` instead. This works from v1 approvals too once `FONNTE_TOKEN` is set.
-- **Console.** `/sb-management-v2/gateway` (admin) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send, a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
+- **Console.** Admin → WhatsApp (was `/sb-management-v2/gateway`) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send, a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
 
 **Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
 

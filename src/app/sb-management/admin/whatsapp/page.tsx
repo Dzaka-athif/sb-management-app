@@ -7,14 +7,16 @@ import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { gatewayFromEnv } from "@/lib/gateway";
 import { readOutbox } from "@/lib/gateway/demo";
-import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, simulateIncomingAction, testSendAction } from "./actions";
+import { NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
+import { readSnapshot } from "@/lib/db/store";
+import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
-export const metadata = { title: "Konsol gateway" };
+export const metadata = { title: "WhatsApp" };
 
 export default function GatewayConsolePage() {
   return (
     <>
-      <PageTitle sub="Bot WhatsApp v2 lewat gateway pihak ketiga. Bisa dicoba tanpa nomor: pakai simulator di bawah.">Konsol gateway</PageTitle>
+      <PageTitle sub="Nomor bot, status gateway, tes kirim dan pengumuman.">WhatsApp</PageTitle>
       <Suspense fallback={<Skeleton rows={6} />}>
         <Console />
       </Suspense>
@@ -35,7 +37,9 @@ async function Console() {
   await connection();
   await requireAdmin();
   const gw = gatewayFromEnv();
-  const [status, outbox] = await Promise.all([gw.status(), readOutbox()]);
+  const [status, outbox, snap] = await Promise.all([gw.status(), readOutbox(), readSnapshot()]);
+  const recipients = newNumberRecipients(snap.renters, snap.payments, env.adminContacts);
+  const groupLabel = { admin: "Admin", id: "Indonesia", en: "English" } as const;
   const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
   const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
   const prefixes = env.gatewayRoutePrefixes;
@@ -59,6 +63,34 @@ async function Console() {
           <Row label="Meta Cloud API" value={env.waEnabled ? "Aktif" : "Mode demo"} />
         </ul>
       </Panel>
+
+      <FormCard
+        title="Pengumuman nomor baru"
+        description={`Ke ${recipients.length} orang: penyewa aktif, yang masih punya tunggakan lama, dan admin. Lewat broadcast Kirimi, jeda 30–60 detik per pesan. Hanya bisa dikirim sekali.`}
+      >
+        <div className="space-y-4">
+          {(["id", "en", "admin"] as const).map((g) => (
+            <div key={g}>
+              <p className="text-sm font-semibold">
+                {groupLabel[g]} ({recipients.filter((r) => r.group === g).length})
+              </p>
+              <p className="mt-1 text-[0.95rem] whitespace-pre-wrap text-ink-2">{NEW_NUMBER_TEXT[g]}</p>
+              <p className="mt-1 text-sm text-muted">
+                {recipients
+                  .filter((r) => r.group === g)
+                  .map((r) => `${r.name} (${r.reason})`)
+                  .join(", ") || "—"}
+              </p>
+            </div>
+          ))}
+          <ActionForm
+            action={sendNewNumberBroadcastAction}
+            submitLabel={`Kirim ke ${recipients.length} orang`}
+            pendingLabel="Menjadwalkan…"
+            confirmText={`Kirim pengumuman nomor baru ke ${recipients.length} orang lewat ${gwLabel}?`}
+          />
+        </div>
+      </FormCard>
 
       <FormCard
         title="Simulator pesan masuk"
@@ -120,7 +152,7 @@ async function Console() {
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Pesan</span>
-              <input name="text" placeholder="Tes dari Rumah Sabilillah v2." className={inputCls} />
+              <input name="text" placeholder="Tes dari Rumah Sabilillah." className={inputCls} />
             </label>
           </div>
         </ActionForm>

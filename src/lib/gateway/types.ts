@@ -34,6 +34,8 @@ export interface Gateway {
   sendMedia(to: string, url: string, caption?: string): Promise<GatewaySendResult>;
   /** Send a file from bytes (no public URL needed). Optional: gateways without it get a text note instead. */
   sendFile?(to: string, file: { bytes: Uint8Array; mime: string; filename?: string }, caption?: string): Promise<GatewaySendResult>;
+  /** Send one text to many numbers, paced by the gateway itself (Kirimi: 30–60 s apart). Optional. */
+  broadcast?(numbers: string[], message: string, label: string): Promise<GatewaySendResult>;
   status(): Promise<GatewayStatus>;
   listGroups(): Promise<GatewayGroup[]>;
 }

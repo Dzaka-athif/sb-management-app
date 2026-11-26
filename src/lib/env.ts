@@ -59,14 +59,14 @@ export const env = {
     return !!(this.kirimiUserCode && this.kirimiSecret && this.kirimiDeviceId);
   },
   /**
-   * Which numbers the main site sends through the gateway instead of Meta once
-   * a live gateway (Kirimi / Fonnte) is configured. "*" = everyone (the
-   * switch-over); country codes ("62") = only those numbers; empty or "-" =
-   * nobody, the default while testing on /sb-management-v2. People who write
-   * to the gateway number are always answered through it.
+   * Which numbers go through the gateway instead of Meta once a live gateway
+   * (Kirimi / Fonnte) is configured. Default "*" = everyone (Kirimi is the
+   * main bot number since 2026-11-26); country codes ("62") = only those
+   * numbers; "-" = nobody (back to Meta). People who write to the gateway
+   * number are always answered through it.
    */
   get gatewayRoutePrefixes(): string[] {
-    const raw = process.env.GATEWAY_ROUTE_PREFIXES?.trim() || "-";
+    const raw = process.env.GATEWAY_ROUTE_PREFIXES?.trim() || "*";
     if (raw === "-") return [];
     return raw.split(",").map((p) => p.replace(/[^\d*]/g, "")).filter(Boolean);
   },

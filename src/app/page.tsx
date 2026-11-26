@@ -50,21 +50,6 @@ export default function HomePage() {
         </Link>
       </div>
 
-      <section className="mt-8 border-t border-line pt-5" aria-labelledby="uji-coba">
-        <h2 id="uji-coba" className="font-semibold text-muted">
-          Uji coba
-        </h2>
-        <Link
-          href="/sb-management-v2"
-          className="group -mx-3 mt-1 flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-2.5 transition-colors hover:bg-slip"
-        >
-          <span className="min-w-0">
-            <span className="font-semibold text-ink group-hover:text-sampul">Rumah Sabilillah v2</span>
-            <span className="block text-muted">Bot WhatsApp lewat gateway lain. Datanya sama dengan versi utama.</span>
-          </span>
-          <Chevron className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-sampul motion-reduce:transition-none" />
-        </Link>
-      </section>
     </div>
   );
 }
