@@ -93,3 +93,14 @@ describe("verifyKirimiSignature", () => {
     expect(verifyKirimiSignature(body, null, sig, key)).toBe(false);
   });
 });
+
+describe("kirimiSignatureMatch variants", () => {
+  const key = "k";
+  const body = '{"event":"test"}';
+  const mac = (input: string) => crypto.createHmac("sha256", key).update(input);
+  it("accepts base64 and body-only signatures", () => {
+    expect(verifyKirimiSignature(body, "1", mac(`1.${body}`).digest("base64"), key)).toBe(true);
+    expect(verifyKirimiSignature(body, null, mac(body).digest("hex"), key)).toBe(true);
+    expect(verifyKirimiSignature(body, "1", `v1=${mac(`1.${body}`).digest("hex").toUpperCase()}`, key)).toBe(true);
+  });
+});

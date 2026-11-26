@@ -39,7 +39,14 @@ export async function POST(request: Request) {
       env.kirimiWebhookKey,
     );
     if (!ok) {
-      console.warn("[gateway:kirimi] bad signature", request.headers.get("x-kirimi-event"));
+      // Shapes only, never the values: enough to see how Kirimi signs.
+      const sig = request.headers.get("x-kirimi-signature");
+      const kirimiHeaders = [...request.headers.keys()].filter((k) => k.startsWith("x-kirimi") || k.includes("signature"));
+      console.warn(
+        `[gateway:kirimi] bad signature: event=${request.headers.get("x-kirimi-event") ?? "-"} headers=${kirimiHeaders.join(",") || "none"} ` +
+          `sig=${sig ? `${sig.length} chars, starts ${JSON.stringify(sig.slice(0, 7))}` : "missing"} ` +
+          `ts=${request.headers.get("x-kirimi-timestamp") ?? "missing"} body=${raw.length} chars key=${env.kirimiWebhookKey.length} chars`,
+      );
       return new Response("Bad signature", { status: 401 });
     }
   }

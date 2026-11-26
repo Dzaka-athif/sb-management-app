@@ -122,15 +122,30 @@ export function parseKirimiWebhook(body: KirimiWebhookBody | null | undefined, h
 
 /**
  * Kirimi signs each delivery: HMAC-SHA256 of "<X-Kirimi-Timestamp>.<raw body>"
- * with the device's signing key, sent in X-Kirimi-Signature. Accepts a bare
- * hex digest or one prefixed "sha256=".
+ * with the device's signing key, sent in X-Kirimi-Signature. The exact
+ * encoding isn't documented, so accept hex or base64, with or without a
+ * "sha256=" / "v1=" prefix, and the body alone as a fallback.
  */
 export function verifyKirimiSignature(rawBody: string, timestamp: string | null, signature: string | null, key: string): boolean {
-  if (!key || !timestamp || !signature) return false;
-  const expected = crypto.createHmac("sha256", key).update(`${timestamp}.${rawBody}`).digest("hex");
-  const given = signature.trim().replace(/^sha256=/i, "").toLowerCase();
-  if (given.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  return kirimiSignatureMatch(rawBody, timestamp, signature, key) !== null;
+}
+
+/** Which signing variant matched (for logs), or null. */
+export function kirimiSignatureMatch(rawBody: string, timestamp: string | null, signature: string | null, key: string): string | null {
+  if (!key || !signature) return null;
+  const given = signature.trim().replace(/^(sha256|v1)=/i, "");
+  const inputs: [string, string][] = [];
+  if (timestamp) inputs.push(["ts.body", `${timestamp}.${rawBody}`]);
+  inputs.push(["body", rawBody]);
+  for (const [label, input] of inputs) {
+    const mac = crypto.createHmac("sha256", key).update(input).digest();
+    for (const [enc, value] of [["hex", mac.toString("hex")], ["base64", mac.toString("base64")]] as const) {
+      const a = Buffer.from(enc === "hex" ? given.toLowerCase() : given);
+      const b = Buffer.from(value);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) return `${label}/${enc}`;
+    }
+  }
+  return null;
 }
 
 /** Kirimi's `receiver`: digits for a number, group ids and LIDs as they are. */
