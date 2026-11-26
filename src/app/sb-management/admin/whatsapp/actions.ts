@@ -112,7 +112,7 @@ export async function sendNewNumberBroadcastAction(): Promise<ActionState> {
   if (already) return fail(`Sudah dikirim (${already.at}). Tidak dikirim ulang.`);
 
   const snap = await readSnapshot();
-  const list = newNumberRecipients(snap.renters, snap.payments, env.adminContacts);
+  const list = newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts);
   const lines: string[] = [];
   let failed = 0;
   for (const group of ["admin", "id", "en"] as const) {

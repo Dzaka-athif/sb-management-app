@@ -24,7 +24,7 @@ export interface BroadcastRecipient {
   reason: string;
 }
 
-export function newNumberRecipients(renters: Renter[], payments: Payment[], admins: NamedPhone[]): BroadcastRecipient[] {
+export function newNumberRecipients(renters: Renter[], payments: Payment[], admins: NamedPhone[], notify: NamedPhone[] = []): BroadcastRecipient[] {
   const out: BroadcastRecipient[] = [];
   const seen = new Set<string>();
   // Admins first, so an admin who is also a renter gets the admin version once.
@@ -33,6 +33,13 @@ export function newNumberRecipients(renters: Renter[], payments: Payment[], admi
     if (!phone || seen.has(phone)) continue;
     seen.add(phone);
     out.push({ phone, name: a.name || phone, group: "admin", reason: "admin" });
+  }
+  // Payment-notification contacts (Pak Harun, Om Darto) get their alerts from the new number too.
+  for (const n of notify) {
+    const phone = normalizePhone(n.phone);
+    if (!phone || seen.has(phone)) continue;
+    seen.add(phone);
+    out.push({ phone, name: n.name || phone, group: "admin", reason: "notifikasi bayar" });
   }
   for (const r of renters) {
     const phone = normalizePhone(r.no_wa);

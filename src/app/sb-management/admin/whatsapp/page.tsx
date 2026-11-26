@@ -38,7 +38,7 @@ async function Console() {
   await requireAdmin();
   const gw = gatewayFromEnv();
   const [status, outbox, snap] = await Promise.all([gw.status(), readOutbox(), readSnapshot()]);
-  const recipients = newNumberRecipients(snap.renters, snap.payments, env.adminContacts);
+  const recipients = newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts);
   const groupLabel = { admin: "Admin", id: "Indonesia", en: "English" } as const;
   const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
   const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
@@ -66,7 +66,7 @@ async function Console() {
 
       <FormCard
         title="Pengumuman nomor baru"
-        description={`Ke ${recipients.length} orang: penyewa aktif, yang masih punya tunggakan lama, dan admin. Lewat broadcast Kirimi, jeda 30–60 detik per pesan. Hanya bisa dikirim sekali.`}
+        description={`Ke ${recipients.length} orang: penyewa aktif, yang masih punya tunggakan lama, admin dan penerima notifikasi bayar. Lewat broadcast Kirimi, jeda 30–60 detik per pesan. Hanya bisa dikirim sekali.`}
       >
         <div className="space-y-4">
           {(["id", "en", "admin"] as const).map((g) => (

@@ -30,3 +30,16 @@ describe("newNumberRecipients", () => {
     expect(list[0].group).toBe("admin");
   });
 });
+
+describe("newNumberRecipients with notify contacts", () => {
+  it("adds payment-notification contacts to the admin group, once", () => {
+    const list = newNumberRecipients([], [], [{ phone: "61400000001", name: "Athif" }], [
+      { phone: "61400000021", name: "Pak Harun" },
+      { phone: "61400000001", name: "Athif" },
+    ]);
+    expect(list.map((r) => [r.name, r.group, r.reason])).toEqual([
+      ["Athif", "admin", "admin"],
+      ["Pak Harun", "admin", "notifikasi bayar"],
+    ]);
+  });
+});
