@@ -9,6 +9,7 @@ import { gatewayFromEnv } from "@/lib/gateway";
 import { readOutbox } from "@/lib/gateway/demo";
 import { NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
 import { readSnapshot } from "@/lib/db/store";
+import { Templates } from "./templates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
 
 export const metadata = { title: "WhatsApp" };
@@ -63,6 +64,10 @@ async function Console() {
           <Row label="Meta Cloud API" value={env.waEnabled ? "Aktif" : "Mode demo"} />
         </ul>
       </Panel>
+
+      <Suspense fallback={<Skeleton rows={3} />}>
+        <Templates />
+      </Suspense>
 
       <FormCard
         title="Pengumuman nomor baru"
