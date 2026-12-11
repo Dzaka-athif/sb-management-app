@@ -116,7 +116,7 @@ export const DEFAULT_SETTINGS: PiketSettings = {
   jamKhotbah: "13:05",
   tugasJumat: DEFAULT_TUGAS_JUMAT,
   tugasBersih: DEFAULT_TUGAS_BERSIH,
-  catatanDalamMasjid: "NB : DALAM MASJID ( vakum karpet ) : Pak Nanan.",
+  catatanDalamMasjid: "NB : DALAM MASJID ( vakum karpet ) : pengurus.",
   kafaroh: "$50",
   jumatMulai: { tanggal: "2026-11-20", grup: 17, urutan: 1 },
   bersihMulai: { tanggal: "2026-11-21", grup: 12 },

@@ -359,7 +359,7 @@ async function changeRenterLanguage(from: string, renter: Renter, next: "id" | "
     return;
   }
   await updateRenter(renter.id, { bahasa: next });
-  await sendText(from, languageChangedText({ ...renter, bahasa: next }));
+  await sendText(from, languageChangedText({ ...renter, bahasa: next }, env.cashRecipient));
 }
 
 // Renter-initiated frequency change (§4.3, berlaku segera): show options, confirm, apply.

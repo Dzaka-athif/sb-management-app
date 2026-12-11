@@ -223,14 +223,14 @@ export function languageOptionsText(renter: Renter): string {
 }
 
 /** Confirmation after switching, written in the NEW language, followed by the help text. */
-export function languageChangedText(renter: Renter): string {
+export function languageChangedText(renter: Renter, cashRecipient?: string): string {
   const lang = langOf(renter);
   return blocks(
     greeting(renter),
     lang === "en"
       ? "Done, messages to you will now be in *English*."
       : "Baik, pesan untuk Anda sekarang dalam *Bahasa Indonesia*.",
-    renterText(renter).help,
+    renterText(renter, cashRecipient).help,
     signature(lang),
   );
 }
@@ -238,7 +238,7 @@ export function languageChangedText(renter: Renter): string {
 /** Short renter-facing texts in the renter's language. */
 export function renterText(
   renter: Pick<Renter, "sapaan" | "nama" | "bahasa"> | null | undefined,
-  cashRecipient = "Penerobos Sydney 2 (Athif)",
+  cashRecipient = "Bendahara SB",
 ) {
   const lang = langOf(renter);
   if (lang === "en")

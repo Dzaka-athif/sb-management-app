@@ -97,7 +97,7 @@ export const env = {
   },
   /** Who renters hand cash to (shown in the bot's help text). */
   get cashRecipient() {
-    return process.env.CASH_RECIPIENT || "Penerobos Sydney 2 (Athif)";
+    return process.env.CASH_RECIPIENT || "Bendahara SB";
   },
   /** ADMIN_PHONES with optional names, e.g. "Athif:61400000023". */
   get adminContacts(): NamedPhone[] {

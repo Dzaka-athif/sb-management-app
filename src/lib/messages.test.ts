@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeStatus } from "./billing/engine";
 import {
   fillTemplate,
+  languageChangedText,
   markReceiptUpdated,
   oldDebtReminderText,
   receiptTemplateParams,
@@ -62,10 +63,15 @@ describe("template parameters", () => {
 
 describe("cash instructions in help", () => {
   it("tells renters how to report cash, in both languages", () => {
-    expect(renterText(fxRenter()).help).toContain("Serahkan uangnya ke Penerobos Sydney 2 (Athif)");
+    expect(renterText(fxRenter()).help).toContain("Serahkan uangnya ke Bendahara SB");
     expect(renterText(fxRenter()).help).toContain("*tunai 120*");
-    expect(renterText(fxRenter({ bahasa: "en" })).help).toContain("Hand the money to Penerobos Sydney 2 (Athif)");
+    expect(renterText(fxRenter({ bahasa: "en" })).help).toContain("Hand the money to Bendahara SB");
     expect(renterText(fxRenter({ bahasa: "en" }), "Pak Budi").cashReported("$120")).toContain("$120");
+  });
+
+  it("uses the configured cash recipient after a language switch", () => {
+    expect(languageChangedText(fxRenter({ bahasa: "en" }), "Pak Budi")).toContain("Hand the money to Pak Budi");
+    expect(languageChangedText(fxRenter(), "Pak Budi")).toContain("Serahkan uangnya ke Pak Budi");
   });
 });
 
