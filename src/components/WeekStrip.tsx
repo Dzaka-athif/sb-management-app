@@ -58,6 +58,8 @@ export function MiniStrip({ weeks, mondays }: { weeks: StripWeek[]; mondays?: Da
   const first = mondayOf(weeks[0].start);
   const current = slots[slots.length - 1];
   const shown = slots.map((m) => byStart.get(m)).filter((w): w is StripWeek => !!w);
+  // Every week out of range (moved out long ago): no strip, as before.
+  if (!shown.length) return null;
   const late = shown.filter((w) => w.state === "belum").length;
   return (
     <div

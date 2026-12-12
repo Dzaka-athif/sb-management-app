@@ -15,8 +15,8 @@
           "#3b3934",
           "#6b6861",
           "#a7a39a",
-          "#d9d6ce",
-          "#f6f5f1"
+          "#d5d0c6",
+          "#f0ede6"
         ]
       },
       "ink-hover": {
@@ -162,36 +162,36 @@
       "line": {
         "role": "neutral",
         "displayName": "Warm Hairline",
-        "canonical": "#eceae4"
+        "canonical": "#e7e3db"
       },
       "line-strong": {
         "role": "neutral",
         "displayName": "Strong Hairline",
-        "canonical": "#d9d6ce"
+        "canonical": "#d5d0c6"
       },
       "page": {
         "role": "neutral",
         "displayName": "Calendar Stock",
-        "canonical": "#ffffff"
+        "canonical": "#f9f7f2"
       },
       "surface": {
         "role": "neutral",
-        "displayName": "Sheet White",
-        "canonical": "#ffffff"
+        "displayName": "Sheet Paper",
+        "canonical": "#f9f7f2"
       },
       "well": {
         "role": "neutral",
         "displayName": "Warm Well",
-        "canonical": "#f6f5f1",
+        "canonical": "#f0ede6",
         "tonalRamp": [
           "#2a2925",
           "#4b4944",
           "#6b6861",
           "#a7a39a",
-          "#d9d6ce",
-          "#eceae4",
-          "#f6f5f1",
-          "#ffffff"
+          "#d5d0c6",
+          "#e7e3db",
+          "#f0ede6",
+          "#f9f7f2"
         ]
       }
     },
@@ -305,7 +305,7 @@
       "refersTo": "button-secondary",
       "description": "White with a strong hairline for secondary choices.",
       "html": "<button class=\"ds-btn-secondary\">Batal</button>",
-      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:600 0.92rem/1 Archivo,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,border-color .15s,transform .15s}.ds-btn-secondary:hover{border-color:rgb(20 20 20/.4);background:var(--color-well,#f6f5f1)}.ds-btn-secondary:active{transform:translateY(1px)}.ds-btn-secondary:focus-visible{outline:2px solid var(--color-ink,#141414);outline-offset:2px}"
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--color-line-strong,#d5d0c6);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:600 0.92rem/1 Archivo,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,border-color .15s,transform .15s}.ds-btn-secondary:hover{border-color:rgb(20 20 20/.4);background:var(--color-well,#f0ede6)}.ds-btn-secondary:active{transform:translateY(1px)}.ds-btn-secondary:focus-visible{outline:2px solid var(--color-ink,#141414);outline-offset:2px}"
     },
     {
       "name": "Danger Button",
@@ -321,7 +321,7 @@
       "refersTo": "input",
       "description": "40px field with strong hairline; focus turns the border ink.",
       "html": "<input class=\"ds-input\" placeholder=\"Cari nama...\" />",
-      "css": ".ds-input{height:40px;width:100%;max-width:280px;padding:0 12px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:400 0.95rem Archivo,ui-sans-serif,system-ui,sans-serif;transition:border-color .15s}.ds-input::placeholder{color:var(--color-muted,#6b6861)}.ds-input:hover{border-color:rgb(20 20 20/.35)}.ds-input:focus{outline:none;border-color:var(--color-ink,#141414);box-shadow:0 0 0 3px rgb(20 20 20/.1)}"
+      "css": ".ds-input{height:40px;width:100%;max-width:280px;padding:0 12px;border:1px solid var(--color-line-strong,#d5d0c6);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:400 0.95rem Archivo,ui-sans-serif,system-ui,sans-serif;transition:border-color .15s}.ds-input::placeholder{color:var(--color-muted,#6b6861)}.ds-input:hover{border-color:rgb(20 20 20/.35)}.ds-input:focus{outline:none;border-color:var(--color-ink,#141414);box-shadow:0 0 0 3px rgb(20 20 20/.1)}"
     },
     {
       "name": "Header Brand",
@@ -329,7 +329,7 @@
       "refersTo": "nav-item-active",
       "description": "Calendar mark beside the section name, with the active link on the well.",
       "html": "<div class=\"ds-head\"><span class=\"ds-mark\"><span class=\"ds-mark-band\"></span><span class=\"ds-mark-code\">SB</span></span><span class=\"ds-brand\"><b>Rumah Sabilillah</b><small>Status sewa SB3 &amp; SB7</small></span><nav class=\"ds-nav\"><a aria-current=\"page\">Ringkasan</a><a>Admin</a></nav></div><div class=\"ds-perf\"></div>",
-      "css": ".ds-head{display:flex;align-items:center;gap:12px;height:64px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-mark{display:grid;grid-template-rows:7px 1fr;width:1.9rem;height:2.1rem;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;background:#fff}.ds-mark-band{background:var(--color-late,#c8102e)}.ds-mark-code{display:grid;place-items:center;font-weight:700;font-stretch:72%;font-size:.95rem;line-height:1}.ds-brand{display:flex;flex-direction:column;line-height:1.25}.ds-brand b{font-size:.98rem;font-weight:600}.ds-brand small{font-size:.8rem;color:var(--color-muted,#6b6861)}.ds-nav{margin-left:auto;display:flex;gap:4px}.ds-nav a{padding:8px 12px;border-radius:6px;font-size:.92rem;font-weight:500;color:var(--color-muted,#6b6861);cursor:pointer}.ds-nav a:hover{color:var(--color-ink,#141414)}.ds-nav a[aria-current]{background:var(--color-well,#f6f5f1);color:var(--color-ink,#141414);font-weight:600}.ds-perf{height:7px;background:radial-gradient(circle at 5px 0,transparent 2.1px,var(--color-line-strong,#d9d6ce) 2.3px,transparent 2.8px) 0 0/10px 7px repeat-x}"
+      "css": ".ds-head{display:flex;align-items:center;gap:12px;height:64px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-mark{display:grid;grid-template-rows:7px 1fr;width:1.9rem;height:2.1rem;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;background:#fff}.ds-mark-band{background:var(--color-late,#c8102e)}.ds-mark-code{display:grid;place-items:center;font-weight:700;font-stretch:72%;font-size:.95rem;line-height:1}.ds-brand{display:flex;flex-direction:column;line-height:1.25}.ds-brand b{font-size:.98rem;font-weight:600}.ds-brand small{font-size:.8rem;color:var(--color-muted,#6b6861)}.ds-nav{margin-left:auto;display:flex;gap:4px}.ds-nav a{padding:8px 12px;border-radius:6px;font-size:.92rem;font-weight:500;color:var(--color-muted,#6b6861);cursor:pointer}.ds-nav a:hover{color:var(--color-ink,#141414)}.ds-nav a[aria-current]{background:var(--color-well,#f0ede6);color:var(--color-ink,#141414);font-weight:600}.ds-perf{height:7px;background:radial-gradient(circle at 5px 0,transparent 2.1px,var(--color-line-strong,#d5d0c6) 2.3px,transparent 2.8px) 0 0/10px 7px repeat-x}"
     },
     {
       "name": "Status Marks",
@@ -345,7 +345,7 @@
       "refersTo": "week-tile-paid",
       "description": "Each week as a dated tile: paid inked, owed ringed red, partial half-filled, current underlined.",
       "html": "<div class=\"ds-weeks\"><span class=\"ds-wk paid\">19</span><span class=\"ds-wk paid\">26</span><span class=\"ds-wk part\">2</span><span class=\"ds-wk owed\">9</span><span class=\"ds-wk owed\">16</span><span class=\"ds-wk cur\">23</span><span class=\"ds-wk next\">30</span></div>",
-      "css": ".ds-weeks{display:flex;gap:6px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-wk{position:relative;display:flex;align-items:flex-end;justify-content:center;width:52px;height:4.25rem;padding-bottom:8px;box-sizing:border-box;border-radius:4px;font-weight:700;font-stretch:72%;font-size:1.7rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;transition:transform .2s}.ds-wk:hover{transform:translateY(-2px)}.ds-wk.paid{background:var(--color-ink,#141414);color:#fff}.ds-wk.owed{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-late,#c8102e);color:var(--color-late,#c8102e)}.ds-wk.part{background:linear-gradient(to top,var(--color-wait-soft,#f8efda) 50%,#fff 50%);box-shadow:inset 0 0 0 1.5px var(--color-wait-block,#c98a12);color:var(--color-wait-ink,#6b4500)}.ds-wk.cur{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-ink,#141414)}.ds-wk.cur::after{content:'';position:absolute;left:12px;right:12px;bottom:-8px;height:3px;border-radius:9px;background:var(--color-ink,#141414)}.ds-wk.next{background:#fff;box-shadow:inset 0 0 0 1px var(--color-line-strong,#d9d6ce);color:var(--color-faint,#a7a39a)}"
+      "css": ".ds-weeks{display:flex;gap:6px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-wk{position:relative;display:flex;align-items:flex-end;justify-content:center;width:52px;height:4.25rem;padding-bottom:8px;box-sizing:border-box;border-radius:4px;font-weight:700;font-stretch:72%;font-size:1.7rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;transition:transform .2s}.ds-wk:hover{transform:translateY(-2px)}.ds-wk.paid{background:var(--color-ink,#141414);color:#fff}.ds-wk.owed{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-late,#c8102e);color:var(--color-late,#c8102e)}.ds-wk.part{background:linear-gradient(to top,var(--color-wait-soft,#f8efda) 50%,#fff 50%);box-shadow:inset 0 0 0 1.5px var(--color-wait-block,#c98a12);color:var(--color-wait-ink,#6b4500)}.ds-wk.cur{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-ink,#141414)}.ds-wk.cur::after{content:'';position:absolute;left:12px;right:12px;bottom:-8px;height:3px;border-radius:9px;background:var(--color-ink,#141414)}.ds-wk.next{background:#fff;box-shadow:inset 0 0 0 1px var(--color-line-strong,#d5d0c6);color:var(--color-faint,#a7a39a)}"
     },
     {
       "name": "Date Tile and Room Code",
@@ -353,7 +353,7 @@
       "refersTo": "room-code",
       "description": "Small tear-off date tile with red binding band, and the fixed room-code cell.",
       "html": "<div class=\"ds-row\"><span class=\"ds-date\"><span class=\"b\"></span><span class=\"n\">15</span><span class=\"m\">DES</span></span><span class=\"ds-room\">SB3·2</span></div>",
-      "css": ".ds-row{display:flex;align-items:center;gap:20px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-date{display:grid;grid-template-rows:5px auto auto;width:56px;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;text-align:center}.ds-date .b{background:var(--color-late,#c8102e)}.ds-date .n{padding-top:6px;font-weight:700;font-stretch:72%;font-size:1.75rem;line-height:.92}.ds-date .m{padding-bottom:6px;font-size:.58rem;font-weight:600;letter-spacing:.11em;color:var(--color-muted,#6b6861)}.ds-room{display:inline-flex;align-items:center;height:24px;padding:0 6px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:3px;font-size:.75rem;font-weight:600;font-stretch:88%;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--color-ink-2,#3b3934)}"
+      "css": ".ds-row{display:flex;align-items:center;gap:20px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-date{display:grid;grid-template-rows:5px auto auto;width:56px;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;text-align:center}.ds-date .b{background:var(--color-late,#c8102e)}.ds-date .n{padding-top:6px;font-weight:700;font-stretch:72%;font-size:1.75rem;line-height:.92}.ds-date .m{padding-bottom:6px;font-size:.58rem;font-weight:600;letter-spacing:.11em;color:var(--color-muted,#6b6861)}.ds-room{display:inline-flex;align-items:center;height:24px;padding:0 6px;border:1px solid var(--color-line-strong,#d5d0c6);border-radius:3px;font-size:.75rem;font-weight:600;font-stretch:88%;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--color-ink-2,#3b3934)}"
     },
     {
       "name": "Totals Band",
@@ -361,7 +361,7 @@
       "refersTo": "totals-strip",
       "description": "Calendar header strips over big numerals in one hairline frame; the owed cell's strip is tinted red.",
       "html": "<div class=\"ds-band\"><div class=\"c\"><div class=\"s owed\">Belum dibayar</div><div class=\"v late\">$3,070</div></div><div class=\"c\"><div class=\"s\">Penyewa aktif</div><div class=\"v\">9</div></div><div class=\"c\"><div class=\"s\">Menunggu verifikasi</div><div class=\"v wait\">1</div></div></div>",
-      "css": ".ds-band{display:grid;grid-template-columns:1.4fr 1fr 1fr;border:1px solid var(--color-line,#eceae4);border-radius:4px;overflow:hidden;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-band .c+.c{border-left:1px solid var(--color-line,#eceae4)}.ds-band .c{cursor:pointer;transition:background-color .15s}.ds-band .c:hover{background:rgb(246 245 241/.5)}.ds-band .s{padding:10px 20px;border-bottom:1px solid var(--color-line,#eceae4);background:rgb(246 245 241/.7);font-size:.6875rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--color-muted,#6b6861)}.ds-band .s.owed{background:rgb(252 235 238/.6);border-color:rgb(200 16 46/.2);color:var(--color-late-ink,#9e0c24)}.ds-band .v{padding:16px 20px;font-weight:700;font-stretch:72%;font-size:3.1rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;color:var(--color-ink,#141414)}.ds-band .v.late{color:var(--color-late,#c8102e)}.ds-band .v.wait{color:var(--color-wait,#8a5a00)}"
+      "css": ".ds-band{display:grid;grid-template-columns:1.4fr 1fr 1fr;border:1px solid var(--color-line,#e7e3db);border-radius:4px;overflow:hidden;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-band .c+.c{border-left:1px solid var(--color-line,#e7e3db)}.ds-band .c{cursor:pointer;transition:background-color .15s}.ds-band .c:hover{background:rgb(240 237 230/.5)}.ds-band .s{padding:10px 20px;border-bottom:1px solid var(--color-line,#e7e3db);background:rgb(240 237 230/.7);font-size:.6875rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--color-muted,#6b6861)}.ds-band .s.owed{background:rgb(252 235 238/.6);border-color:rgb(200 16 46/.2);color:var(--color-late-ink,#9e0c24)}.ds-band .v{padding:16px 20px;font-weight:700;font-stretch:72%;font-size:3.1rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;color:var(--color-ink,#141414)}.ds-band .v.late{color:var(--color-late,#c8102e)}.ds-band .v.wait{color:var(--color-wait,#8a5a00)}"
     }
   ],
   "narrative": {

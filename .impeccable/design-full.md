@@ -9,11 +9,11 @@ colors:
   on-ink-muted: "#b8b5ad"
   muted: "#6b6861"
   faint: "#a7a39a"
-  line: "#eceae4"
-  line-strong: "#d9d6ce"
-  page: "#ffffff"
-  surface: "#ffffff"
-  well: "#f6f5f1"
+  line: "#e7e3db"
+  line-strong: "#d5d0c6"
+  page: "#f9f7f2"
+  surface: "#f9f7f2"
+  well: "#f0ede6"
   late: "#c8102e"
   late-ink: "#9e0c24"
   late-soft: "#fcebee"
@@ -194,7 +194,7 @@ Calendar stock and ink, with three state colours that each also carry a word.
 - **Moved-out Grey** (`out` family): renters who have left ("Keluar").
 
 ### Neutral
-- **Calendar Stock** (`page`, `surface`, #ffffff): page and sheets are the same white; sheets are drawn by their hairline, not by a tint.
+- **Calendar Stock** (`page`, `surface`, #f9f7f2): page and sheets are the same warm paper, never stark white; sheets are drawn by their hairline, not by a tint.
 - **Warm Well** (`well`): label strips on the totals band, active nav item, selected week detail, hover wash on rows (often at 50–70%).
 - **Warm Hairline** (`line`): every border and row divider. **Strong Hairline** (`line-strong`): input borders, room-code cells, upcoming-week rings, separators inside a date line, the perforation.
 - **Muted** (`muted`): secondary text and labels. **Faint** (`faint`): non-text marks only (upcoming week numerals, decorative arrows, dot separators).

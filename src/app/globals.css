@@ -2,7 +2,7 @@
 
 /*
  * Kalender Dinding: rent is counted in weeks, so the site reads like the
- * Indonesian wall calendar by the door. White calendar stock, warm hairlines,
+ * Indonesian wall calendar by the door. Warm paper calendar stock, warm hairlines,
  * ink-black figures in a condensed numeral, and a red that only ever means
  * money owed. Paid is green, waiting is amber; every state also carries its word.
  */
@@ -17,12 +17,12 @@
   /* Non-text marks only (rules inside tiles, empty weeks). */
   --color-faint: #a7a39a;
 
-  --color-line: #eceae4;
-  --color-line-strong: #d9d6ce;
+  --color-line: #e7e3db;
+  --color-line-strong: #d5d0c6;
   /* Calendar stock and the warm well used for header strips and detail panels. */
-  --color-page: #ffffff;
-  --color-surface: #ffffff;
-  --color-well: #f6f5f1;
+  --color-page: #f9f7f2;
+  --color-surface: #f9f7f2;
+  --color-well: #f0ede6;
 
   --color-ok: #1d6b45;
   --color-ok-ink: #155234;

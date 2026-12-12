@@ -190,7 +190,7 @@ function Bubble({ m }: { m: WaLog }) {
     <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
       <div
         className={`max-w-[85%] rounded-md px-3 py-2 ring-1 ring-inset ${
-          m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-well ring-ink/15"
+          m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-surface ring-line" : "bg-well ring-ink/15"
         }`}
       >
         <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{displayText(m)}</div>
