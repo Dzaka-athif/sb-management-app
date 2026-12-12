@@ -160,9 +160,10 @@ export const theadCls = "label border-b-[1.5px] border-ink text-muted";
 export const thCls = "px-4 pt-4 pb-2.5 font-semibold first:pl-5 last:pr-5";
 export const tdCls = "px-4 py-3.5 align-middle first:pl-5 last:pr-5";
 
+/** A page's link back to its parent; on phones the site header carries it instead (see parentOf). */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="mb-5 inline-flex min-h-11 items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
+    <Link href={href} className="mb-5 hidden min-h-11 items-center gap-1.5 font-medium text-ink-2 hover:text-ink sm:inline-flex">
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
         <path
           fillRule="evenodd"

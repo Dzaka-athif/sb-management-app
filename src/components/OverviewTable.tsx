@@ -31,7 +31,9 @@ function Owed({ r }: { r: PublicRenterRow }) {
     return (
       <>
         <div className="numeral text-[1.45rem] text-late">{formatMoney(r.overdue)}</div>
-        <div className="mt-1 text-[0.82rem] text-muted">{r.overdueWeeks} minggu</div>
+        <div className="mt-1 text-[0.82rem] whitespace-nowrap text-muted">
+          {r.overdueWeeks} minggu terlambat
+        </div>
         {r.oldDebt > 0 ? (
           <div className="text-[0.82rem] font-medium text-wait">
             + lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
@@ -53,16 +55,13 @@ function Owed({ r }: { r: PublicRenterRow }) {
     );
   return (
     <>
-      <div className="tabular text-[1.02rem] font-semibold text-ok">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
-      <div className="mt-0.5 text-[0.82rem] text-muted">
-        {r.credit > 0 ? (
-          <>
-            kredit <span className="tabular">{formatMoney(r.credit)}</span>
-          </>
-        ) : (
-          "lunas s/d"
-        )}
-      </div>
+      <div className="text-[0.82rem] text-muted">lunas s/d</div>
+      <div className="tabular mt-0.5 text-[1.02rem] font-semibold text-ok">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
+      {r.credit > 0 ? (
+        <div className="text-[0.82rem] text-muted">
+          kredit <span className="tabular">{formatMoney(r.credit)}</span>
+        </div>
+      ) : null}
       {r.oldDebt > 0 ? (
         <div className="text-[0.82rem] font-medium text-wait">
           tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
@@ -70,6 +69,16 @@ function Owed({ r }: { r: PublicRenterRow }) {
       ) : null}
     </>
   );
+}
+
+/**
+ * The status word, only where the amount column does not already say it: a red
+ * figure means late and a green date means paid up, so those rows carry no
+ * second signal.
+ */
+function ExtraStatus({ r }: { r: PublicRenterRow }) {
+  if (r.status === "terlambat" || (r.status === "lunas" && r.oldDebt === 0)) return null;
+  return <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />;
 }
 
 /** The renter's room as a fixed code cell: "SB3·2". */
@@ -85,11 +94,10 @@ export function RoomCode({ r, className = "" }: { r: PublicRenterRow; className?
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
 
 /** Month rules over the week tiles, like the month band on a wall calendar. */
-function MonthRule({ rows }: { rows: PublicRenterRow[] }) {
-  const weeks = rows.reduce<PublicRenterRow["recentWeeks"]>((best, r) => (r.recentWeeks.length > best.length ? r.recentWeeks : best), []);
+function MonthRule({ mondays }: { mondays: string[] }) {
   const groups: { month: number; count: number }[] = [];
-  for (const w of weeks) {
-    const m = Number(w.start.slice(5, 7)) - 1;
+  for (const start of mondays) {
+    const m = Number(start.slice(5, 7)) - 1;
     if (groups.length && groups[groups.length - 1].month === m) groups[groups.length - 1].count++;
     else groups.push({ month: m, count: 1 });
   }
@@ -157,6 +165,8 @@ export function OverviewTable({
     // Old debt has its own figure: biggest first, so the list reads like the total it came from.
     return focus === "lama" ? [...list].sort((a, b) => b.oldDebt - a.oldDebt) : list;
   }, [rows, house, status, query, focus]);
+  // The weeks every row lines up under: the latest eight Mondays across the whole list.
+  const mondays = useMemo(() => [...new Set(rows.flatMap((r) => r.recentWeeks.map((w) => w.start)))].sort().slice(-8), [rows]);
   const hiddenOut = !focus && rows.some((r) => r.status === "keluar" && !owesMoney(r));
   const focusAmount = focus ? FOCUS[focus].amount : undefined;
   const focusTotal = focusAmount ? Math.round(filtered.reduce((sum, r) => sum + focusAmount(r), 0) * 100) / 100 : null;
@@ -164,7 +174,7 @@ export function OverviewTable({
   return (
     <div>
       {/* Toolbar */}
-      <div className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center">
+      <div className="grid grid-cols-2 gap-2 pb-4 sm:flex sm:items-center">
         <div className="flex rounded-md bg-well p-1" role="group" aria-label="Pilih rumah">
           {(["Semua", "SB3", "SB7"] as const).map((h) => (
             <button
@@ -172,8 +182,8 @@ export function OverviewTable({
               type="button"
               onClick={() => setHouse(h)}
               aria-pressed={house === h}
-              className={`min-h-8 flex-1 rounded-[4px] px-4 text-[0.9rem] font-medium transition-colors sm:flex-none ${
-                house === h ? "bg-surface text-ink shadow-[0_1px_2px_rgb(20_20_20/0.12)]" : "text-muted hover:text-ink"
+              className={`min-h-8 flex-1 rounded-[4px] px-2 text-[0.9rem] font-medium sm:px-4 transition-colors sm:flex-none ${
+                house === h ? "bg-surface text-ink ring-1 ring-line-strong ring-inset" : "text-muted hover:text-ink"
               }`}
             >
               {h}
@@ -197,7 +207,7 @@ export function OverviewTable({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari nama…"
-          className={`${inputCls} sm:ml-auto sm:max-w-72`}
+          className={`${inputCls} col-span-2 sm:ml-auto sm:max-w-72`}
           aria-label="Cari nama"
         />
       </div>
@@ -235,16 +245,18 @@ export function OverviewTable({
                         <RoomCode r={r} />
                         <span className="truncate text-[1.02rem] leading-snug font-semibold">{r.nama}</span>
                       </div>
-                      <div className="mt-1.5">
-                        <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
-                      </div>
+                      {r.status === "terlambat" || (r.status === "lunas" && r.oldDebt === 0) ? null : (
+                        <div className="mt-1.5">
+                          <ExtraStatus r={r} />
+                        </div>
+                      )}
                     </div>
                     <div className="shrink-0 text-right">
                       <Owed r={r} />
                     </div>
                   </div>
                   <div className="mt-3">
-                    <MiniStrip weeks={r.recentWeeks} />
+                    <MiniStrip weeks={r.recentWeeks} mondays={mondays} />
                   </div>
                 </Link>
               </li>
@@ -257,9 +269,8 @@ export function OverviewTable({
               <tr className="align-bottom">
                 <th className="w-24 pr-3 pb-2.5 font-semibold">Kamar</th>
                 <th className="px-3 pb-2.5 font-semibold">Penyewa</th>
-                <th className="px-3 pb-2.5 font-semibold">Status</th>
                 <th className="px-3 pb-2.5 font-semibold">
-                  <MonthRule rows={filtered} />8 minggu terakhir
+                  <MonthRule mondays={mondays} />8 minggu terakhir
                 </th>
                 <th className="hidden px-3 pb-2.5 font-semibold lg:table-cell">Frekuensi</th>
                 <th className="pb-2.5 pl-3 text-right font-semibold">Tunggakan / lunas s/d</th>
@@ -278,12 +289,12 @@ export function OverviewTable({
                     <div className="mt-0.5 text-[0.85rem] text-muted">
                       <span className="tabular">{formatMoney(r.tarif)}</span> / minggu
                     </div>
+                    <div className="mt-1 empty:hidden">
+                      <ExtraStatus r={r} />
+                    </div>
                   </td>
                   <td className="px-3 py-3.5">
-                    <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <MiniStrip weeks={r.recentWeeks} />
+                    <MiniStrip weeks={r.recentWeeks} mondays={mondays} />
                   </td>
                   <td className="hidden px-3 py-3.5 text-[0.92rem] text-ink-2 lg:table-cell">{FREQUENCY_LABEL[r.frekuensi]}</td>
                   <td className="py-3.5 pl-3 text-right">

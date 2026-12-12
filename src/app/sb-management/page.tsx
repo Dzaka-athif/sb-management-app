@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { OverviewBoard } from "@/components/OverviewBoard";
 import { DateLine, PageTitle, Skeleton } from "@/components/ui";
-import { StripLegend } from "@/components/WeekStrip";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { monthName } from "@/lib/format";
@@ -36,7 +35,6 @@ async function Overview() {
     <>
       <PageTitle
         sub={<DateLine date={today}>Ketuk angka untuk rinciannya</DateLine>}
-        action={<StripLegend states={["lunas", "sebagian", "belum", "berjalan"]} className="sm:justify-end" />}
       >
         Status sewa
       </PageTitle>

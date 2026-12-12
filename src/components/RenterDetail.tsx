@@ -66,7 +66,7 @@ export function StatusBlock({
   return (
     <section>
       {back ? (
-        <Link href={back.href} className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 text-[0.92rem] font-medium text-muted hover:text-ink">
+        <Link href={back.href} className="-ml-1 mb-3 hidden min-h-10 items-center gap-1.5 sm:inline-flex text-[0.92rem] font-medium text-muted hover:text-ink">
           <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
             <path fillRule="evenodd" d="M9.78 4.22a.75.75 0 0 1 0 1.06L7.06 8l2.72 2.72a.75.75 0 1 1-1.06 1.06L5.47 8.53a.75.75 0 0 1 0-1.06l3.25-3.25a.75.75 0 0 1 1.06 0Z" clipRule="evenodd" />
           </svg>
@@ -204,7 +204,7 @@ const WEEK_STYLE: Record<GridWeek["state"], { num: string; text: string; label: 
   lunas: { num: "text-ink", text: "text-ok", label: "Lunas" },
   sebagian: { num: "text-wait-ink", text: "text-wait", label: "Sebagian" },
   belum: { num: "text-late", text: "text-late", label: "Belum dibayar" },
-  berjalan: { num: "text-ink", text: "text-ink-2", label: "Minggu berjalan" },
+  berjalan: { num: "text-ink", text: "text-ink-2", label: "Periode berjalan" },
   mendatang: { num: "text-faint", text: "text-muted", label: "Mendatang" },
   gratis: { num: "text-muted", text: "text-muted", label: "Gratis" },
   dibebaskan: { num: "text-ok-ink", text: "text-ok", label: "Dibebaskan" },

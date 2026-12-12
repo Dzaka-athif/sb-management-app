@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, type MouseEvent, type ReactNode } from "react";
 
 export interface NavItem {
   href: string;
@@ -31,6 +31,16 @@ const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string;
   piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", mark: "PK" },
 };
 
+/**
+ * Pages that sit under another page. On a phone the header's top-left (where a
+ * thumb looks for "back") leads to that page, by name, instead of the brand.
+ */
+function parentOf(pathname: string): { href: string; label: string } | null {
+  if (/^\/sb-management\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management", label: "Ringkasan" };
+  if (/^\/sb-management\/admin\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management/admin/penyewa", label: "Semua penyewa" };
+  return null;
+}
+
 /** Site header: the brand and top links follow the section you're in. */
 export function SiteHeader() {
   return (
@@ -40,8 +50,42 @@ export function SiteHeader() {
   );
 }
 
+// The page before this one in the tab (client navigations), so "‹ Ringkasan"
+// can step back to it, with its scroll position, instead of opening it afresh.
+let currentPath: string | null = null;
+let previousPath: string | null = null;
+
 function SiteHeaderActive() {
-  return <SiteHeaderInner pathname={usePathname()} />;
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname !== currentPath) {
+      previousPath = currentPath;
+      currentPath = pathname;
+    }
+  }, [pathname]);
+  return <SiteHeaderInner pathname={pathname} />;
+}
+
+/** "‹ Ringkasan": the browser's back when that is where you came from, else a plain link (a renter from WhatsApp). */
+function ParentLink({ parent }: { parent: { href: string; label: string } }) {
+  const router = useRouter();
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (previousPath !== parent.href || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    router.back();
+  };
+  return (
+    <Link
+      href={parent.href}
+      onClick={onClick}
+      className="-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-md pr-2 pl-0.5 text-[1rem] font-semibold text-ink sm:hidden"
+    >
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-[1.1rem]" aria-hidden="true">
+        <path d="M10 3 5 8l5 5" />
+      </svg>
+      {parent.label}
+    </Link>
+  );
 }
 
 /** The brand mark: a tear-off calendar leaf, red binding strip on top. */
@@ -60,6 +104,7 @@ export function CalendarMark({ text, className = "" }: { text: string; className
 function SiteHeaderInner({ pathname }: { pathname: string }) {
   const section = sectionOf(pathname);
   const brand = SECTION_BRAND[section];
+  const parent = parentOf(pathname);
   const items =
     section === "sb"
       ? [
@@ -72,20 +117,22 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
         ]
       : [];
   return (
-    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+    <div className="mx-auto flex h-16 max-w-6xl items-center justify-start gap-2 px-4 sm:justify-between sm:px-6">
       <div className="flex min-w-0 items-center gap-1">
+        {parent ? <ParentLink parent={parent} /> : null}
         {section !== "home" ? (
-          <Link
-            href="/"
-            className="-ml-2.5 grid size-10 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-well hover:text-ink"
-            aria-label="Beranda"
-          >
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
-              <path d="M10 3 5 8l5 5" />
-            </svg>
-          </Link>
+          // The site's own mark, then a slash before the section, so it reads as where you are, not as "back".
+          // (On a phone, a page under another shows "‹ Ringkasan" here instead.)
+          <span className={`${parent ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-2.5 pr-2`}>
+            <Link href="/" className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label="Beranda Sabilillah Sydney">
+              <CalendarMark text="SS" className="h-[2.1rem] w-[1.9rem]" />
+            </Link>
+            <span className="text-[1.1rem] text-faint" aria-hidden="true">
+              /
+            </span>
+          </span>
         ) : null}
-        <Link href={brand.href} className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md">
+        <Link href={brand.href} className={`group min-h-11 min-w-0 items-center gap-3 rounded-md ${parent || items.length ? "hidden sm:flex" : "flex"}`}>
           <CalendarMark text={brand.mark} className="h-[2.1rem] w-[1.9rem]" />
           <span className={`flex min-w-0 flex-col leading-tight ${items.length ? "max-[459px]:sr-only" : ""}`}>
             <span className="truncate text-[0.98rem] font-semibold tracking-[-0.01em]">{brand.title}</span>
@@ -94,7 +141,7 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
         </Link>
       </div>
       {items.length ? (
-        <nav className="flex shrink-0 items-center gap-1" aria-label="Utama">
+        <nav className={`shrink-0 items-center gap-1 ${parent ? "hidden sm:flex" : "flex"}`} aria-label="Utama">
           {items.map((n) => (
             <Link
               key={n.href}

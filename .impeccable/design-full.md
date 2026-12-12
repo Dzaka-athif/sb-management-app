@@ -274,7 +274,7 @@ Borders are 1px hairlines in one value (`line`). Section heads and table heads s
 - **Disabled:** well fill. Selects carry a drawn chevron; checkboxes take ink as their accent.
 
 ### Navigation
-- **Header:** calendar mark (red binding band over a condensed two-letter code, 1.5px ink border) beside the section name and subline; back chevron to the landing; links "Ringkasan" and "Admin", active on the well in semibold ink.
+- **Header:** calendar mark (red binding band over a condensed two-letter code, 1.5px ink border) beside the section name and subline; no chevron to the landing: the small "SS" mark and a slash lead the header as a location path ("SS / SB Rumah Sabilillah", on phones "SS / Ringkasan · Admin"); on a phone a page that sits under another (a renter) gets "‹ Ringkasan" (or "‹ Semua penyewa") there instead, stepping back to where you were when you came from it, while wide screens keep that link in the page; links "Ringkasan" and "Admin", active on the well in semibold ink.
 - **Admin sidebar:** items 0.92rem, active on the well with a 3px ink bar at left. **Phone tabs:** active tab is solid ink, others white with a hairline.
 
 ### Week tiles (signature)

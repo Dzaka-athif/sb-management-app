@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { formatDateShort, formatMoney } from "@/lib/format";
 import type { PublicPaymentRow, PublicRenterRow } from "@/lib/view";
+import { StripLegend } from "./WeekStrip";
 import { NO_FILTERS, OverviewTable, type HouseFilter, type OverviewFilters, type OverviewFocus } from "./OverviewTable";
 
 export interface OverviewTotals {
@@ -18,7 +19,7 @@ export interface OverviewTotals {
 }
 
 /**
- * The public overview: the passbook totals and the renter table under them.
+ * The public overview: the totals and the renter table under them.
  * Each total is a shortcut: it filters the table to the renters behind the
  * figure, or (money collected) opens the list of payments that add up to it.
  */
@@ -70,10 +71,10 @@ export function OverviewBoard({
   return (
     <div className="space-y-10">
       <div className="space-y-3">
-        {/* The calendar's header band: four cells, each a label strip over its big numeral. */}
+        {/* The figures as ruled lines on the sheet: one row each on a phone, columns wider up. */}
         <section
           aria-label="Ringkasan"
-          className="grid grid-cols-2 overflow-hidden rounded-[4px] border border-line lg:grid-cols-[1.4fr_1fr_1fr_1fr] [&>*]:border-line max-lg:[&>*:nth-child(-n+2)]:border-b [&>*:nth-child(even)]:border-l lg:[&>*:nth-child(n+2)]:border-l"
+          className="grid border-t-[1.5px] border-b border-t-ink border-b-line sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] [&>*]:border-line max-sm:[&>*+*]:border-t sm:max-lg:[&>*:nth-child(n+3)]:border-t sm:max-lg:[&>*:nth-child(even)]:border-l lg:[&>*+*]:border-l"
         >
           <Tile
             label="Belum dibayar"
@@ -95,10 +96,10 @@ export function OverviewBoard({
           <Tile
             label="Terkumpul bulan ini"
             value={formatMoney(totals.collected)}
-            expanded={showCollected}
+            expanded={monthPayments.length ? showCollected : undefined}
             controls="terkumpul"
-            onClick={toggleCollected}
-            note="Pembayaran yang sudah disetujui"
+            onClick={monthPayments.length ? toggleCollected : undefined}
+            note={monthPayments.length ? "Pembayaran yang sudah disetujui" : "Belum ada pembayaran disetujui"}
           />
           <Tile
             label="Penyewa aktif"
@@ -119,7 +120,7 @@ export function OverviewBoard({
           />
         </section>
 
-        {showCollected ? (
+        {showCollected && monthPayments.length ? (
           <section id="terkumpul" ref={collectedRef} className="slip-in sheet scroll-mt-4 overflow-hidden" aria-label={`Terkumpul ${monthLabel}`}>
             <div className="flex items-center justify-between gap-3 border-b border-line py-3 pr-2 pl-4 sm:pl-5">
               <div className="min-w-0">
@@ -182,7 +183,10 @@ export function OverviewBoard({
       </div>
 
       <section ref={tableRef} className="scroll-mt-4">
-        <h2 className="display mb-4 text-[1.6rem] text-ink">Penyewa</h2>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <h2 className="display text-[1.6rem] text-ink">Penyewa</h2>
+          <StripLegend states={["lunas", "sebagian", "belum", "berjalan"]} className="" />
+        </div>
         <OverviewTable rows={rows} filters={filters} onChange={setFilters} />
       </section>
     </div>
@@ -190,9 +194,10 @@ export function OverviewBoard({
 }
 
 /**
- * One summary line. With `onClick` the whole line is the tap target (the label
- * is the button, stretched over the line); the parts in `note` stay separately
- * tappable above it.
+ * One summary figure: a small label over its numeral, as on the landing page;
+ * on a phone the numeral sits at the right of its row. With `onClick` the whole
+ * figure is the tap target (the label is the button, stretched over it); the
+ * parts in `note` stay separately tappable above it.
  */
 function Tile({
   label,
@@ -217,14 +222,37 @@ function Tile({
 }) {
   const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
   const on = pressed || expanded;
+  // Hover and "on" mark the label like a link (underline, ink), as the parts under it do; nothing fills.
+  const labelCls = `flex items-center gap-1.5 text-left text-[0.85rem] font-medium underline-offset-4 ${tone === "late" ? "text-late" : on ? "text-ink" : "text-muted"} ${
+    on ? "underline decoration-[1.5px]" : onClick ? "decoration-line-strong group-hover/tile:underline" : ""
+  }`;
+  const labelBody = (
+    <>
+      {tone === "late" ? <span className="size-2 shrink-0 rounded-full border-2 border-current" aria-hidden="true" /> : null}
+      {label}
+      {onClick ? (
+        <svg
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className={`size-3 shrink-0 transition-transform motion-reduce:transition-none ${on ? "text-ink" : "text-faint"} ${
+            expanded === undefined ? "" : expanded ? "-rotate-90" : "rotate-90"
+          }`}
+        >
+          <path d="m6 3 5 5-5 5" />
+        </svg>
+      ) : null}
+    </>
+  );
   return (
-    <div className={`relative flex min-w-0 flex-col transition-colors ${on ? "bg-well" : onClick ? "hover:bg-well/50" : ""}`}>
-      {/* Label strip, like the month band across the top of a calendar sheet. */}
-      <div
-        className={`flex items-center justify-between gap-2 border-b px-4 py-2.5 max-sm:min-h-[3.35rem] sm:px-5 ${
-          tone === "late" ? "border-late/20 bg-late-soft/60" : "border-line bg-well/70"
-        }`}
-      >
+    <div
+      className="group/tile relative grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 py-3 sm:grid-cols-1 sm:content-start sm:items-start sm:px-5 sm:py-4 sm:first:pl-0 sm:last:pr-0 sm:max-lg:[&:nth-child(odd)]:pl-0 sm:max-lg:[&:nth-child(even)]:pr-0"
+    >
+      <div className="col-start-1 row-start-1">
         {onClick ? (
           <button
             type="button"
@@ -232,40 +260,22 @@ function Tile({
             aria-pressed={expanded === undefined ? !!pressed : undefined}
             aria-expanded={expanded}
             aria-controls={expanded ? controls : undefined}
-            className={`label text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ink ${
-              tone === "late" ? "text-late-ink" : "text-muted"
-            }`}
+            className={`${labelCls} after:absolute after:inset-0 focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink`}
           >
-            {label}
+            {labelBody}
           </button>
         ) : (
-          <div className={`label ${tone === "late" ? "text-late-ink" : "text-muted"}`}>{label}</div>
+          <div className={labelCls}>{labelBody}</div>
         )}
-        {onClick ? (
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className={`size-3.5 shrink-0 text-muted transition-transform motion-reduce:transition-none ${on ? "text-ink" : ""} ${
-              expanded === undefined ? "" : expanded ? "-rotate-90" : "rotate-90"
-            }`}
-          >
-            <path d="m6 3 5 5-5 5" />
-          </svg>
-        ) : null}
       </div>
-      <div className="flex flex-1 flex-col px-4 pt-4 pb-4 sm:px-5">
-        <div className={`numeral text-[2.5rem] sm:text-[3.1rem] ${color}`}>{value}</div>
-        {note ? (
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[0.85rem] leading-snug text-muted [&>*+*]:before:mr-1 [&>*+*]:before:text-faint [&>*+*]:before:content-['·']">
-            {note}
-          </div>
-        ) : null}
+      <div className={`numeral col-start-2 row-span-2 row-start-1 text-[2rem] sm:col-start-1 sm:row-span-1 sm:row-start-2 sm:mt-1 sm:text-[2.6rem] ${color}`}>
+        {value}
       </div>
+      {note ? (
+        <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-1 text-[0.85rem] leading-snug text-muted sm:row-start-3 sm:mt-1.5 [&>*+*]:before:mr-1 [&>*+*]:before:text-faint [&>*+*]:before:content-['·']">
+          {note}
+        </div>
+      ) : null}
     </div>
   );
 }

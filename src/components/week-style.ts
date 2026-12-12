@@ -11,7 +11,7 @@ export const STRIP_STYLE: Record<StripState, { block: string; num: string; label
     label: "Sebagian",
   },
   belum: { block: "bg-surface ring-[1.5px] ring-inset ring-late", num: "text-late", label: "Belum dibayar" },
-  berjalan: { block: "bg-surface ring-[1.5px] ring-inset ring-ink", num: "text-ink", label: "Minggu berjalan" },
+  berjalan: { block: "bg-surface ring-[1.5px] ring-inset ring-ink", num: "text-ink", label: "Periode berjalan" },
   mendatang: { block: "bg-surface ring-1 ring-inset ring-line-strong", num: "text-faint", label: "Mendatang" },
   gratis: { block: "bg-well", num: "text-muted", label: "Gratis" },
   dibebaskan: {

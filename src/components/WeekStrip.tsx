@@ -44,26 +44,40 @@ function weekText(w: StripWeek) {
   return `${formatRange(w.start, w.end)} · ${st} · ${formatMoney(w.amount)}${extra}`;
 }
 
-/** Small, read-only date tiles for list rows. */
-export function MiniStrip({ weeks }: { weeks: StripWeek[] }) {
+/**
+ * Small, read-only date tiles for list rows. With `mondays` (the list's shared
+ * weeks, oldest first) every row lines up under the same dates: a week the
+ * renter has no tile for (after moving out) is an empty dashed slot. Only the
+ * current week (the last of them) is underlined.
+ */
+export function MiniStrip({ weeks, mondays }: { weeks: StripWeek[]; mondays?: DateStr[] }) {
   if (!weeks.length) return null;
-  const late = weeks.filter((w) => w.state === "belum").length;
+  const byStart = new Map(weeks.map((w) => [w.start, w]));
+  const slots = mondays ?? weeks.map((w) => w.start);
+  const current = slots[slots.length - 1];
+  const shown = slots.map((m) => byStart.get(m)).filter((w): w is StripWeek => !!w);
+  const late = shown.filter((w) => w.state === "belum").length;
   return (
     <div
       className="flex gap-1"
       role="img"
-      aria-label={`${weeks.length} minggu terakhir: ${late ? `${late} belum dibayar` : "tidak ada tunggakan"}`}
+      aria-label={`${slots.length} minggu terakhir: ${late ? `${late} belum dibayar` : "tidak ada tunggakan"}`}
     >
-      {weeks.map((w) => (
-        <span
-          key={w.start}
-          title={weekText(w)}
-          className={`relative grid size-[1.6rem] place-items-center rounded-[3px] sm:size-7 ${STRIP_STYLE[w.state].block}`}
-        >
-          <span className={`numeral text-[0.82rem] sm:text-[0.9rem] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
-          {w.state === "berjalan" ? <span className="absolute inset-x-1.5 -bottom-1.5 h-0.5 rounded-full bg-ink" /> : null}
-        </span>
-      ))}
+      {slots.map((m) => {
+        const w = byStart.get(m);
+        if (!w)
+          return <span key={m} className="size-[1.6rem] rounded-[3px] border border-dashed border-line sm:size-7" title="Tidak di SB" />;
+        return (
+          <span
+            key={w.start}
+            title={weekText(w)}
+            className={`relative grid size-[1.6rem] place-items-center rounded-[3px] sm:size-7 ${STRIP_STYLE[w.state].block}`}
+          >
+            <span className={`numeral text-[0.82rem] sm:text-[0.9rem] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
+            {w.state === "berjalan" && w.start === current ? <span className="absolute inset-x-1.5 -bottom-1.5 h-0.5 rounded-full bg-ink" /> : null}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -99,7 +113,9 @@ export function WeekStrip({ weeks, mobileCount = 8 }: { weeks: StripWeek[]; mobi
                 <span className={`label absolute top-1.5 text-[0.6rem] tracking-[0.08em] ${STRIP_STYLE[w.state].num} opacity-80`}>{month}</span>
               ) : null}
               <span className={`numeral text-[1.55rem] sm:text-[1.7rem] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
-              {w.state === "berjalan" ? <span className="absolute inset-x-3 -bottom-2 h-[3px] rounded-full bg-ink" aria-hidden="true" /> : null}
+              {w.state === "berjalan" && w.start === lastPast?.start ? (
+                <span className="absolute inset-x-3 -bottom-2 h-[3px] rounded-full bg-ink" aria-hidden="true" />
+              ) : null}
             </button>
           );
         })}
