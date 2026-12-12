@@ -1,11 +1,12 @@
 import type { StatusResult, Week } from "@/lib/billing/engine";
 import { addDays, nextMondayOnOrAfter, type DateStr } from "@/lib/dates";
 import type { FilledHistoryWeek } from "@/lib/history";
-import { formatDate, formatMoney, formatRange, monthName } from "@/lib/format";
+import { formatDate, formatMoney, formatRange, monthName, monthNameLong } from "@/lib/format";
 import { FREQUENCY_LABEL, type HistoryWeek, type Payment, type Renter } from "@/lib/types";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionTitle, StatusBadge } from "./ui";
+import { STRIP_STYLE } from "./week-style";
 import { WeekStrip } from "./WeekStrip";
 
 /** Name, status and the one number that matters (after DoorLoop's "current balance due"). */
@@ -59,71 +60,77 @@ export function StatusBlock({
   const figureTone = owes || oldHeadline ? "text-late" : s.status === "keluar" ? "text-ink" : "text-ok";
   const lines = s.pendingCount > 0 || s.openingOutstanding > 0 || renter.tanggal_keluar || s.oldDebt || (owes && old > 0);
 
+  const owedTone = owes || oldHeadline;
+  void bleed;
+
   return (
     <section>
-      {/* The passbook cover: who this is. Its stitched edge sits under the slip. */}
-      <div
-        className={`renter-cover stitch bg-sampul text-sampul-ink ${
-          bleed === "page" ? "-mx-4 -mt-6 sm:-mt-9 sm:mx-[calc(50%-50vw)]" : "-mx-4 sm:mx-0 lg:-mt-9"
-        }`}
-      >
-        <div className={`pt-3 pb-20 ${bleed === "page" ? "mx-auto max-w-6xl px-4" : "px-4 sm:px-6"}`}>
-          {back ? (
-            <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-sampul-muted hover:text-sampul-ink">
-              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
-                <path fillRule="evenodd" d="M9.78 4.22a.75.75 0 0 1 0 1.06L7.06 8l2.72 2.72a.75.75 0 1 1-1.06 1.06L5.47 8.53a.75.75 0 0 1 0-1.06l3.25-3.25a.75.75 0 0 1 1.06 0Z" clipRule="evenodd" />
-              </svg>
-              {back.label}
-            </Link>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-[1.9rem] leading-tight font-bold tracking-tight sm:text-4xl">{renter.nama}</h1>
-            <span className="rounded-[5px] bg-slip/95 p-0.5">
-              <StatusBadge status={s.status} oldDebt={old > 0} />
-            </span>
-          </div>
-          <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[1.05rem] text-sampul-muted">
+      {back ? (
+        <Link href={back.href} className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 text-[0.92rem] font-medium text-muted hover:text-ink">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
+            <path fillRule="evenodd" d="M9.78 4.22a.75.75 0 0 1 0 1.06L7.06 8l2.72 2.72a.75.75 0 1 1-1.06 1.06L5.47 8.53a.75.75 0 0 1 0-1.06l3.25-3.25a.75.75 0 0 1 1.06 0Z" clipRule="evenodd" />
+          </svg>
+          {back.label}
+        </Link>
+      ) : null}
+
+      {/* Who this is: the name as the page's heading, then the room, rate and rhythm. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="display text-[2.6rem] text-balance sm:text-[3.4rem]">{renter.nama}</h1>
+          <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.95rem] text-muted">
             <Fact icon="home">{room}</Fact>
             <Fact icon="money">
               <span>
-                <span className="tabular">{formatMoney(renter.tarif_mingguan)}</span>/minggu
+                <span className="tabular text-ink-2">{formatMoney(renter.tarif_mingguan)}</span> / minggu
               </span>
             </Fact>
             <Fact icon="calendar">Bayar {FREQUENCY_LABEL[renter.frekuensi].toLowerCase()}</Fact>
           </ul>
         </div>
+        <StatusBadge status={s.status} oldDebt={old > 0} />
       </div>
 
-      {/* The saldo slip, lifted off the cover's edge: where they stand. */}
-      <div className="slip slip-in relative -mt-14 max-w-3xl sm:mx-6">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:gap-10 sm:p-6">
+      {/* Where they stand: one calendar sheet, the figure under its label strip, the next bill as a date tile. */}
+      <div className="slip-in mt-7 overflow-hidden rounded-[4px] border border-line">
+        <div className="grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="min-w-0">
-            <div className="font-semibold text-ink-2">{headLabel}</div>
-            <div className={`tabular mt-1 text-[2.6rem] leading-none font-bold sm:text-5xl ${figureTone}`}>{headFigure}</div>
-            <div className="mt-2 text-[1.05rem] text-ink-2">{headNote}</div>
+            <div className={`label border-b px-5 py-2.5 sm:px-6 ${owedTone ? "border-late/20 bg-late-soft/60 text-late-ink" : "border-line bg-well/70 text-muted"}`}>
+              {headLabel}
+            </div>
+            <div className="px-5 pt-5 pb-6 sm:px-6">
+              <div className={`numeral text-[3.6rem] sm:text-[4.6rem] ${figureTone}`}>{headFigure}</div>
+              <div className="mt-3 text-[0.95rem] text-ink-2">{headNote}</div>
+            </div>
           </div>
           {s.nextDue && s.status !== "keluar" ? (
-            <div className="border-t border-dashed border-line-strong pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-10">
-              <div className="font-medium text-ink-2">Tagihan berikutnya</div>
-              <div className="tabular text-lg font-bold text-figure">
-                {s.nextDue.remaining > 0 ? `${formatMoney(s.nextDue.remaining)} · ${formatDate(s.nextDue.dueDate)}` : "Sudah dibayar"}
+            <div className="min-w-0 border-t border-line sm:border-t-0 sm:border-l">
+              <div className="label border-b border-line bg-well/70 px-5 py-2.5 text-muted sm:px-6">Tagihan berikutnya</div>
+              <div className="flex items-center gap-4 px-5 pt-5 pb-6 sm:px-6">
+                <DateTile date={s.nextDue.dueDate} />
+                <div className="min-w-0">
+                  <div className="numeral text-[1.9rem] text-ink">{s.nextDue.remaining > 0 ? formatMoney(s.nextDue.remaining) : "Sudah dibayar"}</div>
+                  <div className="tabular mt-1.5 text-[0.88rem] text-muted">{formatRange(s.nextDue.start, s.nextDue.end, true)}</div>
+                </div>
               </div>
-              <div className="text-[0.95rem] text-muted">{formatRange(s.nextDue.start, s.nextDue.end, true)}</div>
             </div>
           ) : null}
         </div>
         {lines ? (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line border-t border-line text-[0.95rem]">
             {owes && old > 0 ? (
-              <li className="flex justify-between gap-3 bg-late-soft/50 px-5 py-3 sm:px-6">
+              <li className="flex justify-between gap-3 bg-late-soft/40 px-5 py-3 sm:px-6">
                 <span className="font-semibold">Total belum dibayar</span>
-                <span className="tabular font-bold text-late">{formatMoney(s.overdue + old)}</span>
+                <span className="tabular font-semibold text-late">{formatMoney(s.overdue + old)}</span>
               </li>
             ) : null}
             {s.pendingCount > 0 ? (
               <li className="flex justify-between gap-3 px-5 py-3 sm:px-6">
-                <span className="font-medium text-wait-ink">Menunggu verifikasi</span>
-                <span className="tabular font-semibold text-figure">{formatMoney(s.pendingAmount)}</span>
+                <span className="inline-flex items-center gap-2 font-medium text-wait">
+                  <span className="size-2.5 rounded-full border-[1.5px] border-dashed border-current" aria-hidden="true" />
+                  Menunggu verifikasi
+                </span>
+                <span className="tabular font-semibold text-ink">{formatMoney(s.pendingAmount)}</span>
               </li>
             ) : null}
             {s.openingOutstanding > 0 ? (
@@ -135,17 +142,17 @@ export function StatusBlock({
             {s.oldDebt ? (
               <li className="flex justify-between gap-3 px-5 py-3 sm:px-6">
                 <span className="text-ink-2">
-                  Tunggakan lama <span className="text-[0.95rem] text-muted">(dicicil terpisah)</span>
+                  Tunggakan lama <span className="text-[0.88rem] text-muted">(dicicil terpisah)</span>
                 </span>
                 <span className="text-right">
                   {s.oldDebt.remaining > 0 ? (
                     <span className="font-semibold text-late">
-                      sisa <span className="tabular font-bold">{formatMoney(s.oldDebt.remaining)}</span>
+                      sisa <span className="tabular">{formatMoney(s.oldDebt.remaining)}</span>
                     </span>
                   ) : (
                     <span className="font-semibold text-ok">lunas</span>
                   )}
-                  <span className="block text-[0.95rem] text-muted">
+                  <span className="block text-[0.85rem] text-muted">
                     dibayar <span className="tabular">{formatMoney(s.oldDebt.paid)}</span> dari <span className="tabular">{formatMoney(s.oldDebt.total)}</span>
                   </span>
                 </span>
@@ -154,14 +161,25 @@ export function StatusBlock({
             {renter.tanggal_keluar ? (
               <li className="flex justify-between gap-3 px-5 py-3 sm:px-6">
                 <span className="text-ink-2">Tanggal keluar</span>
-                <span className="tabular font-semibold text-figure">{formatDate(renter.tanggal_keluar)}</span>
+                <span className="tabular font-semibold text-ink">{formatDate(renter.tanggal_keluar)}</span>
               </li>
             ) : null}
           </ul>
         ) : null}
-        {actions ? <div className="space-y-3 border-t border-line-strong bg-paper px-5 py-4 sm:px-6">{actions}</div> : null}
+        {actions ? <div className="space-y-3 border-t border-line bg-well/70 px-5 py-4 sm:px-6">{actions}</div> : null}
       </div>
     </section>
+  );
+}
+
+/** A single calendar date tile: binding strip, the day as a big numeral, the month beneath. */
+export function DateTile({ date, tone = "ink" }: { date: DateStr; tone?: "ink" | "late" }) {
+  return (
+    <span className="grid w-14 shrink-0 grid-rows-[5px_auto_auto] overflow-hidden rounded-[3px] border-[1.5px] border-ink text-center" aria-hidden="true">
+      <span className="bg-late" />
+      <span className={`numeral pt-1.5 text-[1.75rem] ${tone === "late" ? "text-late" : "text-ink"}`}>{Number(date.slice(8, 10))}</span>
+      <span className="label pb-1.5 text-[0.58rem] text-muted">{monthName(Number(date.slice(5, 7)) - 1)}</span>
+    </span>
   );
 }
 
@@ -174,7 +192,7 @@ const ICONS = {
 function Fact({ icon, children }: { icon: keyof typeof ICONS; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="size-4 opacity-80" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className="size-4 text-faint" aria-hidden="true">
         <path d={ICONS[icon]} />
       </svg>
       {children}
@@ -182,15 +200,15 @@ function Fact({ icon, children }: { icon: keyof typeof ICONS; children: ReactNod
   );
 }
 
-const WEEK_STYLE: Record<GridWeek["state"], { cls: string; dot: string; label: string }> = {
-  lunas: { cls: "bg-ok-soft text-ok", dot: "bg-ok", label: "Lunas" },
-  sebagian: { cls: "bg-wait-soft text-wait", dot: "bg-wait", label: "Sebagian" },
-  belum: { cls: "bg-late-soft text-late", dot: "bg-late", label: "Belum dibayar" },
-  berjalan: { cls: "bg-white text-ink ring-1 ring-inset ring-line-strong", dot: "bg-white ring-1 ring-line-strong", label: "Minggu berjalan" },
-  mendatang: { cls: "bg-white text-muted ring-1 ring-inset ring-line", dot: "bg-white ring-1 ring-line", label: "Mendatang" },
-  gratis: { cls: "bg-out-soft text-out", dot: "bg-out/40", label: "Gratis" },
-  dibebaskan: { cls: "bg-ok-soft text-ok ring-1 ring-inset ring-ok-block", dot: "bg-ok", label: "Dibebaskan" },
-  tidak_tinggal: { cls: "bg-paper text-muted ring-1 ring-inset ring-line", dot: "bg-paper ring-1 ring-line", label: "Tidak di SB" },
+const WEEK_STYLE: Record<GridWeek["state"], { num: string; text: string; label: string }> = {
+  lunas: { num: "text-ink", text: "text-ok", label: "Lunas" },
+  sebagian: { num: "text-wait-ink", text: "text-wait", label: "Sebagian" },
+  belum: { num: "text-late", text: "text-late", label: "Belum dibayar" },
+  berjalan: { num: "text-ink", text: "text-ink-2", label: "Minggu berjalan" },
+  mendatang: { num: "text-faint", text: "text-muted", label: "Mendatang" },
+  gratis: { num: "text-muted", text: "text-muted", label: "Gratis" },
+  dibebaskan: { num: "text-ok-ink", text: "text-ok", label: "Dibebaskan" },
+  tidak_tinggal: { num: "text-faint", text: "text-muted", label: "Tidak di SB" },
 };
 
 interface GridWeek {
@@ -280,8 +298,8 @@ export function WeekGrid({
         Pembayaran per minggu
       </SectionTitle>
       <WeekStrip weeks={strip} />
-      <details className="group mt-4 border-t border-line-strong pt-2">
-        <summary className="cursor-pointer list-none font-semibold text-sampul hover:underline [&::-webkit-details-marker]:hidden">
+      <details className="group mt-5 border-t border-line pt-2">
+        <summary className="cursor-pointer list-none text-[0.92rem] font-semibold text-ink hover:underline [&::-webkit-details-marker]:hidden">
           <span className="inline-flex min-h-11 items-center gap-1.5">
             <span className="group-open:hidden">Lihat semua minggu</span>
             <span className="hidden group-open:inline">Sembunyikan</span>
@@ -290,29 +308,33 @@ export function WeekGrid({
             </svg>
           </span>
         </summary>
-      <div className="mt-5 space-y-6">
+      <div className="mt-5 space-y-8">
         {months.map(([key, ws]) => {
           const [y, m] = key.split("-").map(Number);
           return (
             <div key={key}>
-              <h3 className="mb-2 text-sm font-medium tracking-wide text-muted uppercase">
-                {monthName(m - 1)} {y}
+              <h3 className="display mb-3 flex items-baseline gap-2 border-b-[1.5px] border-ink pb-2 text-[1.3rem]">
+                {monthNameLong(m - 1)} <span className="text-muted">{y}</span>
               </h3>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] border border-line bg-line sm:grid-cols-3 lg:grid-cols-4">
                 {[...ws].reverse().map((w) => {
                   const st = WEEK_STYLE[w.state];
                   return (
-                    <li key={w.start} className={`rounded-md px-3 py-2.5 ${st.cls}`}>
-                      <div className="tabular text-sm font-bold text-ink">{formatRange(w.start, w.end)}</div>
-                      <div className="text-sm font-medium">{st.label}</div>
+                    <li key={w.start} className="bg-surface px-3 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className={`numeral text-[1.6rem] ${st.num}`}>{Number(w.start.slice(8, 10))}</span>
+                        <span className={`mt-1 size-3 shrink-0 rounded-[2px] ${STRIP_STYLE[w.state].block}`} aria-hidden="true" />
+                      </div>
+                      <div className="tabular mt-1 text-[0.78rem] text-muted">{formatRange(w.start, w.end)}</div>
+                      <div className={`mt-1.5 text-[0.85rem] font-semibold ${st.text}`}>{st.label}</div>
                       {w.state === "sebagian" ? (
-                        <div className="tabular text-sm">
+                        <div className="tabular text-[0.82rem] text-ink-2">
                           {formatMoney(w.paid)} dari {formatMoney(w.amount)}
                         </div>
                       ) : w.state !== "gratis" && w.state !== "tidak_tinggal" ? (
-                        <div className="tabular text-sm opacity-80">{formatMoney(w.amount)}</div>
+                        <div className="tabular text-[0.82rem] text-ink-2">{formatMoney(w.amount)}</div>
                       ) : null}
-                      {w.detail ? <div className="mt-0.5 text-xs text-ink-2 [overflow-wrap:anywhere]">{w.detail}</div> : null}
+                      {w.detail ? <div className="mt-1 text-[0.75rem] text-muted [overflow-wrap:anywhere]">{w.detail}</div> : null}
                     </li>
                   );
                 })}
@@ -345,50 +367,45 @@ export function PaymentHistory({ payments, showStatus = true }: { payments: Paym
   const counted = list.filter((p) => p.status !== "ditolak").length;
   return (
     <section className="slip overflow-hidden">
-      <div className="flex items-baseline justify-between gap-3 border-b border-line-strong px-5 py-4">
-        <h2 className="text-lg font-bold text-sampul">Buku pembayaran</h2>
-        <span className="text-[0.95rem] text-muted">{counted} pembayaran</span>
+      <div className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-ink px-5 pt-5 pb-3">
+        <h2 className="display text-[1.45rem] text-ink">Buku pembayaran</h2>
+        <span className="text-[0.85rem] text-muted">
+          <span className="tabular">{counted}</span> pembayaran
+        </span>
       </div>
       {list.length === 0 ? (
-        <p className="px-5 py-6 text-ink-2">Belum ada pembayaran.</p>
+        <p className="px-5 py-6 text-muted">Belum ada pembayaran.</p>
       ) : (
-        <table className="w-full text-left">
-          <thead className="border-b border-line-strong bg-paper text-[0.8rem] tracking-wider text-muted uppercase">
-            <tr>
-              <th className="py-2 pr-2 pl-5 font-semibold">Tanggal</th>
-              <th className="border-l border-line px-3 py-2 font-semibold">Keterangan</th>
-              <th className="border-l border-line py-2 pr-5 pl-2 text-right font-semibold">Jumlah</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {list.map((p) => {
-              const off = p.status === "ditolak";
-              return (
-                <tr key={p.id} className={off ? "text-muted" : undefined}>
-                  <td className="tabular w-[6.5rem] py-3 pr-2 pl-5 align-top text-[0.95rem] whitespace-nowrap text-figure">
-                    {formatDate(p.tanggal_bayar).replace(/ \d{4}$/, "")}
-                    <span className="block text-[0.8rem] text-muted">{p.tanggal_bayar.slice(0, 4)}</span>
-                  </td>
-                  <td className="border-l border-line px-3 py-3 align-top">
-                    <div className="font-medium">
-                      {p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"}
-                      <span className="font-normal text-ink-2"> · {p.metode === "tunai" ? "tunai" : "transfer"}</span>
-                    </div>
-                    {off ? <div className="text-[0.95rem] font-semibold text-late">Dibatalkan</div> : null}
-                    {showStatus && p.status === "menunggu" ? (
-                      <div className="mt-1">
-                        <StatusBadge status="menunggu" />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className={`tabular border-l border-line py-3 pr-5 pl-2 text-right align-top text-[1.05rem] font-bold ${off ? "line-through" : "text-figure"}`}>
-                    {formatMoney(p.jumlah)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ul className="divide-y divide-line">
+          {list.map((p) => {
+            const off = p.status === "ditolak";
+            return (
+              <li key={p.id} className={`flex items-center gap-4 px-5 py-3.5 ${off ? "text-muted" : ""}`}>
+                <span className="grid w-11 shrink-0 place-items-center rounded-[3px] border border-line-strong py-1 text-center">
+                  <span className={`numeral text-[1.3rem] ${off ? "text-muted" : "text-ink"}`}>{Number(p.tanggal_bayar.slice(8, 10))}</span>
+                  <span className="label text-[0.55rem] text-muted" title={p.tanggal_bayar.slice(0, 4)}>
+                    {monthName(Number(p.tanggal_bayar.slice(5, 7)) - 1)}
+                  </span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"}</span>
+                  <span className="block text-[0.85rem] text-muted">
+                    {p.metode === "tunai" ? "Tunai" : "Transfer"}
+                    {off ? <span className="font-semibold text-late"> · Dibatalkan</span> : null}
+                  </span>
+                  {showStatus && p.status === "menunggu" ? (
+                    <span className="mt-1 block">
+                      <StatusBadge status="menunggu" />
+                    </span>
+                  ) : null}
+                </span>
+                <span className={`numeral shrink-0 text-[1.45rem] ${off ? "line-through" : p.status === "menunggu" ? "text-wait" : "text-ok"}`}>
+                  {formatMoney(p.jumlah)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

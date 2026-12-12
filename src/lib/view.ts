@@ -1,6 +1,6 @@
 import { computeStatus, type DisplayStatus, type StatusResult } from "./billing/engine";
 import { mondayOf, monthKey, type DateStr } from "./dates";
-import { HOUSES, type Frequency, type House, type Renter, type Room, type Snapshot } from "./types";
+import { HOUSES, type Frequency, type House, type PaymentMethod, type PaymentPurpose, type Renter, type Room, type Snapshot } from "./types";
 
 /**
  * Public view models. These are passed to Client Components and rendered on
@@ -25,6 +25,18 @@ export interface PublicRenterRow {
 }
 
 const RECENT_WEEKS = 8;
+
+/** One approved payment, as listed under "Terkumpul bulan ini" on the public overview. */
+export interface PublicPaymentRow {
+  id: string;
+  penyewaId: string;
+  nama: string;
+  rumah: House | "-";
+  tanggal: DateStr;
+  jumlah: number;
+  metode: PaymentMethod;
+  untuk: PaymentPurpose;
+}
 
 export interface HouseSummary {
   key: House | "Semua";
@@ -98,9 +110,26 @@ export function buildOverview(snap: Snapshot, today: DateStr) {
     };
   };
 
+  // The payments behind "Terkumpul bulan ini" (same filter as collectedThisMonth), newest first.
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const monthPayments: PublicPaymentRow[] = snap.payments
+    .filter((p) => byId.has(p.penyewa_id) && p.status === "disetujui" && monthKey(p.tanggal_bayar) === month)
+    .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar) || b.dibuat_pada.localeCompare(a.dibuat_pada))
+    .map((p) => ({
+      id: p.id,
+      penyewaId: p.penyewa_id,
+      nama: byId.get(p.penyewa_id)!.nama,
+      rumah: byId.get(p.penyewa_id)!.rumah,
+      tanggal: p.tanggal_bayar,
+      jumlah: p.jumlah,
+      metode: p.metode,
+      untuk: p.untuk,
+    }));
+
   return {
     rows,
     statuses,
+    monthPayments,
     summaries: [summarise("Semua"), ...HOUSES.map((h) => summarise(h))],
   };
 }

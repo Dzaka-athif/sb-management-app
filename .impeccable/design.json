@@ -1,64 +1,303 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-19T00:00:00Z",
-  "title": "Design System: Rumah Sabilillah",
+  "generatedAt": "2026-12-12T07:07:03Z",
+  "title": "Design System: Sabilillah Sydney",
   "extensions": {
     "colorMeta": {
-      "sampul": { "role": "primary", "displayName": "Passbook Cover Teal", "canonical": "#0d4f4b", "tonalRamp": ["#04211f", "#083a37", "#0d4f4b", "#2f6f6a", "#5a918b", "#8db6b0", "#c3dcd7", "#eaf5f1"] },
-      "sampul-dark": { "role": "primary", "displayName": "Cover Shadow Teal", "canonical": "#083a37" },
-      "sampul-ink": { "role": "primary", "displayName": "Cover Ink", "canonical": "#eaf5f1" },
-      "sampul-muted": { "role": "primary", "displayName": "Cover Muted", "canonical": "#b3d3cb" },
-      "figure": { "role": "secondary", "displayName": "Printer-Ink Blue", "canonical": "#1b2b6b", "tonalRamp": ["#0b1233", "#141f50", "#1b2b6b", "#3a4a8a", "#6574a8", "#97a2c7", "#c8cee3", "#eceff7"] },
-      "ink": { "role": "neutral", "displayName": "Ledger Black", "canonical": "#13201c" },
-      "ink-2": { "role": "neutral", "displayName": "Ink 2", "canonical": "#31423c" },
-      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#53635d" },
-      "line": { "role": "neutral", "displayName": "Mint Hairline", "canonical": "#cddbd4" },
-      "line-strong": { "role": "neutral", "displayName": "Strong Rule", "canonical": "#a7bdb2" },
-      "page": { "role": "neutral", "displayName": "Security Tint", "canonical": "#e7f0eb", "tonalRamp": ["#1c2723", "#34433d", "#53635d", "#7d8f88", "#a7bdb2", "#cddbd4", "#e7f0eb", "#fcfefd"] },
-      "paper": { "role": "neutral", "displayName": "Well Paper", "canonical": "#eef5f1" },
-      "slip": { "role": "neutral", "displayName": "Slip White", "canonical": "#fcfefd" },
-      "ok": { "role": "tertiary", "displayName": "Lunas Green", "canonical": "#1d6a48", "tonalRamp": ["#0b2c1d", "#145137", "#1d6a48", "#2b8559", "#56a37c", "#8fc4a7", "#c3e1d0", "#dbeee3"] },
-      "ok-ink": { "role": "tertiary", "displayName": "Lunas Ink", "canonical": "#145137" },
-      "ok-soft": { "role": "tertiary", "displayName": "Lunas Tint", "canonical": "#dbeee3" },
-      "ok-block": { "role": "tertiary", "displayName": "Lunas Block", "canonical": "#2b8559" },
-      "late": { "role": "tertiary", "displayName": "Belum Red", "canonical": "#b3261e", "tonalRamp": ["#3d0c09", "#8b1c16", "#b3261e", "#c9372e", "#d9665f", "#e89a95", "#f3c9c5", "#fae3e0"] },
-      "late-ink": { "role": "tertiary", "displayName": "Belum Ink", "canonical": "#8b1c16" },
-      "late-soft": { "role": "tertiary", "displayName": "Belum Tint", "canonical": "#fae3e0" },
-      "late-block": { "role": "tertiary", "displayName": "Belum Block", "canonical": "#c9372e" },
-      "wait": { "role": "tertiary", "displayName": "Sebagian Amber", "canonical": "#855700", "tonalRamp": ["#2e1e00", "#684300", "#855700", "#b07a05", "#d4960f", "#e5bd5e", "#f2dba0", "#faefd1"] },
-      "wait-ink": { "role": "tertiary", "displayName": "Sebagian Ink", "canonical": "#684300" },
-      "wait-soft": { "role": "tertiary", "displayName": "Sebagian Tint", "canonical": "#faefd1" },
-      "wait-block": { "role": "tertiary", "displayName": "Sebagian Block", "canonical": "#d4960f" },
-      "out": { "role": "tertiary", "displayName": "Keluar Grey-Green", "canonical": "#5a6863", "tonalRamp": ["#1f2522", "#434f4a", "#5a6863", "#7d8a85", "#a0aea8", "#bfcdc6", "#d5e0db", "#e2eae6"] },
-      "out-ink": { "role": "tertiary", "displayName": "Keluar Ink", "canonical": "#434f4a" },
-      "out-soft": { "role": "tertiary", "displayName": "Keluar Tint", "canonical": "#e2eae6" },
-      "out-block": { "role": "tertiary", "displayName": "Keluar Block", "canonical": "#bfcdc6" }
+      "ink": {
+        "role": "primary",
+        "displayName": "Calendar Ink",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#141414",
+          "#2a2925",
+          "#3b3934",
+          "#6b6861",
+          "#a7a39a",
+          "#d9d6ce",
+          "#f6f5f1"
+        ]
+      },
+      "ink-hover": {
+        "role": "primary",
+        "displayName": "Warm Ink",
+        "canonical": "#36342f"
+      },
+      "ink-2": {
+        "role": "primary",
+        "displayName": "Ink 2",
+        "canonical": "#3b3934"
+      },
+      "on-ink": {
+        "role": "primary",
+        "displayName": "On Ink",
+        "canonical": "#ffffff"
+      },
+      "on-ink-muted": {
+        "role": "primary",
+        "displayName": "On Ink Muted",
+        "canonical": "#b8b5ad"
+      },
+      "late": {
+        "role": "secondary",
+        "displayName": "Calendar Red",
+        "canonical": "#c8102e",
+        "tonalRamp": [
+          "#3f0610",
+          "#6e0919",
+          "#9e0c24",
+          "#c8102e",
+          "#de4a5f",
+          "#ec8e9b",
+          "#f6c7ce",
+          "#fcebee"
+        ]
+      },
+      "late-ink": {
+        "role": "secondary",
+        "displayName": "Owed Ink",
+        "canonical": "#9e0c24"
+      },
+      "late-soft": {
+        "role": "secondary",
+        "displayName": "Owed Tint",
+        "canonical": "#fcebee"
+      },
+      "late-block": {
+        "role": "secondary",
+        "displayName": "Owed Ring",
+        "canonical": "#c8102e"
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Lunas Green",
+        "canonical": "#1d6b45",
+        "tonalRamp": [
+          "#0a2618",
+          "#155234",
+          "#1d6b45",
+          "#2f8a5c",
+          "#5aa780",
+          "#93c7ab",
+          "#c6e1d2",
+          "#e7f1eb"
+        ]
+      },
+      "ok-ink": {
+        "role": "tertiary",
+        "displayName": "Lunas Ink",
+        "canonical": "#155234"
+      },
+      "ok-soft": {
+        "role": "tertiary",
+        "displayName": "Lunas Tint",
+        "canonical": "#e7f1eb"
+      },
+      "ok-block": {
+        "role": "tertiary",
+        "displayName": "Lunas Block",
+        "canonical": "#1d6b45"
+      },
+      "wait": {
+        "role": "tertiary",
+        "displayName": "Waiting Amber",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "#2e1e00",
+          "#6b4500",
+          "#8a5a00",
+          "#b0760a",
+          "#c98a12",
+          "#e2b55a",
+          "#f0d79f",
+          "#f8efda"
+        ]
+      },
+      "wait-ink": {
+        "role": "tertiary",
+        "displayName": "Waiting Ink",
+        "canonical": "#6b4500"
+      },
+      "wait-soft": {
+        "role": "tertiary",
+        "displayName": "Waiting Tint",
+        "canonical": "#f8efda"
+      },
+      "wait-block": {
+        "role": "tertiary",
+        "displayName": "Partial Ring",
+        "canonical": "#c98a12"
+      },
+      "out": {
+        "role": "tertiary",
+        "displayName": "Moved-out Grey",
+        "canonical": "#6b6861"
+      },
+      "out-ink": {
+        "role": "tertiary",
+        "displayName": "Moved-out Ink",
+        "canonical": "#4b4944"
+      },
+      "out-soft": {
+        "role": "tertiary",
+        "displayName": "Moved-out Tint",
+        "canonical": "#efede8"
+      },
+      "out-block": {
+        "role": "tertiary",
+        "displayName": "Moved-out Block",
+        "canonical": "#d3d0c8"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#6b6861"
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint (marks only)",
+        "canonical": "#a7a39a"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Warm Hairline",
+        "canonical": "#eceae4"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#d9d6ce"
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Calendar Stock",
+        "canonical": "#ffffff"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "#ffffff"
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Warm Well",
+        "canonical": "#f6f5f1",
+        "tonalRamp": [
+          "#2a2925",
+          "#4b4944",
+          "#6b6861",
+          "#a7a39a",
+          "#d9d6ce",
+          "#eceae4",
+          "#f6f5f1",
+          "#ffffff"
+        ]
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "Page title and the renter's name on the cover; 1.9rem, 2.25rem from sm." },
-      "figure-display": { "displayName": "Figure Display", "purpose": "The saldo figure on the slip only; 2.6rem, 3rem from sm." },
-      "headline": { "displayName": "Headline", "purpose": "Section titles on sheets, in cover teal." },
-      "body": { "displayName": "Body", "purpose": "All running text at a 17px root (html 106.25%)." },
-      "figure": { "displayName": "Figure", "purpose": "Every money amount, date and count, tabular mono at the size of its context." },
-      "label": { "displayName": "Label", "purpose": "Uppercase admin and ledger table headers only." }
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title, one per page. 2.6rem phone / 3.4rem wide; landing 2.9rem / 3.8rem. Archivo condensed 78%."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads on a 1.5px ink rule (1.6rem)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titles inside sheets: 1.45rem section titles, 1.3rem sheet/form/collapsible titles; landing entries 1.9rem / 2.2rem."
+      },
+      "numeral": {
+        "displayName": "Calendar Numeral",
+        "purpose": "Big figures, Archivo condensed 72%. Ramp: 0.82, 0.9, 0.95, 1.15, 1.3, 1.5, 1.55, 1.7, 1.75, 2.3, 2.5, 2.6, 2.8, 3.1, 3.6, 4.6, 6, 10.5rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and cells, 0.95rem (1rem base); names 1.02rem semibold; 1.05rem emphasised values."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "0.92rem subtitles, nav, buttons; 0.88rem and 0.85rem meta, legends, notes; 0.75–0.8rem room codes and tags."
+      },
+      "tabular": {
+        "displayName": "Inline Figures",
+        "purpose": "Money, dates, counts and Hijri dates inside text: semi-condensed 88%, tabular."
+      },
+      "label": {
+        "displayName": "Strip Label",
+        "purpose": "Uppercase 0.6875rem for totals strips and table heads only; tile month marks 0.55–0.62rem; leaf weekday 0.75–0.8rem at 0.3em tracking."
+      }
     },
     "shadows": [
-      { "name": "slip-lift", "value": "0 1px 0 rgb(13 79 75 / 0.05), 0 10px 28px -18px rgb(13 79 75 / 0.45)", "purpose": "The saldo slip and the payment ledger only." },
-      { "name": "cover-edge", "value": "0 1px 0 rgb(8 58 55)", "purpose": "1px printed bottom edge on the primary button." }
+      {
+        "name": "hanging-leaf",
+        "value": "0 1px 0 var(--color-line), 0 22px 40px -28px rgb(20 20 20 / 0.35)",
+        "purpose": "The landing calendar leaf only; the one lifted object."
+      },
+      {
+        "name": "punch-hole",
+        "value": "inset 0 1px 1px rgb(0 0 0 / 0.25)",
+        "purpose": "Punch holes in the leaf's binding band."
+      },
+      {
+        "name": "segment-thumb",
+        "value": "0 1px 2px rgb(20 20 20 / 0.12)",
+        "purpose": "Active thumb of the house segmented control."
+      }
     ],
     "motion": [
-      { "name": "slip-in", "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Saldo slip rises 10px and gains its shadow on load; only under prefers-reduced-motion: no-preference." },
-      { "name": "state-colors", "value": "transition-colors (150ms default)", "purpose": "Hover and focus color changes on buttons, inputs and nav." }
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The house easing for authored motion."
+      },
+      {
+        "name": "ink-in",
+        "value": "520ms ease-out-expo, 28ms stagger per tile; from opacity 0, translateY(6px) scale(0.96) blur(2px)",
+        "purpose": "Week tiles ink in left to right, once. Off under reduced motion."
+      },
+      {
+        "name": "slip-in",
+        "value": "420ms ease-out-expo; from opacity 0, translateY(8px)",
+        "purpose": "A revealed slip or the landing leaf rises in. Off under reduced motion."
+      },
+      {
+        "name": "state-transition",
+        "value": "150ms",
+        "purpose": "Button background, border and 1px press."
+      }
     ],
     "breakpoints": [
-      { "name": "xs", "value": "420px" },
-      { "name": "sm", "value": "640px" },
-      { "name": "lg", "value": "1024px" }
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
     ],
-    "textures": [
-      { "name": "security-tint", "value": "repeating-linear-gradient(135deg, rgb(13 79 75 / 0.035) 0 1px, transparent 1px 8px), repeating-linear-gradient(45deg, rgb(13 79 75 / 0.025) 0 1px, transparent 1px 11px)", "purpose": "Page ground guilloche on body." },
-      { "name": "stitch", "value": "repeating-linear-gradient(90deg, #083a37 0 12px, transparent 12px 17px); height 5px", "purpose": "Stitched lower edge of the cover band." },
-      { "name": "hatch", "value": "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.6) 0 1.5px, transparent 1.5px 4px)", "purpose": "Unpaid week tiles, so the state does not rest on hue." }
+    "devices": [
+      {
+        "name": "perforation",
+        "value": "height 7px; radial-gradient(circle at 5px 0, transparent 2.1px, var(--color-line-strong) 2.3px, transparent 2.8px) 0 0 / 10px 7px repeat-x",
+        "purpose": "Once under the site header and under the leaf's binding."
+      },
+      {
+        "name": "selection",
+        "value": "background ink, text white",
+        "purpose": "Text selection; caret is ink."
+      },
+      {
+        "name": "focus",
+        "value": "2px solid ink, offset 2px",
+        "purpose": "Site-wide focus-visible outline."
+      }
     ]
   },
   "components": [
@@ -66,95 +305,134 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Main action, e.g. Catat pembayaran.",
-      "html": "<button class=\"ds-btn-primary\">Catat pembayaran</button>",
-      "css": ".ds-btn-primary { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:0; border-radius:6px; background:var(--color-sampul,#0d4f4b); color:var(--color-sampul-ink,#eaf5f1); font:600 1rem 'Public Sans',system-ui,sans-serif; box-shadow:0 1px 0 rgb(8 58 55); cursor:pointer; transition:background-color .15s; } .ds-btn-primary:hover { background:var(--color-sampul-dark,#083a37); } .ds-btn-primary:focus-visible { outline:2px solid var(--color-sampul,#0d4f4b); outline-offset:2px; }"
+      "description": "Ink fill for the one main action in a form or row.",
+      "html": "<button class=\"ds-btn-primary\">Simpan pembayaran</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:0;border-radius:6px;background:var(--color-ink,#141414);color:var(--color-on-ink,#fff);font:600 0.92rem/1 Archivo,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,transform .15s}.ds-btn-primary:hover{background:var(--color-ink-hover,#36342f)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid var(--color-ink,#141414);outline-offset:2px}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Secondary action on a sheet.",
-      "html": "<button class=\"ds-btn-secondary\">Kirim pengingat</button>",
-      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid var(--color-line-strong,#a7bdb2); border-radius:6px; background:var(--color-slip,#fcfefd); color:var(--color-ink,#13201c); font:600 1rem 'Public Sans',system-ui,sans-serif; cursor:pointer; transition:background-color .15s, border-color .15s; } .ds-btn-secondary:hover { background:var(--color-paper,#eef5f1); border-color:rgb(13 79 75 / 0.5); } .ds-btn-secondary:focus-visible { outline:2px solid #0d4f4b; outline-offset:2px; }"
+      "description": "White with a strong hairline for secondary choices.",
+      "html": "<button class=\"ds-btn-secondary\">Batal</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:600 0.92rem/1 Archivo,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,border-color .15s,transform .15s}.ds-btn-secondary:hover{border-color:rgb(20 20 20/.4);background:var(--color-well,#f6f5f1)}.ds-btn-secondary:active{transform:translateY(1px)}.ds-btn-secondary:focus-visible{outline:2px solid var(--color-ink,#141414);outline-offset:2px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions as a 1.5px ink outline, no red at rest.",
+      "html": "<button class=\"ds-btn-danger\">Hapus</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1.5px solid var(--color-ink,#141414);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:600 0.92rem/1 Archivo,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-btn-danger:active{transform:translateY(1px)}.ds-btn-danger:focus-visible{outline:2px solid var(--color-ink,#141414);outline-offset:2px}"
     },
     {
       "name": "Text Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Form control on a sheet.",
+      "description": "40px field with strong hairline; focus turns the border ink.",
       "html": "<input class=\"ds-input\" placeholder=\"Cari nama...\" />",
-      "css": ".ds-input { height:44px; width:100%; padding:0 12px; border:1px solid var(--color-line-strong,#a7bdb2); border-radius:6px; background:var(--color-slip,#fcfefd); color:var(--color-ink,#13201c); font:400 1rem 'Public Sans',system-ui,sans-serif; transition:border-color .15s; } .ds-input::placeholder { color:var(--color-muted,#53635d); } .ds-input:hover { border-color:rgb(13 79 75 / 0.45); } .ds-input:focus { outline:none; border-color:#0d4f4b; box-shadow:0 0 0 3px rgb(13 79 75 / 0.15); }"
+      "css": ".ds-input{height:40px;width:100%;max-width:280px;padding:0 12px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:6px;background:var(--color-surface,#fff);color:var(--color-ink,#141414);font:400 0.95rem Archivo,ui-sans-serif,system-ui,sans-serif;transition:border-color .15s}.ds-input::placeholder{color:var(--color-muted,#6b6861)}.ds-input:hover{border-color:rgb(20 20 20/.35)}.ds-input:focus{outline:none;border-color:var(--color-ink,#141414);box-shadow:0 0 0 3px rgb(20 20 20/.1)}"
     },
     {
-      "name": "Cover Band Nav",
+      "name": "Header Brand",
       "kind": "nav",
-      "refersTo": "nav-link-active",
-      "description": "Site nav on the teal cover band with its stitched edge.",
-      "html": "<header class=\"ds-cover\"><strong>Rumah Sabilillah</strong><nav><a class=\"ds-nav ds-nav-on\" href=\"#\">Ringkasan</a><a class=\"ds-nav\" href=\"#\">Admin</a></nav></header>",
-      "css": ".ds-cover { position:relative; display:flex; justify-content:space-between; align-items:center; padding:12px 16px 16px; background:#0d4f4b; color:#eaf5f1; font-family:'Public Sans',system-ui,sans-serif; } .ds-cover::after { content:''; position:absolute; left:0; right:0; bottom:0; height:5px; background:repeating-linear-gradient(90deg,#083a37 0 12px,transparent 12px 17px); } .ds-nav { display:inline-block; padding:8px 12px; border-radius:6px; color:#b3d3cb; font-weight:600; text-decoration:none; transition:background-color .15s,color .15s; } .ds-nav:hover { background:#083a37; color:#eaf5f1; } .ds-nav-on, .ds-nav-on:hover { background:#fcfefd; color:#0d4f4b; } .ds-nav:focus-visible { outline:2px solid #eaf5f1; outline-offset:2px; }"
+      "refersTo": "nav-item-active",
+      "description": "Calendar mark beside the section name, with the active link on the well.",
+      "html": "<div class=\"ds-head\"><span class=\"ds-mark\"><span class=\"ds-mark-band\"></span><span class=\"ds-mark-code\">SB</span></span><span class=\"ds-brand\"><b>Rumah Sabilillah</b><small>Status sewa SB3 &amp; SB7</small></span><nav class=\"ds-nav\"><a aria-current=\"page\">Ringkasan</a><a>Admin</a></nav></div><div class=\"ds-perf\"></div>",
+      "css": ".ds-head{display:flex;align-items:center;gap:12px;height:64px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-mark{display:grid;grid-template-rows:7px 1fr;width:1.9rem;height:2.1rem;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;background:#fff}.ds-mark-band{background:var(--color-late,#c8102e)}.ds-mark-code{display:grid;place-items:center;font-weight:700;font-stretch:72%;font-size:.95rem;line-height:1}.ds-brand{display:flex;flex-direction:column;line-height:1.25}.ds-brand b{font-size:.98rem;font-weight:600}.ds-brand small{font-size:.8rem;color:var(--color-muted,#6b6861)}.ds-nav{margin-left:auto;display:flex;gap:4px}.ds-nav a{padding:8px 12px;border-radius:6px;font-size:.92rem;font-weight:500;color:var(--color-muted,#6b6861);cursor:pointer}.ds-nav a:hover{color:var(--color-ink,#141414)}.ds-nav a[aria-current]{background:var(--color-well,#f6f5f1);color:var(--color-ink,#141414);font-weight:600}.ds-perf{height:7px;background:radial-gradient(circle at 5px 0,transparent 2.1px,var(--color-line-strong,#d9d6ce) 2.3px,transparent 2.8px) 0 0/10px 7px repeat-x}"
     },
     {
-      "name": "Status Tag",
+      "name": "Status Marks",
       "kind": "chip",
-      "refersTo": "badge-terlambat",
-      "description": "Payment state: tint, deep ink, inset ring, icon and word. Never a link.",
-      "html": "<span class=\"ds-tag ds-tag-late\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 4.5v4M8 11.25v.01M8 1.75 14.5 13.5h-13Z\"/></svg>Terlambat</span> <span class=\"ds-tag ds-tag-ok\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\"/></svg>Lunas</span>",
-      "css": ".ds-tag { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:4px; font:600 .875rem 'Public Sans',system-ui,sans-serif; white-space:nowrap; } .ds-tag-late { background:#fae3e0; color:#8b1c16; box-shadow:inset 0 0 0 1px rgb(179 38 30 / .35); } .ds-tag-ok { background:#dbeee3; color:#145137; box-shadow:inset 0 0 0 1px rgb(29 106 72 / .35); }"
+      "refersTo": "status-mark",
+      "description": "Drawn mark plus word in the state's colour; no pills.",
+      "html": "<div class=\"ds-status\"><span class=\"ds-st ok\"><i></i>Lunas</span><span class=\"ds-st late\"><i></i>Terlambat</span><span class=\"ds-st wait\"><i></i>Menunggu verifikasi</span><span class=\"ds-st out\"><i></i>Keluar</span></div>",
+      "css": ".ds-status{display:flex;flex-wrap:wrap;gap:20px;font:600 .9rem Archivo,ui-sans-serif,system-ui,sans-serif}.ds-st{display:inline-flex;align-items:center;gap:8px}.ds-st i{width:10px;height:10px;border-radius:50%;box-sizing:border-box}.ds-st.ok{color:var(--color-ok,#1d6b45)}.ds-st.ok i{background:currentColor}.ds-st.late{color:var(--color-late,#c8102e)}.ds-st.late i{border:2px solid currentColor}.ds-st.wait{color:var(--color-wait,#8a5a00)}.ds-st.wait i{border:1.5px dashed currentColor}.ds-st.out{color:var(--color-out,#6b6861)}.ds-st.out i{height:2px;border-radius:0;background:currentColor}"
     },
     {
-      "name": "Sheet",
+      "name": "Week Tiles",
+      "kind": "custom",
+      "refersTo": "week-tile-paid",
+      "description": "Each week as a dated tile: paid inked, owed ringed red, partial half-filled, current underlined.",
+      "html": "<div class=\"ds-weeks\"><span class=\"ds-wk paid\">19</span><span class=\"ds-wk paid\">26</span><span class=\"ds-wk part\">2</span><span class=\"ds-wk owed\">9</span><span class=\"ds-wk owed\">16</span><span class=\"ds-wk cur\">23</span><span class=\"ds-wk next\">30</span></div>",
+      "css": ".ds-weeks{display:flex;gap:6px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-wk{position:relative;display:flex;align-items:flex-end;justify-content:center;width:52px;height:4.25rem;padding-bottom:8px;box-sizing:border-box;border-radius:4px;font-weight:700;font-stretch:72%;font-size:1.7rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;transition:transform .2s}.ds-wk:hover{transform:translateY(-2px)}.ds-wk.paid{background:var(--color-ink,#141414);color:#fff}.ds-wk.owed{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-late,#c8102e);color:var(--color-late,#c8102e)}.ds-wk.part{background:linear-gradient(to top,var(--color-wait-soft,#f8efda) 50%,#fff 50%);box-shadow:inset 0 0 0 1.5px var(--color-wait-block,#c98a12);color:var(--color-wait-ink,#6b4500)}.ds-wk.cur{background:#fff;box-shadow:inset 0 0 0 1.5px var(--color-ink,#141414)}.ds-wk.cur::after{content:'';position:absolute;left:12px;right:12px;bottom:-8px;height:3px;border-radius:9px;background:var(--color-ink,#141414)}.ds-wk.next{background:#fff;box-shadow:inset 0 0 0 1px var(--color-line-strong,#d9d6ce);color:var(--color-faint,#a7a39a)}"
+    },
+    {
+      "name": "Date Tile and Room Code",
+      "kind": "custom",
+      "refersTo": "room-code",
+      "description": "Small tear-off date tile with red binding band, and the fixed room-code cell.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-date\"><span class=\"b\"></span><span class=\"n\">15</span><span class=\"m\">DES</span></span><span class=\"ds-room\">SB3·2</span></div>",
+      "css": ".ds-row{display:flex;align-items:center;gap:20px;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-date{display:grid;grid-template-rows:5px auto auto;width:56px;border:1.5px solid var(--color-ink,#141414);border-radius:3px;overflow:hidden;text-align:center}.ds-date .b{background:var(--color-late,#c8102e)}.ds-date .n{padding-top:6px;font-weight:700;font-stretch:72%;font-size:1.75rem;line-height:.92}.ds-date .m{padding-bottom:6px;font-size:.58rem;font-weight:600;letter-spacing:.11em;color:var(--color-muted,#6b6861)}.ds-room{display:inline-flex;align-items:center;height:24px;padding:0 6px;border:1px solid var(--color-line-strong,#d9d6ce);border-radius:3px;font-size:.75rem;font-weight:600;font-stretch:88%;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--color-ink-2,#3b3934)}"
+    },
+    {
+      "name": "Totals Band",
       "kind": "card",
-      "refersTo": "sheet",
-      "description": "Flat container on the tinted page; no shadow.",
-      "html": "<section class=\"ds-sheet\"><h2>Penyewa</h2><p>Sembilan penyewa aktif.</p></section>",
-      "css": ".ds-sheet { padding:16px; background:#fcfefd; border:1px solid #cddbd4; border-radius:6px; font-family:'Public Sans',system-ui,sans-serif; color:#13201c; } .ds-sheet h2 { margin:0 0 4px; font-size:1.125rem; font-weight:700; color:#0d4f4b; } .ds-sheet p { margin:0; color:#53635d; }"
-    },
-    {
-      "name": "Saldo Slip",
-      "kind": "custom",
-      "description": "The lifted slip with the one figure that matters, overlapping the cover's edge.",
-      "html": "<div class=\"ds-slip\"><div class=\"ds-slip-l\"><div>Belum dibayar</div><div class=\"ds-big\">$480</div><div>6 minggu · 5 Okt–15 Nov 2026</div></div><div class=\"ds-slip-r\"><div>Tagihan berikutnya</div><div class=\"ds-fig\">$160 · 30 Nov 2026</div></div></div>",
-      "css": ".ds-slip { display:flex; gap:40px; align-items:flex-end; padding:24px; background:#fcfefd; border:1px solid #cddbd4; border-radius:6px; box-shadow:0 1px 0 rgb(13 79 75 / .05), 0 10px 28px -18px rgb(13 79 75 / .45); font-family:'Public Sans',system-ui,sans-serif; color:#31423c; } .ds-big { font:700 3rem/1 'Spline Sans Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; letter-spacing:-.01em; color:#b3261e; margin:4px 0 8px; } .ds-slip-r { padding-left:40px; border-left:1px dashed #a7bdb2; } .ds-fig { font:700 1.125rem 'Spline Sans Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; color:#1b2b6b; }"
-    },
-    {
-      "name": "Week Strip",
-      "kind": "custom",
-      "description": "One tile per week with a drawn mark; unpaid tiles hatched.",
-      "html": "<div class=\"ds-weeks\"><span class=\"ds-wk ds-ok\">✓</span><span class=\"ds-wk ds-late\">×</span><span class=\"ds-wk ds-part\">–</span><span class=\"ds-wk ds-now\"></span></div>",
-      "css": ".ds-weeks { display:flex; gap:4px; } .ds-wk { display:grid; place-items:center; width:48px; height:40px; border-radius:6px; color:#fff; font:700 14px 'Spline Sans Mono',monospace; } .ds-ok { background:#2b8559; } .ds-late { background:#c9372e repeating-linear-gradient(135deg, rgb(255 255 255 / .6) 0 1.5px, transparent 1.5px 4px); } .ds-part { background:linear-gradient(to top,#d4960f 50%,#faefd1 50%); box-shadow:inset 0 0 0 1px #d4960f; color:#684300; } .ds-now { background:#fcfefd; box-shadow:inset 0 0 0 2px #0d4f4b; }"
+      "refersTo": "totals-strip",
+      "description": "Calendar header strips over big numerals in one hairline frame; the owed cell's strip is tinted red.",
+      "html": "<div class=\"ds-band\"><div class=\"c\"><div class=\"s owed\">Belum dibayar</div><div class=\"v late\">$3,070</div></div><div class=\"c\"><div class=\"s\">Penyewa aktif</div><div class=\"v\">9</div></div><div class=\"c\"><div class=\"s\">Menunggu verifikasi</div><div class=\"v wait\">1</div></div></div>",
+      "css": ".ds-band{display:grid;grid-template-columns:1.4fr 1fr 1fr;border:1px solid var(--color-line,#eceae4);border-radius:4px;overflow:hidden;font-family:Archivo,ui-sans-serif,system-ui,sans-serif}.ds-band .c+.c{border-left:1px solid var(--color-line,#eceae4)}.ds-band .c{cursor:pointer;transition:background-color .15s}.ds-band .c:hover{background:rgb(246 245 241/.5)}.ds-band .s{padding:10px 20px;border-bottom:1px solid var(--color-line,#eceae4);background:rgb(246 245 241/.7);font-size:.6875rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--color-muted,#6b6861)}.ds-band .s.owed{background:rgb(252 235 238/.6);border-color:rgb(200 16 46/.2);color:var(--color-late-ink,#9e0c24)}.ds-band .v{padding:16px 20px;font-weight:700;font-stretch:72%;font-size:3.1rem;line-height:.92;font-variant-numeric:tabular-nums lining-nums;color:var(--color-ink,#141414)}.ds-band .v.late{color:var(--color-late,#c8102e)}.ds-band .v.wait{color:var(--color-wait,#8a5a00)}"
     }
   ],
   "narrative": {
-    "northStar": "Buku Tabungan",
-    "overview": "The site reads like an Indonesian bank passbook. A teal cover band carries the shell. Pages sit on a pale security-tint ground with a faint diagonal guilloche. Content lives on paper-white sheets ruled with hairline mint lines, and every figure (money, dates, counts) is printed in a tabular mono in printer-ink blue-black, or in the fixed red or green of its payment state. The one figure that matters on a renter's page sits on a lifted slip that overlaps the cover's stitched edge.\n\nDensity follows the reader. Renters, many older and on phones, get one large reading size and one big figure. Admins get the same language at table density: all renters on one ruled sheet, hairline rows, actions labelled in words. The root type size is raised to 106.25% for the whole site. The world rejects the grey-card SaaS dashboard of stacked, shadowed, rounded boxes; surfaces are flat sheets, and lift is reserved.",
+    "northStar": "Kalender Dinding",
+    "overview": "**Creative North Star: \"Kalender Dinding\"**\n\nRent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is today's leaf: a red binding band with punch holes, the weekday, a giant date, the month and the Hijri date.\n\nDensity follows the job. Renters arriving from WhatsApp see one big figure and their tiles; pengurus work the same sheets at table density, hairline rows, actions labelled in words. The world refuses the KPI-card SaaS dashboard (stacked shadowed rounded boxes, icon-topped stat cards) and religious kitsch. Copy is Indonesian throughout.",
     "keyCharacteristics": [
-      "Teal cover band with a dashed stitch along its lower edge.",
-      "Security-tint page ground (two crossed hairline gradients at 3.5% and 2.5% teal).",
-      "Flat paper sheets with 1px mint hairlines; only two slips cast a shadow.",
-      "Figures in Spline Sans Mono, tabular, printer-ink blue by default.",
-      "Four fixed state inks, each always paired with its word and a drawn mark."
+      "One family, Archivo, with its width axis doing the work: condensed for numerals and display, normal width for words.",
+      "Ink for figures, primary actions, selection and focus; red only for money owed.",
+      "Flat sheets with 1px hairlines; section heads on a 1.5px ink rule.",
+      "Week tiles, date tiles and room-code cells as the recurring objects.",
+      "One perforated rule under the site header; one lifted object, the landing leaf."
     ],
     "rules": [
-      { "name": "The Word-With-Ink Rule", "body": "A state color never appears alone. Badges carry an icon and a word; week tiles carry a drawn mark (check, cross, dash) and unpaid tiles add a white hatch; the legend is always visible.", "section": "colors" },
-      { "name": "The Figure Ink Rule", "body": "A figure is printed in printer-ink blue unless it states money owed (late red) or paid/credit (ok green). Never print figures in body black.", "section": "colors" },
-      { "name": "The Printed Figure Rule", "body": "Money, dates and counts are always set with the tabular mono class, including inside sentences (\"Baru $1,290 · Lama $60\").", "section": "typography" },
-      { "name": "The One Reading Size Rule", "body": "Renter-facing text does not drop below 0.95rem; 0.8rem is reserved for admin table headers.", "section": "typography" },
-      { "name": "The Two Slips Rule", "body": "Only the saldo slip and the payment ledger cast a shadow. Every other container is a flat sheet. If a third surface wants lift, it is a sheet.", "section": "elevation" }
+      {
+        "name": "The Red Means Owed Rule",
+        "body": "Calendar red appears only on money owed and unpaid weeks. The single exception is the red binding band at the top of a calendar mark, date tile or the landing leaf, which is the calendar's own printing, not a state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word Carries It Rule",
+        "body": "No state rests on colour alone: every status has its word and a drawn mark (filled dot paid, ring owed, dashed ring waiting, bar moved out); every tile state has a legend word and a full label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Is Action Rule",
+        "body": "Primary actions, selection, focus and the current item are ink, never a brand hue. There is no accent colour beyond the three states.",
+        "section": "colors"
+      },
+      {
+        "name": "The Width Not Weight Rule",
+        "body": "Figures and headings are separated from text by the condensed width of the same family, never by a second typeface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Any figure that can line up with another uses tabular numerals (`.tabular` inline, `.numeral` for the big ones).",
+        "section": "typography"
+      },
+      {
+        "name": "The Hanging Leaf Rule",
+        "body": "Only the landing's calendar leaf is lifted. Every other surface is a flat sheet.",
+        "section": "elevation"
+      }
     ],
     "dos": [
-      "Do print every money amount, date and count in the tabular mono, in printer-ink blue unless it states owed (red) or paid (green).",
-      "Do pair every state color with its word and a drawn mark; keep the week legend visible.",
-      "Do build containers as flat slip-white sheets with a 1px mint hairline and 6px corners.",
-      "Do keep the cover band and its stitch as the shell on every page; on renter pages the stitch moves to the renter cover.",
-      "Do keep touch targets at 44px and renter text at 0.95rem or larger."
+      "Do set every figure in Archivo's condensed cut (`.numeral` for big figures, `.tabular` inline) and every word at normal width.",
+      "Do keep calendar red to money owed and unpaid weeks, plus the binding band on calendar marks, date tiles and the leaf.",
+      "Do use ink for primary actions, the current item, selection and focus; green for paid; amber for waiting and verification.",
+      "Do pair every state colour with its word and drawn mark.",
+      "Do draw sheets with a 1px `line` hairline at 4px radius and sit section heads on a 1.5px ink rule.",
+      "Do print Gregorian dates with the Hijri date beside them where a date heads a page.",
+      "Do keep copy in Indonesian."
     ],
     "donts": [
-      "Don't add shadows to sheets, cards or tables; lift belongs to the saldo slip and the ledger only.",
-      "Don't introduce a state color outside the four fixed families, or reuse a state ink for decoration.",
-      "Don't round tags into pills or containers past 6px.",
-      "Don't set figures in Public Sans or in body black.",
-      "Don't let a wide table or tab row scroll the page sideways; it scrolls inside itself."
+      "Don't use red for errors, failures, cancellation or destructive actions; those are not money owed.",
+      "Don't put boxes inside boxes: a sheet holds rows and dividers, not nested bordered cards.",
+      "Don't add eyebrows or kickers above headings; the uppercase label belongs to strip labels and table heads only.",
+      "Don't use emoji as icons; icons are drawn 16px strokes in currentColor.",
+      "Don't add shadows to sheets, cards or buttons; only the landing leaf hangs.",
+      "Don't use a second typeface or a brand accent colour.",
+      "Don't build KPI-card dashboards with icon-topped stat boxes."
     ]
   }
 }

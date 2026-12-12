@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Public_Sans, Spline_Sans_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { SiteHeader } from "@/components/NavLinks";
 import "./globals.css";
 
-const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", display: "swap" });
-const splineMono = Spline_Sans_Mono({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-spline-mono", display: "swap" });
+// One family for the whole calendar: normal width for words, its condensed cut for numerals and display.
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Sabilillah Sydney", template: "%s · Sabilillah Sydney" },
@@ -17,20 +17,22 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0d4f4b",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${publicSans.variable} ${splineMono.variable} h-full antialiased`}>
+    <html lang="id" className={`${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="stitch bg-sampul text-sampul-ink">
+        <header className="bg-surface">
           <SiteHeader />
+          <div className="perf" aria-hidden="true" />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-9">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-10">{children}</main>
         <footer className="border-t border-line">
-          <div className="mx-auto max-w-6xl px-4 py-6 text-[0.95rem] text-muted">
-            Rumah Sabilillah dibeli dengan infaq jamaah. Jazakumullahu khairan atas amanahnya.
+          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>Rumah Sabilillah dibeli dengan infaq jamaah. Jazakumullahu khairan atas amanahnya.</p>
+            <p className="display text-base text-ink-2">Sabilillah Sydney</p>
           </div>
         </footer>
       </body>

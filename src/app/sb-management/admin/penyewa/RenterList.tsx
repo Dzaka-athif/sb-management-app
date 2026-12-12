@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { inputCls } from "@/components/styles";
+import { RoomCode } from "@/components/OverviewTable";
 import { Panel, StatusBadge, tableCls, tdCls, thCls, theadCls } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
@@ -20,16 +21,16 @@ function Amount({ r }: { r: AdminRenterRow }) {
     ) : null;
   if (r.overdue > 0)
     return (
-      <span className="font-semibold text-late">
-        <span className="tabular font-bold">{formatMoney(r.overdue)}</span>
-        <span className="block text-sm font-normal text-late-ink">{r.overdueWeeks} minggu</span>
+      <span>
+        <span className="numeral block text-[1.3rem] text-late">{formatMoney(r.overdue)}</span>
+        <span className="mt-0.5 block text-sm text-muted">{r.overdueWeeks} minggu</span>
         {old}
       </span>
     );
   if (r.credit > 0)
     return (
       <span className="text-ok">
-        kredit <span className="tabular font-semibold">{formatMoney(r.credit)}</span>
+        kredit <span className="numeral text-[1.3rem]">{formatMoney(r.credit)}</span>
         {old}
       </span>
     );
@@ -47,12 +48,15 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
       <ul className="divide-y divide-line md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={`/sb-management/admin/penyewa/${r.id}`} className="block px-4 py-3.5 active:bg-paper">
+            <Link href={`/sb-management/admin/penyewa/${r.id}`} className="block px-4 py-3.5 active:bg-well">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-semibold">{r.nama}</div>
-                  <div className="text-sm text-muted">
-                    {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg
+                <div className="flex min-w-0 items-start gap-3">
+                  <RoomCode r={r} className="mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="font-semibold">{r.nama}</div>
+                    <div className="text-sm text-muted">
+                      <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
+                    </div>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
@@ -69,9 +73,17 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
       </ul>
 
       {/* Wider screens: four columns, room/rate/frequency under the name so nothing is cut off */}
-      <table className={`${tableCls} hidden md:table`}>
+      <table className={`${tableCls} hidden table-fixed md:table`}>
+        <colgroup>
+          <col className="w-[6.5rem]" />
+          <col />
+          <col className="w-[9rem]" />
+          <col className="w-[11rem]" />
+          <col className="w-[13rem]" />
+        </colgroup>
         <thead className={theadCls}>
           <tr>
+            <th className={thCls}>Kamar</th>
             <th className={thCls}>Penyewa</th>
             <th className={`${thCls} whitespace-nowrap`}>Lunas s/d</th>
             <th className={`${thCls} text-right`}>Tunggakan</th>
@@ -80,17 +92,20 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => (
-            <tr key={r.id} className="group relative hover:bg-paper/70">
+            <tr key={r.id} className="group relative hover:bg-well/70">
               <td className={tdCls}>
-                <Link href={`/sb-management/admin/penyewa/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:text-brand">
+                <RoomCode r={r} />
+              </td>
+              <td className={tdCls}>
+                <Link href={`/sb-management/admin/penyewa/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:text-ink">
                   {r.nama}
                 </Link>
                 <div className="text-sm text-muted">
-                  {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
+                  <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
                 </div>
                 <div className="text-sm text-muted">{phoneText(r)}</div>
               </td>
-              <td className={`${tdCls} tabular whitespace-nowrap text-figure`}>{r.paidUntil ? formatDate(r.paidUntil) : "–"}</td>
+              <td className={`${tdCls} tabular whitespace-nowrap text-ink`}>{r.paidUntil ? formatDate(r.paidUntil) : "–"}</td>
               <td className={`${tdCls} text-right`}>
                 <Amount r={r} />
               </td>
@@ -131,7 +146,7 @@ export function RenterList({ rows }: { rows: AdminRenterRow[] }) {
       )}
       {left.length ? (
         <section>
-          <h2 className="mb-3 text-lg font-semibold text-ink-2">Sudah keluar ({left.length})</h2>
+          <h2 className="mb-3 display text-[1.45rem] text-ink-2">Sudah keluar ({left.length})</h2>
           <RenterTable rows={left} />
         </section>
       ) : null}

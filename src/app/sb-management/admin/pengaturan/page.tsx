@@ -68,7 +68,7 @@ async function Settings() {
         <details open={!allReady} className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
             <span>
-              <h2 className="text-lg font-semibold">Integrasi</h2>
+              <h2 className="display text-[1.45rem]">Integrasi</h2>
               <p className="mt-0.5 text-[0.95rem] text-muted">
                 {allReady ? `Semua ${checks.length} siap. Diatur lewat environment variable di Vercel.` : "Diatur lewat environment variable di Vercel."}
               </p>
@@ -114,7 +114,7 @@ async function Settings() {
       </Panel>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Perawatan</h2>
+        <h2 className="mb-3 display text-[1.45rem]">Perawatan</h2>
         <div className="grid gap-4 md:grid-cols-3">
           <ToolCard title="Siapkan Google Sheet" text="Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.">
             <ActionForm action={setupSchemaAction} submitLabel="Siapkan tab Sheet" pendingLabel="Menyiapkan…" variant="secondary" />

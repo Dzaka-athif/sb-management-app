@@ -71,7 +71,7 @@ async function Overview() {
         ) : null}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">Jumatan</h2>
+          <h2 className="display text-[1.45rem]">Jumatan</h2>
           {jumat.map((r) => (
             <WeekCard key={r.id} data={data} rec={r} />
           ))}
@@ -79,7 +79,7 @@ async function Overview() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">Bersih masjid</h2>
+          <h2 className="display text-[1.45rem]">Bersih masjid</h2>
           {bersih.map((r) => (
             <WeekCard key={r.id} data={data} rec={r} />
           ))}
@@ -87,7 +87,7 @@ async function Overview() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">Jadwal khotbah bulanan</h2>
+          <h2 className="display text-[1.45rem]">Jadwal khotbah bulanan</h2>
           {khotbah.map((r) => (
             <WeekCard key={r.id} data={data} rec={r} />
           ))}
@@ -103,7 +103,7 @@ function PlanPanel({ title, note, names, jenis, tanggal, startsLater }: { title:
     <Panel className="px-4 py-4 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold">{title}</h3>
+          <h3 className="display text-[1.45rem]">{title}</h3>
           <p className="text-sm text-muted">{note}</p>
         </div>
         {startsLater ? null : (
@@ -170,7 +170,7 @@ function KhotbahStatus({ data, today }: { data: PiketData; today: DateStr }) {
                     "Sudah dibuat"
                   ) : (
                     <>
-                      <span className="tabular text-figure">
+                      <span className="tabular text-ink">
                         {s.filled.length}/{s.fridays.length}
                       </span>{" "}
                       Jumat terisi khotib dan muadzin{missing.length ? ` (belum: ${missing.map((f) => tanggalPanjang(f, false)).join(", ")})` : ""}

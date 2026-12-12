@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
-import { buttonCls, Card, Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
+import { DateTile } from "@/components/RenterDetail";
+import { buttonCls, Card, Notice, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { computeStatus, oldDebtStatus } from "@/lib/billing/engine";
 import { readSnapshot, readWaLogs } from "@/lib/db/store";
@@ -74,7 +75,7 @@ async function Queue() {
 
       {snap.warnings.length ? (
         <Card className="border-wait/40">
-          <h2 className="mb-2 text-lg font-semibold text-wait">Peringatan data Sheet ({snap.warnings.length})</h2>
+          <h2 className="mb-2 display text-[1.45rem] text-wait">Peringatan data Sheet ({snap.warnings.length})</h2>
           <p className="mb-2 text-sm text-muted">Baris berikut dilewati atau perlu diperiksa. Perbaiki langsung di Google Sheet.</p>
           <ul className="list-disc space-y-1 pl-5">
             {snap.warnings.map((w, i) => (
@@ -87,13 +88,11 @@ async function Queue() {
         </Card>
       ) : null}
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold">Perlu tindakan</h2>
-        </div>
+      <section>
+        <SheetHead title="Perlu tindakan" aside={late.length || pending.length ? `${late.length + (pending.length ? 1 : 0) + (failedSends ? 1 : 0)} hal` : undefined} />
         <ul className="divide-y divide-line">
           {pending.length ? (
-            <AttentionRow tone="wait" title={`${pending.length} bukti transfer menunggu verifikasi`} text="Periksa jumlahnya, lalu Setujui atau Tolak.">
+            <AttentionRow tone="wait" title="Bukti transfer menunggu verifikasi" figure={String(pending.length)} text="Periksa jumlahnya, lalu Setujui atau Tolak.">
               <a href="#antrian" className={buttonCls("secondary")}>
                 Lihat
               </a>
@@ -103,8 +102,9 @@ async function Queue() {
             <AttentionRow
               key={r.id}
               tone="late"
-              title={`${r.nama} terlambat ${formatMoney(s.overdue)}`}
-              text={`${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end)}` : ""}`}
+              title={r.nama}
+              figure={formatMoney(s.overdue)}
+              text={`Terlambat · ${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end)}` : ""}`}
             >
               {r.no_wa ? (
                 <ActionForm
@@ -134,20 +134,21 @@ async function Queue() {
             <TemplateAttention />
           </Suspense>
           {!pending.length && !late.length && !failedSends ? (
-            <li className="px-4 py-4 text-ink-2 sm:px-6">Alhamdulillah, tidak ada yang perlu ditindaklanjuti.</li>
+            <li className="py-5 text-ink-2">Alhamdulillah, tidak ada yang perlu ditindaklanjuti.</li>
           ) : null}
           {oldDebt.size ? (
-            <li className="px-4 py-3 text-sm text-muted sm:px-6">
-              Tunggakan lama (dicicil terpisah):{" "}
+            <li className="py-3 text-[0.85rem] text-muted">
+              <span className="font-medium text-wait">Tunggakan lama</span> (dicicil terpisah):{" "}
               {[...oldDebt].map(([id, v]) => `${renterName.get(id)?.nama.split(" ")[0] ?? id} ${formatMoney(v)}`).join(", ")}
             </li>
           ) : null}
         </ul>
-      </Panel>
+      </section>
 
       {pending.length === 0 ? null : (
-        <section id="antrian" className="scroll-mt-6 space-y-4">
-          <h2 className="text-lg font-semibold">Menunggu verifikasi</h2>
+        <section id="antrian" className="scroll-mt-6">
+          <SheetHead title="Menunggu verifikasi" aside={`${pending.length} bukti`} />
+          <div className="mt-4 space-y-4">
           {pending.map((p) => {
           const renter = snap.renters.find((r) => r.id === p.penyewa_id);
           const status = renter ? computeStatus(renter, snap.payments, today) : null;
@@ -165,16 +166,16 @@ async function Queue() {
                     />
                   </a>
                 ) : (
-                  <div className="flex h-32 items-center justify-center rounded-md bg-paper text-muted md:w-64">
+                  <div className="flex h-32 items-center justify-center rounded-[4px] border border-dashed border-line-strong text-[0.9rem] text-muted md:w-64">
                     Tanpa gambar
                   </div>
                 )}
                 <div className="flex-1">
-                  <h2 className="text-xl font-semibold">{renter?.nama ?? `(penyewa ${p.penyewa_id} tidak ditemukan)`}</h2>
+                  <h3 className="display text-[1.6rem]">{renter?.nama ?? `(penyewa ${p.penyewa_id} tidak ditemukan)`}</h3>
                   {renter ? <p className="text-muted">{roomLabel(renter, snap.rooms)}</p> : null}
                   <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-line py-3">
                     <dt className="text-muted">Jumlah (dibaca AI)</dt>
-                    <dd className="tabular font-semibold">{formatMoney(p.ai_jumlah ?? p.jumlah)}</dd>
+                    <dd className="numeral text-[1.6rem] text-wait">{formatMoney(p.ai_jumlah ?? p.jumlah)}</dd>
                     <dt className="text-muted">Tanggal transfer</dt>
                     <dd className="font-semibold">{formatDate(p.ai_tanggal ?? p.tanggal_bayar)}</dd>
                     <dt className="text-muted">Keyakinan AI</dt>
@@ -226,53 +227,79 @@ async function Queue() {
             </Card>
           );
           })}
+          </div>
         </section>
       )}
 
-      <Panel className="overflow-hidden">
-        <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold">Pembayaran terbaru</h2>
-          <span className="text-sm text-muted">Kelola di halaman penyewa</span>
-        </div>
+      <section>
+        <SheetHead title="Pembayaran terbaru" aside="Kelola di halaman penyewa" />
         {recent.length === 0 ? (
-          <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
+          <p className="py-6 text-muted">Belum ada pembayaran.</p>
         ) : (
           <ul className="divide-y divide-line">
             {recent.map((p) => {
               const r = renterName.get(p.penyewa_id);
               return (
                 <li key={p.id}>
-                  <Link href={`/sb-management/admin/penyewa/${p.penyewa_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-paper/60 sm:px-6">
-                    <span className="min-w-0">
+                  <Link href={`/sb-management/admin/penyewa/${p.penyewa_id}`} className="-mx-2 flex items-center gap-4 rounded-[4px] px-2 py-3 hover:bg-well/70">
+                    <DateTile date={p.tanggal_bayar} />
+                    <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{r?.nama ?? p.penyewa_id}</span>
-                      <span className="block text-sm text-muted">
-                        {formatDate(p.tanggal_bayar)} · {p.metode === "tunai" ? "Tunai" : "Transfer"}
+                      <span className="block text-[0.85rem] text-muted">
+                        {p.metode === "tunai" ? "Tunai" : "Transfer"}
                         {p.untuk === "utang_lama" ? " · tunggakan lama" : ""} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
                       </span>
                     </span>
-                    <span className="tabular shrink-0 text-lg font-semibold">{formatMoney(p.jumlah)}</span>
+                    <span className="numeral shrink-0 text-[1.45rem] text-ok">{formatMoney(p.jumlah)}</span>
                   </Link>
                 </li>
               );
             })}
           </ul>
         )}
-      </Panel>
+      </section>
     </div>
   );
 }
 
-function AttentionRow({ tone, title, text, children }: { tone: "late" | "wait"; title: string; text: string; children?: React.ReactNode }) {
+/** A section heading on the calendar sheet: condensed title over the ink rule, a quiet note at right. */
+function SheetHead({ title, aside }: { title: string; aside?: string }) {
   return (
-    <li className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <span className="flex min-w-0 items-start gap-3">
-        <span className={`mt-2 size-2 shrink-0 rounded-full ${tone === "late" ? "bg-late" : "bg-wait"}`} aria-hidden="true" />
-        <span className="min-w-0">
+    <div className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-ink pb-2.5">
+      <h2 className="display text-[1.6rem]">{title}</h2>
+      {aside ? <span className="text-[0.85rem] text-muted">{aside}</span> : null}
+    </div>
+  );
+}
+
+function AttentionRow({
+  tone,
+  title,
+  text,
+  figure,
+  children,
+}: {
+  tone: "late" | "wait";
+  title: string;
+  text: string;
+  /** The amount or count, printed as a calendar numeral in the row's state ink. */
+  figure?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <span className="flex min-w-0 flex-1 items-start gap-3">
+        <span
+          className={`mt-[0.45rem] size-2.5 shrink-0 rounded-full ${tone === "late" ? "border-2 border-late" : "border-[1.5px] border-dashed border-wait"}`}
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">
           <span className="block font-semibold">{title}</span>
-          <span className="block text-sm text-muted">{text}</span>
+          <span className="block text-[0.85rem] text-muted">{text}</span>
         </span>
+        {figure ? <span className={`numeral shrink-0 pt-0.5 text-[1.5rem] ${tone === "late" ? "text-late" : "text-wait"}`}>{figure}</span> : null}
       </span>
-      <span className="flex shrink-0 flex-wrap items-center gap-2 pl-5 sm:pl-0">{children}</span>
+      <span className="flex shrink-0 flex-wrap items-center gap-2 pl-5 sm:pl-3">{children}</span>
     </li>
   );
 }

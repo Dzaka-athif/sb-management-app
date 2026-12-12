@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "mona sans",
+        "createdAt": "2026-12-12T06:43:22.740Z",
+        "reason": "agent: replacement visual world under decision; DESIGN.md is rewritten at finish"
+      }
+    ]
+  }
+}

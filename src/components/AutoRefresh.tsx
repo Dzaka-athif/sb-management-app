@@ -58,7 +58,7 @@ export function SyncControls({ seconds = 60, storageKey }: { seconds?: number; s
           type="checkbox"
           checked={auto}
           onChange={(e) => save(storageKey, e.target.checked)}
-          className="size-4 accent-brand"
+          className="size-4 accent-ink"
         />
         Perbarui otomatis tiap menit
       </label>

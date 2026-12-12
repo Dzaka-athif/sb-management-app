@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
@@ -10,8 +10,8 @@ import { inputCls, selectCls } from "./styles";
 import { StatusBadge } from "./ui";
 import { MiniStrip } from "./WeekStrip";
 
-type HouseFilter = "Semua" | "SB3" | "SB7";
-type StatusFilter = "semua" | DisplayStatus;
+export type HouseFilter = "Semua" | "SB3" | "SB7";
+export type StatusFilter = "semua" | DisplayStatus;
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "semua", label: "Semua status" },
@@ -30,18 +30,18 @@ function Owed({ r }: { r: PublicRenterRow }) {
   if (r.overdue > 0)
     return (
       <>
-        <div className="tabular text-[1.05rem] font-bold text-late">{formatMoney(r.overdue)}</div>
-        <div className="text-sm text-muted">{r.overdueWeeks} minggu</div>
+        <div className="numeral text-[1.45rem] text-late">{formatMoney(r.overdue)}</div>
+        <div className="mt-1 text-[0.82rem] text-muted">{r.overdueWeeks} minggu</div>
         {r.oldDebt > 0 ? (
-          <div className="text-sm text-muted">
-            + tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+          <div className="text-[0.82rem] font-medium text-wait">
+            + lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
           </div>
         ) : null}
       </>
     );
   if (r.status === "keluar")
     return (
-      <div className="text-sm text-muted">
+      <div className="text-[0.82rem] text-muted">
         Keluar
         {r.oldDebt > 0 ? (
           <>
@@ -53,8 +53,8 @@ function Owed({ r }: { r: PublicRenterRow }) {
     );
   return (
     <>
-      <div className="tabular font-bold text-figure">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
-      <div className="text-sm text-muted">
+      <div className="tabular text-[1.02rem] font-semibold text-ok">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
+      <div className="mt-0.5 text-[0.82rem] text-muted">
         {r.credit > 0 ? (
           <>
             kredit <span className="tabular">{formatMoney(r.credit)}</span>
@@ -64,7 +64,7 @@ function Owed({ r }: { r: PublicRenterRow }) {
         )}
       </div>
       {r.oldDebt > 0 ? (
-        <div className="text-sm text-muted">
+        <div className="text-[0.82rem] font-medium text-wait">
           tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
         </div>
       ) : null}
@@ -72,35 +72,108 @@ function Owed({ r }: { r: PublicRenterRow }) {
   );
 }
 
-export function OverviewTable({ rows, basePath = "/sb-management/penyewa" }: { rows: PublicRenterRow[]; basePath?: string }) {
-  const [house, setHouse] = useState<HouseFilter>("Semua");
-  const [status, setStatus] = useState<StatusFilter>("semua");
-  const [query, setQuery] = useState("");
+/** The renter's room as a fixed code cell: "SB3·2". */
+export function RoomCode({ r, className = "" }: { r: PublicRenterRow; className?: string }) {
+  const room = r.kamar.replace(/^kamar\s*/i, "");
+  return (
+    <span className={`tabular inline-flex h-6 items-center rounded-[3px] border border-line-strong px-1.5 text-[0.75rem] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-2 ${className}`}>
+      {r.rumah !== "-" ? `${r.rumah}·${room}` : room}
+    </span>
+  );
+}
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+
+/** Month rules over the week tiles, like the month band on a wall calendar. */
+function MonthRule({ rows }: { rows: PublicRenterRow[] }) {
+  const weeks = rows.reduce<PublicRenterRow["recentWeeks"]>((best, r) => (r.recentWeeks.length > best.length ? r.recentWeeks : best), []);
+  const groups: { month: number; count: number }[] = [];
+  for (const w of weeks) {
+    const m = Number(w.start.slice(5, 7)) - 1;
+    if (groups.length && groups[groups.length - 1].month === m) groups[groups.length - 1].count++;
+    else groups.push({ month: m, count: 1 });
+  }
+  return (
+    <div className="mb-1.5 flex gap-1" aria-hidden="true">
+      {groups.map((g, i) => (
+        <span
+          key={`${g.month}-${i}`}
+          style={{ width: `calc(${g.count} * 2rem - 0.25rem)` }}
+          className={`overflow-hidden border-t pt-1 text-[0.62rem] tracking-[0.1em] whitespace-nowrap ${
+            i === groups.length - 1 ? "border-ink text-ink" : "border-line-strong text-muted"
+          }`}
+        >
+          {g.count > 1 || i === groups.length - 1 ? MONTHS[g.month] : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A shortcut filter set from the summary figures above the table. */
+export type OverviewFocus = "berutang" | "baru" | "lama" | "aktif";
+
+export interface OverviewFilters {
+  house: HouseFilter;
+  status: StatusFilter;
+  query: string;
+  focus: OverviewFocus | null;
+}
+
+export const NO_FILTERS: OverviewFilters = { house: "Semua", status: "semua", query: "", focus: null };
+
+const FOCUS: Record<OverviewFocus, { label: string; match: (r: PublicRenterRow) => boolean; amount?: (r: PublicRenterRow) => number }> = {
+  berutang: { label: "Belum dibayar", match: owesMoney, amount: (r) => r.overdue + r.oldDebt },
+  baru: { label: "Tunggakan sewa (baru)", match: (r) => r.overdue > 0, amount: (r) => r.overdue },
+  lama: { label: "Tunggakan lama", match: (r) => r.oldDebt > 0, amount: (r) => r.oldDebt },
+  aktif: { label: "Penyewa aktif", match: (r) => r.status !== "keluar" },
+};
+
+export function OverviewTable({
+  rows,
+  filters,
+  onChange,
+  basePath = "/sb-management/penyewa",
+}: {
+  rows: PublicRenterRow[];
+  filters: OverviewFilters;
+  onChange: (next: OverviewFilters) => void;
+  basePath?: string;
+}) {
+  const { house, status, query, focus } = filters;
+  const setHouse = (h: HouseFilter) => onChange({ ...filters, house: h });
+  const setStatus = (s: StatusFilter) => onChange({ ...filters, status: s });
+  const setQuery = (q: string) => onChange({ ...filters, query: q });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter(
+    const list = rows.filter(
       (r) =>
         (house === "Semua" || r.rumah === house) &&
-        (status === "semua" ? r.status !== "keluar" || owesMoney(r) || q !== "" : r.status === status) &&
+        (focus ? FOCUS[focus].match(r) : true) &&
+        (status === "semua" ? !!focus || r.status !== "keluar" || owesMoney(r) || q !== "" : r.status === status) &&
         (!q || r.nama.toLowerCase().includes(q)),
     );
-  }, [rows, house, status, query]);
-  const hiddenOut = rows.some((r) => r.status === "keluar" && !owesMoney(r));
+    // Old debt has its own figure: biggest first, so the list reads like the total it came from.
+    return focus === "lama" ? [...list].sort((a, b) => b.oldDebt - a.oldDebt) : list;
+  }, [rows, house, status, query, focus]);
+  const hiddenOut = !focus && rows.some((r) => r.status === "keluar" && !owesMoney(r));
+  const focusAmount = focus ? FOCUS[focus].amount : undefined;
+  const focusTotal = focusAmount ? Math.round(filtered.reduce((sum, r) => sum + focusAmount(r), 0) * 100) / 100 : null;
 
   return (
-    <div className="sheet overflow-hidden">
+    <div>
       {/* Toolbar */}
-      <div className="flex flex-col gap-2 border-b border-line-strong bg-paper p-3 sm:flex-row sm:items-center">
-        <div className="flex rounded-md border border-line-strong bg-slip p-1" role="group" aria-label="Pilih rumah">
+      <div className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center">
+        <div className="flex rounded-md bg-well p-1" role="group" aria-label="Pilih rumah">
           {(["Semua", "SB3", "SB7"] as const).map((h) => (
             <button
               key={h}
               type="button"
               onClick={() => setHouse(h)}
               aria-pressed={house === h}
-              className={`min-h-9 flex-1 rounded-[4px] px-4 py-1.5 font-semibold transition sm:flex-none ${
-                house === h ? "bg-sampul text-sampul-ink" : "text-ink-2 hover:text-sampul"
+              className={`min-h-8 flex-1 rounded-[4px] px-4 text-[0.9rem] font-medium transition-colors sm:flex-none ${
+                house === h ? "bg-surface text-ink shadow-[0_1px_2px_rgb(20_20_20/0.12)]" : "text-muted hover:text-ink"
               }`}
             >
               {h}
@@ -124,36 +197,54 @@ export function OverviewTable({ rows, basePath = "/sb-management/penyewa" }: { r
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari nama…"
-          className={`${inputCls} sm:flex-1`}
+          className={`${inputCls} sm:ml-auto sm:max-w-72`}
           aria-label="Cari nama"
         />
       </div>
 
+      {focus ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[4px] bg-well px-4 py-2.5" role="status">
+          <p className="text-[0.92rem] text-ink-2">
+            <span className="font-semibold text-ink">{FOCUS[focus].label}</span>
+            {house !== "Semua" ? ` ${house}` : ""} · <span className="tabular">{filtered.length}</span> penyewa
+            {focusTotal ? (
+              <>
+                {" "}
+                · <span className="tabular font-semibold text-late">{formatMoney(focusTotal)}</span>
+              </>
+            ) : null}
+          </p>
+          <button type="button" onClick={() => onChange(NO_FILTERS)} className="min-h-9 text-[0.92rem] font-semibold text-ink underline hover:text-ink-hover">
+            Hapus filter
+          </button>
+        </div>
+      ) : null}
+
       {filtered.length === 0 ? (
-        <p className="py-12 text-center text-ink-2">Tidak ada penyewa yang cocok.</p>
+        <p className="border-t-[1.5px] border-ink py-12 text-center text-muted">Tidak ada penyewa yang cocok.</p>
       ) : (
         <>
           {/* Phones */}
-          <ul className="divide-y divide-line md:hidden">
+          <ul className="divide-y divide-line border-t-[1.5px] border-ink md:hidden">
             {filtered.map((r) => (
               <li key={r.id}>
-                <Link href={`${basePath}/${r.id}`} className="flex gap-3 px-4 py-4 active:bg-paper">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[1.05rem] leading-snug font-semibold">{r.nama}</div>
-                        <div className="text-[0.95rem] text-muted">
-                          {r.rumah} · {r.kamar}
-                        </div>
+                <Link href={`${basePath}/${r.id}`} className="-mx-1 block rounded-[4px] px-1 py-4 active:bg-well">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <RoomCode r={r} />
+                        <span className="truncate text-[1.02rem] leading-snug font-semibold">{r.nama}</span>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <Owed r={r} />
+                      <div className="mt-1.5">
+                        <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
                       </div>
                     </div>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <MiniStrip weeks={r.recentWeeks} />
-                      <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
+                    <div className="shrink-0 text-right">
+                      <Owed r={r} />
                     </div>
+                  </div>
+                  <div className="mt-3">
+                    <MiniStrip weeks={r.recentWeeks} />
                   </div>
                 </Link>
               </li>
@@ -162,34 +253,40 @@ export function OverviewTable({ rows, basePath = "/sb-management/penyewa" }: { r
 
           {/* Wider screens */}
           <table className="hidden w-full text-left md:table">
-            <thead className="border-b border-line-strong text-[0.8rem] tracking-wider text-muted uppercase">
-              <tr>
-                <th className="py-2.5 pr-4 pl-5 font-semibold">Penyewa</th>
-                <th className="px-4 py-2.5 font-semibold">Status</th>
-                <th className="px-4 py-2.5 font-semibold">8 minggu terakhir</th>
-                <th className="px-4 py-2.5 font-semibold">Frekuensi</th>
-                <th className="py-2.5 pr-5 pl-4 text-right font-semibold">Tunggakan / lunas s/d</th>
+            <thead className="label border-b-[1.5px] border-ink text-muted">
+              <tr className="align-bottom">
+                <th className="w-24 pr-3 pb-2.5 font-semibold">Kamar</th>
+                <th className="px-3 pb-2.5 font-semibold">Penyewa</th>
+                <th className="px-3 pb-2.5 font-semibold">Status</th>
+                <th className="px-3 pb-2.5 font-semibold">
+                  <MonthRule rows={filtered} />8 minggu terakhir
+                </th>
+                <th className="hidden px-3 pb-2.5 font-semibold lg:table-cell">Frekuensi</th>
+                <th className="pb-2.5 pl-3 text-right font-semibold">Tunggakan / lunas s/d</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {filtered.map((r) => (
-                <tr key={r.id} className="group relative hover:bg-paper/60">
-                  <td className="py-3 pr-4 pl-5">
-                    <Link href={`${basePath}/${r.id}`} className="text-[1.05rem] font-semibold after:absolute after:inset-0 group-hover:text-sampul group-hover:underline">
+                <tr key={r.id} className="group relative transition-colors hover:bg-well/70">
+                  <td className="py-3.5 pr-3">
+                    <RoomCode r={r} />
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <Link href={`${basePath}/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:underline">
                       {r.nama}
                     </Link>
-                    <div className="text-[0.95rem] text-muted">
-                      {r.rumah} · {r.kamar} · <span className="tabular">{formatMoney(r.tarif)}</span>/mgg
+                    <div className="mt-0.5 text-[0.85rem] text-muted">
+                      <span className="tabular">{formatMoney(r.tarif)}</span> / minggu
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3.5">
                     <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3.5">
                     <MiniStrip weeks={r.recentWeeks} />
                   </td>
-                  <td className="px-4 py-3 text-ink-2">{FREQUENCY_LABEL[r.frekuensi]}</td>
-                  <td className="py-3 pr-5 pl-4 text-right">
+                  <td className="hidden px-3 py-3.5 text-[0.92rem] text-ink-2 lg:table-cell">{FREQUENCY_LABEL[r.frekuensi]}</td>
+                  <td className="py-3.5 pl-3 text-right">
                     <Owed r={r} />
                   </td>
                 </tr>
@@ -199,7 +296,7 @@ export function OverviewTable({ rows, basePath = "/sb-management/penyewa" }: { r
         </>
       )}
       {status === "semua" && !query && hiddenOut ? (
-        <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
+        <p className="border-t border-line pt-3 text-[0.85rem] text-muted">
           Penyewa yang sudah keluar dan sudah lunas disembunyikan. Pilih status “Keluar” untuk melihat semuanya.
         </p>
       ) : null}

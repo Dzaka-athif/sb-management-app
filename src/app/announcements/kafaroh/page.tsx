@@ -52,13 +52,13 @@ async function Kafaroh() {
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Belum dibayar (<span className="tabular">{open.length}</span>)</h2>
+        <h2 className="mb-3 display text-[1.45rem]">Belum dibayar (<span className="tabular">{open.length}</span>)</h2>
         <Panel className="overflow-hidden">
           {open.length ? <ul className="divide-y divide-line">{open.map((a) => row(a, true))}</ul> : <p className="px-4 py-4 text-muted sm:px-6">Tidak ada.</p>}
         </Panel>
       </section>
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Sudah dibayar</h2>
+        <h2 className="mb-3 display text-[1.45rem]">Sudah dibayar</h2>
         <Panel className="overflow-hidden">
           {paid.length ? <ul className="divide-y divide-line">{paid.map((a) => row(a, false))}</ul> : <p className="px-4 py-4 text-muted sm:px-6">Belum ada.</p>}
         </Panel>

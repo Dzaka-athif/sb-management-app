@@ -17,7 +17,7 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
   return (
     <li>
       <details className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 px-4 py-3.5 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 px-4 py-3.5 hover:bg-well/60 sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="block font-semibold text-ink">{entry.label}</span>
             <span className="mt-0.5 block text-[0.95rem] text-muted">
@@ -26,7 +26,7 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
           </span>
           <span className="mt-0.5 flex shrink-0 items-center gap-2">
             {langs.map((l) => (
-              <span key={l} className="rounded-[4px] bg-paper px-1.5 py-0.5 text-xs font-semibold tracking-wide text-ink-2 uppercase ring-1 ring-line-strong ring-inset">
+              <span key={l} className="rounded-[4px] bg-well px-1.5 py-0.5 text-xs font-semibold tracking-wide text-ink-2 uppercase ring-1 ring-line-strong ring-inset">
                 {l}
               </span>
             ))}
@@ -35,16 +35,16 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
             </svg>
           </span>
         </summary>
-        <div className="grid gap-4 border-t border-line bg-paper px-4 py-4 sm:px-6 lg:grid-cols-2">
+        <div className="grid gap-4 border-t border-line bg-well px-4 py-4 sm:px-6 lg:grid-cols-2">
           {entry.versions.map((v) => (
             <figure key={v.lang} className="min-w-0">
               {entry.versions.length > 1 ? (
                 <figcaption className="mb-1.5 text-sm font-semibold text-ink-2">{v.lang === "en" ? "English" : "Bahasa Indonesia"}</figcaption>
               ) : null}
-              <div className="rounded-md border border-line bg-slip px-3.5 py-3 text-[0.95rem] leading-relaxed whitespace-pre-line text-ink">
+              <div className="rounded-md border border-line bg-surface px-3.5 py-3 text-[0.95rem] leading-relaxed whitespace-pre-line text-ink">
                 {v.segments.map((s, i) =>
                   s.value ? (
-                    <span key={i} className="font-semibold text-figure underline decoration-figure/40 decoration-dashed underline-offset-4">
+                    <span key={i} className="font-semibold text-ink underline decoration-ink/40 decoration-dashed underline-offset-4">
                       {s.text}
                     </span>
                   ) : (
@@ -56,7 +56,7 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
                   <span>Tombol:</span>
                   {entry.buttons.map((b) => (
-                    <span key={b} className="rounded-[4px] bg-slip px-2 py-0.5 font-semibold text-sampul ring-1 ring-line-strong ring-inset">
+                    <span key={b} className="rounded-[4px] bg-surface px-2 py-0.5 font-semibold text-ink ring-1 ring-line-strong ring-inset">
                       {b}
                     </span>
                   ))}

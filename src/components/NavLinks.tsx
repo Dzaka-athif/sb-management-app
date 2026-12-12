@@ -25,10 +25,10 @@ function sectionOf(pathname: string): Section {
   return "home";
 }
 
-const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; icon: string[] }> = {
-  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
-  sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", icon: ["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5.5h4V20"] },
-  piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", icon: ["M4 10v4h3l6 4V6L7 10H4Z", "M16.5 9a4 4 0 0 1 0 6", "M19 6.5a7.5 7.5 0 0 1 0 11"] },
+const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; mark: string }> = {
+  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid", mark: "SS" },
+  sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", mark: "SB" },
+  piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", mark: "PK" },
 };
 
 /** Site header: the brand and top links follow the section you're in. */
@@ -42,6 +42,19 @@ export function SiteHeader() {
 
 function SiteHeaderActive() {
   return <SiteHeaderInner pathname={usePathname()} />;
+}
+
+/** The brand mark: a tear-off calendar leaf, red binding strip on top. */
+export function CalendarMark({ text, className = "" }: { text: string; className?: string }) {
+  return (
+    <span
+      className={`grid shrink-0 grid-rows-[7px_1fr] overflow-hidden rounded-[3px] border-[1.5px] border-ink bg-surface ${className}`}
+      aria-hidden="true"
+    >
+      <span className="bg-late" />
+      <span className="numeral grid place-items-center text-[0.95rem] leading-none">{text}</span>
+    </span>
+  );
 }
 
 function SiteHeaderInner({ pathname }: { pathname: string }) {
@@ -59,45 +72,36 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
         ]
       : [];
   return (
-    <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 pt-3 pb-4">
+    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-1">
         {section !== "home" ? (
           <Link
             href="/"
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-md text-sampul-muted transition-colors hover:bg-sampul-dark hover:text-sampul-ink"
+            className="-ml-2.5 grid size-10 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-well hover:text-ink"
             aria-label="Beranda"
           >
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
               <path d="M10 3 5 8l5 5" />
             </svg>
           </Link>
         ) : null}
-        <Link href={brand.href} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md sm:gap-2.5">
-          <span
-            className="grid size-8 shrink-0 place-items-center rounded-md border border-sampul-muted/50 bg-sampul-dark min-[420px]:size-9 sm:size-10"
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-              {brand.icon.map((d) => (
-                <path key={d} d={d} />
-              ))}
-            </svg>
-          </span>
-          <span className={`flex min-w-0 flex-col leading-tight ${items.length ? "max-[379px]:sr-only" : ""}`}>
-            <span className="truncate text-[0.95rem] font-bold tracking-tight min-[420px]:text-base sm:text-[1.05rem]">{brand.title}</span>
-            <span className="hidden text-sm text-sampul-muted sm:block">{brand.sub}</span>
+        <Link href={brand.href} className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md">
+          <CalendarMark text={brand.mark} className="h-[2.1rem] w-[1.9rem]" />
+          <span className={`flex min-w-0 flex-col leading-tight ${items.length ? "max-[459px]:sr-only" : ""}`}>
+            <span className="truncate text-[0.98rem] font-semibold tracking-[-0.01em]">{brand.title}</span>
+            <span className="hidden text-[0.8rem] text-muted sm:block">{brand.sub}</span>
           </span>
         </Link>
       </div>
       {items.length ? (
-        <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Utama">
+        <nav className="flex shrink-0 items-center gap-1" aria-label="Utama">
           {items.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={n.active ? "page" : undefined}
-              className={`rounded-md px-2 py-2 text-[0.95rem] font-semibold transition-colors min-[420px]:px-2.5 sm:px-3 sm:text-base ${
-                n.active ? "bg-slip text-sampul" : "text-sampul-muted hover:bg-sampul-dark hover:text-sampul-ink"
+              className={`rounded-md px-3 py-2 text-[0.92rem] transition-colors ${
+                n.active ? "bg-well font-semibold text-ink" : "font-medium text-muted hover:text-ink"
               }`}
             >
               {n.label}
@@ -156,8 +160,8 @@ function TabNavLinks({
                   href={n.href}
                   aria-current={active ? "page" : undefined}
                   ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
-                  className={`block rounded-md px-3.5 py-2.5 font-semibold whitespace-nowrap transition-colors ${
-                    active ? "bg-sampul text-sampul-ink" : "border border-line bg-slip text-ink-2 active:bg-paper"
+                  className={`block rounded-md px-3.5 py-2 text-[0.92rem] font-medium whitespace-nowrap transition-colors ${
+                    active ? "bg-ink text-on-ink" : "border border-line bg-surface text-ink-2 hover:border-line-strong active:bg-well"
                   }`}
                 >
                   {n.label}
@@ -179,10 +183,11 @@ function TabNavLinks({
                 <Link
                   href={n.href}
                   aria-current={active ? "page" : undefined}
-                  className={`block rounded-md px-3 py-2.5 transition-colors ${
-                    active ? "bg-sampul font-semibold text-sampul-ink" : "font-medium text-ink-2 hover:bg-slip hover:text-ink"
+                  className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-[0.92rem] transition-colors ${
+                    active ? "bg-well font-semibold text-ink" : "font-medium text-muted hover:text-ink"
                   }`}
                 >
+                  <span className={`h-4 w-[3px] rounded-full ${active ? "bg-ink" : "bg-transparent"}`} aria-hidden="true" />
                   {n.label}
                 </Link>
               </li>

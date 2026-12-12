@@ -1,289 +1,313 @@
 ---
-name: Rumah Sabilillah
-description: Rent status for SB3 and SB7, printed like an Indonesian bank passbook.
+name: Sabilillah Sydney
+description: Rent and piket pages for the jamaah, read like the Indonesian tear-off wall calendar by the door.
 colors:
-  sampul: "#0d4f4b"
-  sampul-dark: "#083a37"
-  sampul-ink: "#eaf5f1"
-  sampul-muted: "#b3d3cb"
-  figure: "#1b2b6b"
-  ink: "#13201c"
-  ink-2: "#31423c"
-  muted: "#53635d"
-  line: "#cddbd4"
-  line-strong: "#a7bdb2"
-  page: "#e7f0eb"
-  paper: "#eef5f1"
-  slip: "#fcfefd"
-  ok: "#1d6a48"
-  ok-ink: "#145137"
-  ok-soft: "#dbeee3"
-  ok-block: "#2b8559"
-  late: "#b3261e"
-  late-ink: "#8b1c16"
-  late-soft: "#fae3e0"
-  late-block: "#c9372e"
-  wait: "#855700"
-  wait-ink: "#684300"
-  wait-soft: "#faefd1"
-  wait-block: "#d4960f"
-  out: "#5a6863"
-  out-ink: "#434f4a"
-  out-soft: "#e2eae6"
-  out-block: "#bfcdc6"
+  ink: "#141414"
+  ink-hover: "#36342f"
+  ink-2: "#3b3934"
+  on-ink: "#ffffff"
+  on-ink-muted: "#b8b5ad"
+  muted: "#6b6861"
+  faint: "#a7a39a"
+  line: "#eceae4"
+  line-strong: "#d9d6ce"
+  page: "#ffffff"
+  surface: "#ffffff"
+  well: "#f6f5f1"
+  late: "#c8102e"
+  late-ink: "#9e0c24"
+  late-soft: "#fcebee"
+  late-block: "#c8102e"
+  ok: "#1d6b45"
+  ok-ink: "#155234"
+  ok-soft: "#e7f1eb"
+  ok-block: "#1d6b45"
+  wait: "#8a5a00"
+  wait-ink: "#6b4500"
+  wait-soft: "#f8efda"
+  wait-block: "#c98a12"
+  out: "#6b6861"
+  out-ink: "#4b4944"
+  out-soft: "#efede8"
+  out-block: "#d3d0c8"
 typography:
   display:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.9rem"
-    fontWeight: 700
-    lineHeight: 1.25
-    letterSpacing: "-0.025em"
-  figure-display:
-    fontFamily: "Spline Sans Mono, ui-monospace, Menlo, monospace"
-    fontSize: "2.6rem"
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3.4rem"
     fontWeight: 700
     lineHeight: 1
-    letterSpacing: "-0.01em"
-    fontFeature: "tnum"
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 78"
   headline:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.125rem"
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.6rem"
     fontWeight: 700
-    lineHeight: 1.55
+    lineHeight: 1
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 78"
+  title:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.3rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 78"
+  numeral:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3.1rem"
+    fontWeight: 700
+    lineHeight: 0.92
+    letterSpacing: "-0.01em"
+    fontFeature: "tnum, lnum"
+    fontVariation: "'wdth' 72"
   body:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1rem"
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.95rem"
     fontWeight: 400
     lineHeight: 1.5
-  figure:
-    fontFamily: "Spline Sans Mono, ui-monospace, Menlo, monospace"
-    fontSize: "1.125rem"
-    fontWeight: 700
-    letterSpacing: "-0.01em"
+  body-small:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.85rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  tabular:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.95rem"
+    fontWeight: 500
+    letterSpacing: "-0.005em"
     fontFeature: "tnum"
+    fontVariation: "'wdth' 88"
   label:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.8rem"
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.6875rem"
     fontWeight: 600
-    letterSpacing: "0.05em"
+    letterSpacing: "0.11em"
 rounded:
-  mark: "3px"
-  tag: "4px"
-  md: "6px"
+  swatch: "2px"
+  tile: "3px"
+  sheet: "4px"
+  control: "6px"
+  leaf: "6px"
+  full: "9999px"
 spacing:
   gutter: "16px"
-  sheet-sm: "16px"
-  sheet-lg: "24px"
+  gutter-wide: "24px"
+  cell: "20px"
   row: "14px"
-  section: "32px"
+  section: "40px"
+  container: "72rem"
 components:
   button-primary:
-    backgroundColor: "{colors.sampul}"
-    textColor: "{colors.sampul-ink}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.control}"
     padding: "0 16px"
-    height: "44px"
+    height: "40px"
   button-primary-hover:
-    backgroundColor: "{colors.sampul-dark}"
+    backgroundColor: "{colors.ink-hover}"
   button-secondary:
-    backgroundColor: "{colors.slip}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "0 16px"
-    height: "44px"
+    height: "40px"
   button-secondary-hover:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.well}"
   button-danger:
-    backgroundColor: "{colors.late}"
-    textColor: "#ffffff"
-    rounded: "{rounded.md}"
-    height: "44px"
-  input:
-    backgroundColor: "{colors.slip}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "40px"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
     padding: "0 12px"
-    height: "44px"
-  sheet:
-    backgroundColor: "{colors.slip}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.sheet-sm}"
-  badge-lunas:
-    backgroundColor: "{colors.ok-soft}"
-    textColor: "{colors.ok-ink}"
-    rounded: "{rounded.tag}"
-    padding: "2px 8px"
-  badge-terlambat:
+    height: "40px"
+  nav-item-active:
+    backgroundColor: "{colors.well}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
+  tab-active-mobile:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.control}"
+    padding: "8px 14px"
+  week-tile-paid:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.sheet}"
+    height: "4.25rem"
+  week-tile-owed:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.late}"
+    rounded: "{rounded.sheet}"
+    height: "4.25rem"
+  room-code:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.tile}"
+    padding: "0 6px"
+    height: "24px"
+  totals-strip:
+    backgroundColor: "{colors.well}"
+    textColor: "{colors.muted}"
+    padding: "10px 20px"
+  totals-strip-owed:
     backgroundColor: "{colors.late-soft}"
     textColor: "{colors.late-ink}"
-    rounded: "{rounded.tag}"
-    padding: "2px 8px"
-  badge-menunggu:
-    backgroundColor: "{colors.wait-soft}"
-    textColor: "{colors.wait-ink}"
-    rounded: "{rounded.tag}"
-    padding: "2px 8px"
-  badge-keluar:
-    backgroundColor: "{colors.out-soft}"
-    textColor: "{colors.out-ink}"
-    rounded: "{rounded.tag}"
-    padding: "2px 8px"
-  nav-link-active:
-    backgroundColor: "{colors.slip}"
-    textColor: "{colors.sampul}"
-    rounded: "{rounded.md}"
-    padding: "8px 12px"
-  table-head:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.muted}"
-    typography: "{typography.label}"
-    padding: "10px 16px"
+    padding: "10px 20px"
 ---
 
-# Design System: Rumah Sabilillah
+# Design System: Sabilillah Sydney
 
 ## Overview
 
-**Creative North Star: "Buku Tabungan"**
+**Creative North Star: "Kalender Dinding"**
 
-The site reads like an Indonesian bank passbook. A teal cover band carries the shell. Pages sit on a pale security-tint ground with a faint diagonal guilloche. Content lives on paper-white sheets ruled with hairline mint lines, and every figure (money, dates, counts) is printed in a tabular mono in printer-ink blue-black, or in the fixed red or green of its payment state. The one figure that matters on a renter's page sits on a lifted slip that overlaps the cover's stitched edge.
+Rent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is today's leaf: a red binding band with punch holes, the weekday, a giant date, the month and the Hijri date.
 
-Density follows the reader. Renters, many older and on phones, get one large reading size and one big figure. Admins get the same language at table density: all renters on one ruled sheet, hairline rows, actions labelled in words. The root type size is raised to 106.25% for the whole site. The world rejects the grey-card SaaS dashboard of stacked, shadowed, rounded boxes; surfaces are flat sheets, and lift is reserved.
+Density follows the job. Renters arriving from WhatsApp see one big figure and their tiles; pengurus work the same sheets at table density, hairline rows, actions labelled in words. The world refuses the KPI-card SaaS dashboard (stacked shadowed rounded boxes, icon-topped stat cards) and religious kitsch. Copy is Indonesian throughout.
 
 **Key Characteristics:**
-- Teal cover band with a dashed stitch along its lower edge.
-- Security-tint page ground (two crossed hairline gradients at 3.5% and 2.5% teal).
-- Flat paper sheets with 1px mint hairlines; only two slips cast a shadow.
-- Figures in Spline Sans Mono, tabular, printer-ink blue by default.
-- Four fixed state inks, each always paired with its word and a drawn mark.
+- One family, Archivo, with its width axis doing the work: condensed for numerals and display, normal width for words.
+- Ink for figures, primary actions, selection and focus; red only for money owed.
+- Flat sheets with 1px hairlines; section heads on a 1.5px ink rule.
+- Week tiles, date tiles and room-code cells as the recurring objects.
+- One perforated rule under the site header; one lifted object, the landing leaf.
 
 ## Colors
 
-A cool mint-and-teal paper palette with one cover color, one figure ink, and a fixed set of state inks.
+Calendar stock and ink, with three state colours that each also carry a word.
 
 ### Primary
-- **Passbook Cover Teal** (sampul): the header band, the renter cover, primary buttons, the active admin tab, section titles, focus outlines, text selection and the caret. `brand` / `brand-dark` in the stylesheet are legacy aliases of the same values.
-- **Cover Shadow Teal** (sampul-dark): button hover, the stitch dashes, the logo tile on the band.
-- **Cover Ink** (sampul-ink) and **Cover Muted** (sampul-muted): primary and secondary text on the band; muted is also the inactive site-nav link.
+- **Calendar Ink** (#141414, `ink`): all figures that are not a payment state, display headings, primary buttons, the active mobile tab, paid week tiles, text selection, the caret and the 2px focus outline. Hover deepens to warm ink (`ink-hover`). Secondary text in `ink-2`.
 
 ### Secondary
-- **Printer-Ink Blue** (figure): the default color of every printed figure that carries no state: next bill, ledger amounts and dates, counts, "lunas s/d" dates.
+- **Calendar Red** (`late`, with `late-ink` for text on tints and `late-soft` for the owed strip): money owed. The unpaid total, owed amounts in rows, the ring of an unpaid week tile, the "Terlambat" status word, the owed totals strip. Also the binding band on calendar marks, date tiles and the landing leaf.
 
-### Tertiary (state inks)
-Each state has four steps: text tone (ok / late / wait / out), deep ink for text on its tint (-ink), tint fill (-soft), and a saturated block for week tiles (-block).
-- **Lunas Green** (ok family): paid, credit, paid-up figures.
-- **Belum Red** (late family): owed figures, overdue weeks, the danger button.
-- **Sebagian Amber** (wait family): partial payment, awaiting verification, old arrears still open.
-- **Keluar Grey-Green** (out family): moved out, free weeks.
+### Tertiary
+- **Lunas Green** (`ok`, `ok-ink`, `ok-soft`): paid. Status word "Lunas", collected amounts, the paid figure on a renter page, waived ("Dibebaskan") week hatching.
+- **Waiting Amber** (`wait`, `wait-ink`, `wait-soft`, `wait-block`): waiting for verification, partial payment, old arrears ("Tunggakan lama"). Text uses the dark amber; the brighter `wait-block` only rings and half-fills partial tiles.
+- **Moved-out Grey** (`out` family): renters who have left ("Keluar").
 
 ### Neutral
-- **Ledger Black** (ink): body text and names.
-- **Ink 2** (ink-2): labels, supporting text, inactive tab text.
-- **Muted** (muted): hints, table header text, counts.
-- **Mint Hairline** (line) and **Strong Rule** (line-strong): row dividers and sheet borders; strong rules sit under table headers, control borders and the dashed rule inside the slip.
-- **Security Tint** (page): the page ground beneath the guilloche.
-- **Well Paper** (paper): table header bands, info wells inside a sheet, the admin action strip on the slip.
-- **Slip White** (slip): every sheet, slip, input and the active site-nav pill.
+- **Calendar Stock** (`page`, `surface`, #ffffff): page and sheets are the same white; sheets are drawn by their hairline, not by a tint.
+- **Warm Well** (`well`): label strips on the totals band, active nav item, selected week detail, hover wash on rows (often at 50–70%).
+- **Warm Hairline** (`line`): every border and row divider. **Strong Hairline** (`line-strong`): input borders, room-code cells, upcoming-week rings, separators inside a date line, the perforation.
+- **Muted** (`muted`): secondary text and labels. **Faint** (`faint`): non-text marks only (upcoming week numerals, decorative arrows, dot separators).
 
 ### Named Rules
-**The Word-With-Ink Rule.** A state color never appears alone. Badges carry an icon and a word; week tiles carry a drawn mark (check, cross, dash) and unpaid tiles add a white hatch; the legend is always visible.
+**The Red Means Owed Rule.** Calendar red appears only on money owed and unpaid weeks. The single exception is the red binding band at the top of a calendar mark, date tile or the landing leaf, which is the calendar's own printing, not a state.
 
-**The Figure Ink Rule.** A figure is printed in printer-ink blue unless it states money owed (late red) or paid/credit (ok green). Never print figures in body black.
+**The Word Carries It Rule.** No state rests on colour alone: every status has its word and a drawn mark (filled dot paid, ring owed, dashed ring waiting, bar moved out); every tile state has a legend word and a full label.
+
+**The Ink Is Action Rule.** Primary actions, selection, focus and the current item are ink, never a brand hue. There is no accent colour beyond the three states.
 
 ## Typography
 
-**Display / Body Font:** Public Sans (with ui-sans-serif, system-ui)
-**Figure Font:** Spline Sans Mono, weights 500 and 700 (with ui-monospace, Menlo)
+**Display Font:** Archivo, width axis at 78% (with ui-sans-serif, system-ui fallback)
+**Numeral Font:** Archivo, width axis at 72%, tabular lining figures
+**Body Font:** Archivo at normal width
 
-**Character:** A plain civic sans for words, and a typewriter-like mono for everything a bank would print. The contrast between the two is the passbook.
+**Character:** One grotesque in three widths, like the condensed figures and plain captions of a printed calendar. Width, not a second family, separates figures from words.
 
 ### Hierarchy
-- **Display** (700, 1.9rem rising to 2.25rem at sm, tight tracking): the page title and the renter's name on the cover.
-- **Figure Display** (mono 700, 2.6rem rising to 3rem, line-height 1): the saldo figure on the slip only. Summary figures on the overview step down to 1.6 to 1.8rem; stat cards use 1.875rem.
-- **Headline** (700, 1.125rem, cover teal): section titles on sheets ("Penyewa", "Buku pembayaran", "Pembayaran per minggu").
-- **Body** (400, 1rem at a 17px root): all running text; supporting notes at 0.95rem in muted.
-- **Figure** (mono, tabular, -0.01em): every money amount, date and count inline, at the size of its context.
-- **Label** (600, 0.8rem, uppercase, wider tracking, muted): table column headers only.
+- **Display** (700, 2.6rem phone / 3.4rem wide; landing 2.9rem / 3.8rem; line-height 1, -0.012em, condensed 78%): the page title, one per page.
+- **Headline** (700, 1.6rem, condensed): section heads ("Penyewa", admin sheet heads), on a 1.5px ink rule.
+- **Title** (700, 1.45rem for section titles; 1.3rem for sheet, form and collapsible titles; condensed): titles inside sheets. Landing entries use 1.9rem / 2.2rem.
+- **Numeral** (700, condensed 72%, line-height 0.92, tabular lining): totals 2.5rem / 3.1rem; renter headline figure 3.6rem / 4.6rem; landing leaf date 6rem / 10.5rem; list amounts 1.3–1.5rem; week tiles 1.55rem / 1.7rem; date tiles 1.75rem; mini tiles 0.82rem / 0.9rem; brand mark 0.95rem.
+- **Body** (400, 0.95rem default, 1rem base; names 1.02rem semibold): running text and table cells.
+- **Body small** (0.92rem for subtitles, nav and buttons; 0.88rem / 0.85rem for meta lines, legends and notes): secondary information.
+- **Tabular** (semi-condensed 88%, tabular figures, -0.005em): every figure inline in text: money, dates, counts, Hijri dates, room codes.
+- **Label** (600, 0.6875rem, 0.11em tracking, uppercase): totals strip labels and table heads only. Tile month marks shrink it to 0.6rem / 0.58rem / 0.55rem; the leaf weekday widens it to 0.3em tracking at 0.75rem / 0.8rem.
+
+The sizes above are the sanctioned ramp; they are written as arbitrary rem values in the code and are intentional, not drift.
 
 ### Named Rules
-**The Printed Figure Rule.** Money, dates and counts are always set with the tabular mono class, including inside sentences ("Baru $1,290 · Lama $60").
+**The Width Not Weight Rule.** Figures and headings are separated from text by the condensed width of the same family, never by a second typeface.
 
-**The One Reading Size Rule.** Renter-facing text does not drop below 0.95rem; 0.8rem is reserved for admin table headers.
+**The Tabular Figures Rule.** Any figure that can line up with another uses tabular numerals (`.tabular` inline, `.numeral` for the big ones).
 
 ## Layout
 
-A single centered column, max 72rem (max-w-6xl), with a 16px gutter at every width. Main content sits 24px below the band on phones and 36px at sm. Sections stack with 32px between them. Sheets pad 16px on phones and 24px from sm.
+One centred column, max 72rem, with 16px side gutters on phones and 24px from 640px; page padding 28px top on phones, 40px wide. The site header is a 64px white bar followed by the perforation. Admin pages put the section nav in a left sidebar from 1024px and a sideways-scrolling tab row below that.
 
-The renter page is the signature layout: the cover band extends 80px below the name, and the saldo slip pulls up 56px to overlap the stitched edge (max 48rem wide). Below it, the week grid and the Buku pembayaran ledger sit side by side on wide screens and stack on phones.
-
-Lists become tables on admin: hairline-divided rows with 14px vertical padding and a 20px first and last column inset. The overview summary is one ruled sheet split into a 2x2 grid of label-left, figure-right rows on large screens, single column below. Admin navigation is a sidebar at lg and a sideways-scrolling row of tabs below lg (the row scrolls, the page never does). Touch targets are 44px minimum (buttons, inputs, back links, nav tabs).
+The overview opens with the page title and date line (Gregorian, Hijri, hint) with the tile legend at right, then a four-cell totals band (2×2 on phones, `1.4fr 1fr 1fr 1fr` wide), then the renter table: card rows on phones, a full table from 768px with eight date tiles per row under a month rule. Table cells pad 16px with 20px at the outer edges, rows 14px vertical. Sections are spaced 40px apart. The landing is two columns from 768px: the leaf (19rem, 22rem wide) beside the dated entries.
 
 ## Elevation & Depth
 
-Flat by default. Depth comes from the stack of passbook materials: tinted page, white sheet with a mint hairline, paper wells inside it. The only shadows belong to the two slips that are lifted off the page, the saldo slip and the payment ledger.
-
-### Shadow Vocabulary
-- **Slip lift** (`box-shadow: 0 1px 0 rgb(13 79 75 / 0.05), 0 10px 28px -18px rgb(13 79 75 / 0.45)`): the saldo slip and the Buku pembayaran ledger only.
-- **Cover edge** (`box-shadow: 0 1px 0 rgb(8 58 55)`): the 1px bottom edge on the primary button, a printed-edge detail rather than a lift.
+Flat. Depth is drawn with hairlines and the warm well, never with shadow. Two exceptions exist in the build: the landing leaf hangs with a soft drop shadow (`0 1px 0 line, 0 22px 40px -28px rgb(20 20 20 / 0.35)`) and inset punch holes, because it is a physical leaf; and the active thumb of the house segmented control carries a 1px-2px contact shadow.
 
 ### Named Rules
-**The Two Slips Rule.** Only the saldo slip and the payment ledger cast a shadow. Every other container is a flat sheet. If a third surface wants lift, it is a sheet.
+**The Hanging Leaf Rule.** Only the landing's calendar leaf is lifted. Every other surface is a flat sheet.
 
 ## Shapes
 
-Gently squared corners throughout: 6px on sheets, slips, buttons, inputs, notices and nav items; 4px on status tags (they are tags, not pills); 3px on the mini week marks. Borders are 1px hairlines. Two printed devices carry the world: the stitch (a 5px band of 12px dashes with 5px gaps in cover-shadow teal along the bottom of the cover band, moved onto the renter cover on renter pages) and the dashed rule that divides the saldo figure from the next bill. Unpaid week tiles carry a 135-degree white hatch; waived weeks a green diagonal stripe; partial weeks a half fill from the bottom.
+Near-square corners scaled to size: 2px on legend swatches, 3px on calendar marks, date tiles, mini week tiles and room codes, 4px on sheets, slips, notices, banners and the large week tiles, 6px on buttons, inputs, nav items and the landing leaf. Status marks and the current-week underline are round.
+
+Borders are 1px hairlines in one value (`line`). Section heads and table heads sit on a 1.5px ink rule; calendar marks and date tiles have a 1.5px ink border; owed, partial and current week tiles have a 1.5px inset ring. The perforation is a 7px repeat of 10px dots in `line-strong`, used once under the site header and once under the leaf's binding.
 
 ## Components
 
 ### Buttons
-Plain, labelled, full-height.
-- **Shape:** gently squared (6px), 44px minimum height, 16px horizontal padding, semibold.
-- **Primary:** cover teal on cover ink, with a 1px cover-edge bottom line; hover deepens to cover-shadow teal.
-- **Secondary:** slip white with a strong-rule border and ink text; hover tints to paper and warms the border toward teal.
-- **Danger:** belum red on white; hover to late ink.
-- **Focus:** a 2px cover-teal outline offset 2px, site-wide. Disabled drops to 60% opacity.
+- **Shape:** 6px radius, 40px min height, 16px side padding, 0.92rem semibold.
+- **Primary:** ink fill, white text; hover warm ink; presses down 1px.
+- **Secondary:** white with a strong hairline, ink text; hover darkens the border and washes in the well.
+- **Danger:** an ink outline (1.5px) on white, the same weight as any other choice until hovered.
+- **Focus:** 2px ink outline, 2px offset, site-wide.
 
-### Status tags
-- **Style:** 4px corners, soft state tint fill, deep state ink text, a 1px inset ring of the state tone at 35 to 40%, a 14px stroked icon (check, alert, clock, exit) before the word.
-- **States:** Lunas, Terlambat, Menunggu verifikasi, Keluar; "Tunggakan lama" reuses the amber tag with the alert icon. Tags are never links. On the cover band a tag sits on a slip-white backing.
+### Status marks
+- **Style:** no pills. A 10px drawn mark then the word, 0.9rem semibold in the state's colour: filled dot (Lunas), 2px ring (Terlambat), dashed ring (Menunggu verifikasi, Tunggakan lama), short bar (Keluar).
 
-### Cards / Containers (sheets)
-- **Corner Style:** 6px.
-- **Background:** slip white on the tinted page; paper wells inside.
-- **Shadow Strategy:** none (see The Two Slips Rule).
-- **Border:** 1px mint hairline.
-- **Internal Padding:** 16px, 24px from sm. Stat cards are sheets with a label above a mono figure.
+### Cards / Containers
+- **Corner Style:** 4px.
+- **Background:** white with a 1px `line` border; no fill change, no shadow.
+- **Internal Padding:** 16px phones, 24px wide. Headers inside a sheet sit over a 1px divider.
+- **Collapsible sheet:** native details/summary with a chevron, hover washes the well.
 
 ### Inputs / Fields
-- **Style:** 44px tall, slip white, strong-rule border, 6px corners, 12px padding; selects carry a muted drawn chevron.
-- **Hover / Focus:** border warms toward teal on hover; on focus the border turns cover teal with a 3px teal ring at 15%.
-- **Disabled:** paper fill. Checkboxes use the teal accent.
+- **Style:** 40px high, 6px radius, strong-hairline border, white, 0.95rem ink text.
+- **Focus:** border turns ink with a 3px ring of ink at 10%.
+- **Disabled:** well fill. Selects carry a drawn chevron; checkboxes take ink as their accent.
 
 ### Navigation
-- **Site nav (on the band):** semibold links in cover muted; hover fills cover-shadow teal; the current page is a slip-white pill with cover-teal text.
-- **Admin nav:** sidebar at lg with the current page in solid cover teal; below lg, a sideways-scrolling row of tabs, current tab cover teal, others slip white with a hairline.
+- **Header:** calendar mark (red binding band over a condensed two-letter code, 1.5px ink border) beside the section name and subline; back chevron to the landing; links "Ringkasan" and "Admin", active on the well in semibold ink.
+- **Admin sidebar:** items 0.92rem, active on the well with a 3px ink bar at left. **Phone tabs:** active tab is solid ink, others white with a hairline.
 
-### Saldo slip (signature)
-The lifted slip overlapping the cover: label, the figure-display amount in owed red or paid green, the period beneath, a dashed rule, then "Tagihan berikutnya" with the amount and date in printer-ink blue. Breakdown rows (old arrears, awaiting verification) follow as hairline rows; admin actions sit in a paper strip at the slip's foot. Enters with a 420ms rise (cubic-bezier(0.16, 1, 0.3, 1)) under no-preference motion only.
+### Week tiles (signature)
+Each Monday-to-Sunday week is a tile printing its Monday's date as a condensed numeral. Paid: solid ink with white numeral. Owed: white with a red ring and red numeral. Partial: half amber fill from the bottom with an amber ring. Current: ink ring plus an ink underline below the tile. Upcoming: hairline ring, faint numeral. Free: well. Waived: green diagonal stripe. Not living there: dashed border, struck numeral. Large tiles (4.25rem high) are buttons that reveal the week's detail on a well slip; mini tiles (1.6–1.75rem) sit in rows under a month rule. Tiles ink in once, left to right.
 
-### Week strip (signature)
-One tile per Monday-to-Sunday week, tappable, with a drawn mark and the short date in mono. Lunas solid green with a check; belum hatched red with a cross; sebagian half amber with a dash; dibebaskan green stripe with a check; current week slip white with a 2px teal ring; upcoming slip white with a hairline ring; gratis out-block; tidak di SB paper with a dash. The selected week's detail opens in a paper well beneath; the legend is always shown. The mini strip in list rows uses the same fills at 10 to 12px wide, read-only.
+### Date tiles and the leaf
+A date tile is a small tear-off: 5px red binding band, condensed date numeral, month label, 1.5px ink border, 3px radius. The landing leaf is the same object at full scale with punch holes and a perforation under its band.
 
-### Buku pembayaran ledger (signature)
-A slip with a headline and count, then a ruled table: paper header band with uppercase labels, vertical hairlines between Tanggal, Keterangan and Jumlah, dates and amounts in printer-ink mono, amounts right-aligned.
+### Totals band
+Four cells in one hairline frame, each a calendar header strip (uppercase label on the well, chevron at right) over a big numeral and a note line of tappable parts. The owed cell's strip is `late-soft` with `late-ink` text. Each cell filters the table or opens the collected list.
+
+### Room code
+A fixed cell for "SB3·2": 24px high, 3px radius, strong hairline, tabular semibold 0.75rem in `ink-2`.
+
+### Motion
+One authored motion: week tiles ink in (520ms, ease-out-expo, 28ms stagger, a slight rise and blur clearing); new slips rise in (420ms). Both are off under reduced motion.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** print every money amount, date and count in the tabular mono, in printer-ink blue unless it states owed (red) or paid (green).
-- **Do** pair every state color with its word and a drawn mark; keep the week legend visible.
-- **Do** build containers as flat slip-white sheets with a 1px mint hairline and 6px corners.
-- **Do** keep the cover band and its stitch as the shell on every page; on renter pages the stitch moves to the renter cover.
-- **Do** keep touch targets at 44px and renter text at 0.95rem or larger.
+- **Do** set every figure in Archivo's condensed cut (`.numeral` for big figures, `.tabular` inline) and every word at normal width.
+- **Do** keep calendar red to money owed and unpaid weeks, plus the binding band on calendar marks, date tiles and the leaf.
+- **Do** use ink for primary actions, the current item, selection and focus; green for paid; amber for waiting and verification.
+- **Do** pair every state colour with its word and drawn mark.
+- **Do** draw sheets with a 1px `line` hairline at 4px radius and sit section heads on a 1.5px ink rule.
+- **Do** print Gregorian dates with the Hijri date beside them where a date heads a page.
+- **Do** keep copy in Indonesian.
 
 ### Don't:
-- **Don't** add shadows to sheets, cards or tables; lift belongs to the saldo slip and the ledger only.
-- **Don't** introduce a state color outside the four fixed families, or reuse a state ink for decoration.
-- **Don't** round tags into pills or containers past 6px.
-- **Don't** set figures in Public Sans or in body black.
-- **Don't** let a wide table or tab row scroll the page sideways; it scrolls inside itself.
+- **Don't** use red for errors, failures, cancellation or destructive actions; those are not money owed.
+- **Don't** put boxes inside boxes: a sheet holds rows and dividers, not nested bordered cards.
+- **Don't** add eyebrows or kickers above headings; the uppercase label belongs to strip labels and table heads only.
+- **Don't** use emoji as icons; icons are drawn 16px strokes in currentColor.
+- **Don't** add shadows to sheets, cards or buttons; only the landing leaf hangs.
+- **Don't** use a second typeface or a brand accent colour.
+- **Don't** build KPI-card dashboards with icon-topped stat boxes.

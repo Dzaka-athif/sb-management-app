@@ -95,7 +95,7 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
             {renter.no_wa ? (
               <p className="text-[0.95rem] text-ink-2">
                 WhatsApp <span className="tabular">+{renter.no_wa}</span> ·{" "}
-                <Link href={`/sb-management/admin/log?no=${renter.no_wa}`} className="font-semibold text-sampul underline">
+                <Link href={`/sb-management/admin/log?no=${renter.no_wa}`} className="font-semibold text-ink underline">
                   Lihat chat WhatsApp
                 </Link>
               </p>
@@ -105,8 +105,8 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
       />
 
       <Panel className="overflow-hidden">
-        <div className="border-b border-line-strong px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-bold text-sampul">Semua pembayaran</h2>
+        <div className="border-b-[1.5px] border-ink px-4 pt-5 pb-3 sm:px-6">
+          <h2 className="display text-[1.45rem] text-ink">Semua pembayaran</h2>
         </div>
         {payments.length === 0 ? (
           <p className="px-4 py-6 text-muted sm:px-6">Belum ada pembayaran.</p>
@@ -117,11 +117,11 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
               // Phones: date + amount, then keterangan + Kelola. Wider: one row.
               const line = (trailing: ReactNode) => (
                 <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[4.75rem_minmax(0,1fr)_auto_auto]">
-                  <span className="tabular order-1 text-[0.95rem] text-figure">
+                  <span className="tabular order-1 text-[0.95rem] text-ink">
                     {formatDate(p.tanggal_bayar).replace(/ \d{4}$/, "")}
                     <span className="text-muted sm:block sm:text-[0.8rem]"> {p.tanggal_bayar.slice(0, 4)}</span>
                   </span>
-                  <span className={`tabular order-2 text-right text-[1.05rem] font-bold sm:order-3 ${p.status === "ditolak" ? "text-muted line-through" : "text-figure"}`}>
+                  <span className={`numeral order-2 text-right text-[1.35rem] sm:order-3 ${p.status === "ditolak" ? "text-muted line-through" : p.status === "menunggu" ? "text-wait" : "text-ok"}`}>
                     {formatMoney(p.jumlah)}
                   </span>
                   <span className="order-3 min-w-0 sm:order-2">
@@ -147,7 +147,7 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
               return (
                 <li key={p.id}>
                   <details className="group">
-                    <summary className="cursor-pointer list-none px-4 py-3 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+                    <summary className="cursor-pointer list-none px-4 py-3 hover:bg-well/60 sm:px-6 [&::-webkit-details-marker]:hidden">
                       {line(
                         <span className="flex items-center gap-3">
                           {p.bukti_url ? <ProofLink id={p.id} /> : null}
@@ -160,7 +160,7 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
                         </span>,
                       )}
                     </summary>
-                    <div className="grid gap-3 bg-paper/70 px-4 py-4 sm:grid-cols-2 sm:px-6">
+                    <div className="grid gap-3 bg-well/70 px-4 py-4 sm:grid-cols-2 sm:px-6">
                       {renter.no_wa && !splitPart ? (
                         <ActionCard title="Kirim ulang kuitansi" text="Kuitansi baru dengan data terbaru ke penyewa. Pengurus dan admin juga menerima pemberitahuan “diperbarui”.">
                           <ActionForm
@@ -187,7 +187,7 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
                             <div className="flex flex-wrap gap-x-4 gap-y-2">
                               {env.paymentNotifyContacts.map((c) => (
                                 <label key={c.phone} className="inline-flex items-center gap-2">
-                                  <input type="checkbox" name="phone" value={c.phone} defaultChecked className="size-4 accent-brand" />
+                                  <input type="checkbox" name="phone" value={c.phone} defaultChecked className="size-4 accent-ink" />
                                   {c.name || `+${c.phone}`}
                                 </label>
                               ))}
@@ -279,7 +279,7 @@ const PAYMENT_STATUS = { menunggu: "menunggu verifikasi", disetujui: "disetujui"
 
 function ProofLink({ id }: { id: string }) {
   return (
-    <a href={`/api/admin/bukti/${id}`} target="_blank" rel="noreferrer" className="pt-2 text-sm font-medium text-brand underline underline-offset-2">
+    <a href={`/api/admin/bukti/${id}`} target="_blank" rel="noreferrer" className="pt-2 text-sm font-medium text-ink underline underline-offset-2">
       Lihat bukti
     </a>
   );

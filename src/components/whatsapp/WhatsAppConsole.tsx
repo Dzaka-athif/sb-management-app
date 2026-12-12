@@ -40,7 +40,7 @@ function ConnectionTag({ connected }: { connected: boolean }) {
 
 function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center gap-1 font-semibold text-sampul underline-offset-4 hover:underline">
+    <Link href={href} className="inline-flex min-h-11 items-center gap-1 font-semibold text-ink underline-offset-4 hover:underline">
       {children}
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden="true">
         <path d="M6 3l5 5-5 5" />
@@ -101,7 +101,7 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
         <div className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-6">
           <div className="min-w-0">
             <p className="text-[0.95rem] font-semibold text-ink-2">{gw.live ? `Lewat ${gwLabel}` : "Mode demo"}</p>
-            <p className="mt-1 tabular text-[1.9rem] leading-none font-bold text-figure [word-spacing:-0.3em] sm:text-[2.25rem]">
+            <p className={`numeral mt-1.5 text-[2.3rem] text-ink sm:text-[2.8rem] ${gw.name === "kirimi" ? "[word-spacing:-0.15em]" : ""}`}>
               {gw.name === "kirimi" ? BOT_NUMBER_DISPLAY : gw.live ? gwLabel : "Belum ada nomor"}
             </p>
             <p className="mt-2 text-[0.95rem] text-muted">
@@ -125,15 +125,15 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
             label="Webhook"
             hint={gw.live && !env.gatewayWebhookSecret ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu." : `Terpasang di ${gwLabel} untuk pesan masuk dan status kirim.`}
           >
-            <span className="tabular text-[0.95rem] text-figure">{webhook}</span>
+            <span className="tabular text-[0.95rem] text-ink">{webhook}</span>
           </Row>
           {!sewa ? (
             <Row label="Grup piket" hint={env.piketGroupId ? "Pengumuman yang disetujui langsung dikirim ke grup ini." : "Pengumuman piket tetap diteruskan manual ke grup."}>
-              {env.piketGroupId ? <span className="tabular text-figure">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
+              {env.piketGroupId ? <span className="tabular text-ink">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
             </Row>
           ) : null}
         </dl>
-        <p className="border-t border-line bg-paper px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
+        <p className="border-t border-line bg-well px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
           Nomor dan pengaturan ini dipakai bersama {sewa ? "bagian Piket & Pengumuman" : "Rumah Sabilillah"}.{" "}
           {sewa ? <TextLink href="/sb-management/admin/log">Log pesan</TextLink> : null}
         </p>
@@ -141,7 +141,7 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
 
       <section aria-labelledby="pesan-otomatis">
         <div className="mb-3">
-          <h2 id="pesan-otomatis" className="text-lg font-bold text-sampul">
+          <h2 id="pesan-otomatis" className="display text-[1.45rem] text-ink">
             Pesan otomatis
           </h2>
           <p className="mt-0.5 text-[0.95rem] text-muted">
@@ -193,16 +193,16 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
             return (
               <div key={g} className="space-y-2 px-4 py-4 sm:px-6">
                 <h3 className="font-semibold text-ink">
-                  {groupLabel[g]} <span className="tabular font-medium text-figure">({people.length})</span>
+                  {groupLabel[g]} <span className="tabular font-medium text-ink">({people.length})</span>
                 </h3>
-                <p className="max-w-[70ch] rounded-md bg-paper px-3 py-2.5 text-[0.95rem] text-ink-2">{NEW_NUMBER_TEXT[g]}</p>
+                <p className="max-w-[70ch] rounded-md bg-well px-3 py-2.5 text-[0.95rem] text-ink-2">{NEW_NUMBER_TEXT[g]}</p>
                 <p className="text-[0.95rem] text-muted">{people.map((r) => `${r.name} (${r.reason})`).join(", ")}</p>
               </div>
             );
           })}
         </div>
         {sent ? (
-          <p className="border-t border-line bg-paper px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
+          <p className="border-t border-line bg-well px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
             Pengumuman ini hanya dikirim sekali. Kemajuan per nomor ada di dashboard Kirimi → Broadcast.
           </p>
         ) : (
@@ -233,7 +233,7 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
 
       {showGroups || showReminders ? (
         <Panel className="divide-y divide-line">
-          <h2 className="px-4 py-4 text-lg font-bold text-sampul sm:px-6">Tindakan</h2>
+          <h2 className="px-4 py-4 display text-[1.45rem] text-ink sm:px-6">Tindakan</h2>
           {showGroups ? (
             <div className="space-y-3 px-4 py-4 sm:px-6">
               <p className="text-[0.95rem] text-ink-2">Daftar grup WhatsApp nomor gateway, untuk mengisi PIKET_GROUP_ID.</p>
@@ -280,7 +280,7 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
 
           <section>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-sampul">Outbox demo</h2>
+              <h2 className="display text-[1.45rem] text-ink">Outbox demo</h2>
               <ActionForm action={clearOutboxAction} submitLabel="Kosongkan" pendingLabel="…" variant="secondary" layout="button" />
             </div>
             {outbox.length ? (

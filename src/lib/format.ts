@@ -45,3 +45,26 @@ export function formatRange(start: DateStr, end: DateStr, withYear = false, lang
 export function monthName(index0: number): string {
   return MONTHS[index0];
 }
+
+const MONTHS_LONG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+/** "Desember" */
+export function monthNameLong(index0: number): string {
+  return MONTHS_LONG[index0];
+}
+
+/** "Sabtu" */
+export function weekdayName(d: DateStr): string {
+  return DAYS[(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7];
+}
+
+/** The Hijri (Umm al-Qura) date, as printed on Indonesian wall calendars: "3 Rajab 1448 H". */
+export function formatHijri(d: DateStr): string {
+  try {
+    return new Intl.DateTimeFormat("id-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+      new Date(`${d}T12:00:00Z`),
+    );
+  } catch {
+    return "";
+  }
+}

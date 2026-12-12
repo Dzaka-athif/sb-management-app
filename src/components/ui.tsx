@@ -1,14 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
+import type { DateStr } from "@/lib/dates";
+import { formatDateLong, formatHijri } from "@/lib/format";
 
-// Pill badges (after Untitled UI): tinted fill, matching border, an icon as well
-// as a word so the status never depends on colour alone. Never a link.
-const BADGE: Record<DisplayStatus, { label: string; cls: string; icon: keyof typeof STATUS_ICON }> = {
-  lunas: { label: "Lunas", cls: "bg-ok-soft text-ok-ink ring-ok/35", icon: "check" },
-  terlambat: { label: "Terlambat", cls: "bg-late-soft text-late-ink ring-late/35", icon: "alert" },
-  menunggu: { label: "Menunggu verifikasi", cls: "bg-wait-soft text-wait-ink ring-wait/40", icon: "clock" },
-  keluar: { label: "Keluar", cls: "bg-out-soft text-out-ink ring-out/35", icon: "out" },
+// Calendar status marks: a drawn mark plus the word, in the state's ink. No pills;
+// the word carries the meaning, the mark carries it again without colour.
+const BADGE: Record<DisplayStatus, { label: string; text: string; icon: keyof typeof STATUS_ICON }> = {
+  lunas: { label: "Lunas", text: "text-ok", icon: "check" },
+  terlambat: { label: "Terlambat", text: "text-late", icon: "alert" },
+  menunggu: { label: "Menunggu verifikasi", text: "text-wait", icon: "clock" },
+  keluar: { label: "Keluar", text: "text-out", icon: "out" },
 };
 
 const STATUS_ICON = {
@@ -30,29 +32,40 @@ export function statusLabel(status: DisplayStatus) {
   return BADGE[status].label;
 }
 
+/** The small drawn mark in front of a status word: filled (paid), ring (owed), dashed (waiting), bar (moved out). */
+export function StatusMark({ status, className = "" }: { status: DisplayStatus | "lama"; className?: string }) {
+  const shape =
+    status === "lunas"
+      ? "bg-current"
+      : status === "terlambat"
+        ? "border-2 border-current"
+        : status === "menunggu" || status === "lama"
+          ? "border-[1.5px] border-dashed border-current"
+          : "h-0.5! rounded-none bg-current";
+  return <span className={`inline-block size-2.5 shrink-0 rounded-full ${shape} ${className}`} aria-hidden="true" />;
+}
+
 /**
- * Status pill. `oldDebt`: the renter still owes old arrears (tracked apart from
- * rent), so "Lunas" would be misleading: show an amber "Tunggakan lama" instead.
+ * Status word with its mark. `oldDebt`: the renter still owes old arrears (tracked apart from
+ * rent), so "Lunas" would be misleading: show "Tunggakan lama" in amber instead.
  */
 export function StatusBadge({ status, detail, oldDebt = false }: { status: DisplayStatus; detail?: string; oldDebt?: boolean }) {
   if (oldDebt && status === "lunas") {
     return (
-      <span className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-sm font-semibold whitespace-nowrap ring-1 ring-inset ${BADGE.menunggu.cls}`}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5 shrink-0">
-          <path d={STATUS_ICON.alert} />
-        </svg>
+      <span className="inline-flex items-center gap-2 text-[0.9rem] font-semibold whitespace-nowrap text-wait">
+        <StatusMark status="lama" />
         Tunggakan lama
-        {detail ? <span>· {detail}</span> : null}
+        {detail ? <span className="font-medium">· {detail}</span> : null}
       </span>
     );
   }
   const b = BADGE[status];
   const extra = oldDebt && status === "keluar" ? "tunggakan lama" : detail;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-sm font-semibold whitespace-nowrap ring-1 ring-inset ${b.cls}`}>
-      <StatusIcon status={status} className="size-3.5 shrink-0" />
+    <span className={`inline-flex items-center gap-2 text-[0.9rem] font-semibold whitespace-nowrap ${b.text}`}>
+      <StatusMark status={status} />
       {b.label}
-      {extra ? <span>· {extra}</span> : null}
+      {extra ? <span className="font-medium">· {extra}</span> : null}
     </span>
   );
 }
@@ -70,18 +83,18 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-4">
-      <h2 className="text-lg font-bold text-sampul">{children}</h2>
-      {sub ? <p className="mt-0.5 text-[0.95rem] text-muted">{sub}</p> : null}
+      <h2 className="display text-[1.45rem] text-ink">{children}</h2>
+      {sub ? <p className="mt-1 text-[0.92rem] text-muted">{sub}</p> : null}
     </div>
   );
 }
 
 export function PageTitle({ children, sub, action }: { children: ReactNode; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-4 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-[1.9rem] leading-tight font-bold tracking-tight text-ink sm:text-4xl">{children}</h1>
-        {sub ? <p className="mt-2 max-w-2xl text-ink-2">{sub}</p> : null}
+        <h1 className="display text-[2.6rem] text-balance text-ink sm:text-[3.4rem]">{children}</h1>
+        {sub ? <div className="mt-3 max-w-2xl text-[0.95rem] text-muted">{sub}</div> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div> : null}
     </div>
@@ -108,10 +121,10 @@ export function CollapsibleSheet({
   return (
     <section className="sheet overflow-hidden">
       <details open={defaultOpen} className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 hover:bg-paper/60 sm:px-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 hover:bg-well/60 sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <h2 className="text-lg font-bold text-sampul">{title}</h2>
-            {sub ? <p className="mt-0.5 text-[0.95rem] text-muted">{sub}</p> : null}
+            <h2 className="display text-[1.3rem] text-ink">{title}</h2>
+            {sub ? <p className="mt-1 text-[0.92rem] text-muted">{sub}</p> : null}
           </span>
           <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
             {aside}
@@ -132,8 +145,8 @@ export function FormCard({ title, description, children, className = "" }: { tit
     <section className={`sheet ${className}`}>
       {title ? (
         <div className="border-b border-line px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-bold text-sampul">{title}</h2>
-          {description ? <p className="mt-0.5 text-[0.95rem] text-muted">{description}</p> : null}
+          <h2 className="display text-[1.3rem] text-ink">{title}</h2>
+          {description ? <p className="mt-1 text-[0.92rem] text-muted">{description}</p> : null}
         </div>
       ) : null}
       {children}
@@ -143,13 +156,13 @@ export function FormCard({ title, description, children, className = "" }: { tit
 
 /** Table styling shared by admin tables (wrap in a Panel with overflow-hidden). */
 export const tableCls = "w-full text-left";
-export const theadCls = "border-b border-line-strong bg-paper text-[0.8rem] uppercase tracking-wider text-muted";
-export const thCls = "px-4 py-2.5 font-semibold first:pl-5 last:pr-5";
+export const theadCls = "label border-b-[1.5px] border-ink text-muted";
+export const thCls = "px-4 pt-4 pb-2.5 font-semibold first:pl-5 last:pr-5";
 export const tdCls = "px-4 py-3.5 align-middle first:pl-5 last:pr-5";
 
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="mb-5 inline-flex min-h-11 items-center gap-1.5 font-medium text-ink-2 hover:text-sampul">
+    <Link href={href} className="mb-5 inline-flex min-h-11 items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4">
         <path
           fillRule="evenodd"
@@ -168,10 +181,10 @@ export function Skeleton({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 py-4">
           <div className="space-y-2">
-            <div className="h-4 w-40 rounded bg-paper" />
-            <div className="h-3 w-24 rounded bg-paper" />
+            <div className="h-4 w-40 rounded bg-well" />
+            <div className="h-3 w-24 rounded bg-well" />
           </div>
-          <div className="h-5 w-16 rounded bg-paper" />
+          <div className="h-5 w-16 rounded bg-well" />
         </div>
       ))}
     </div>
@@ -190,11 +203,11 @@ export function Stat({
   tone?: "late" | "ok" | "wait";
   note?: ReactNode;
 }) {
-  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-figure";
+  const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
   return (
     <div className="sheet p-4">
-      <div className="text-[0.95rem] font-medium text-ink-2">{label}</div>
-      <div className={`tabular mt-1 text-3xl font-bold ${color}`}>{value}</div>
+      <div className="label text-muted">{label}</div>
+      <div className={`numeral mt-2.5 text-[2.6rem] ${color}`}>{value}</div>
       {note ? <div className="mt-1 text-sm text-muted">{note}</div> : null}
     </div>
   );
@@ -219,9 +232,9 @@ export function DescriptionItem({
   const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
   return (
     <div className="grid gap-1 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
-      <dt className="font-semibold text-ink-2">{label}</dt>
+      <dt className="font-medium text-muted">{label}</dt>
       <dd>
-        <span className={`tabular text-lg font-medium ${color}`}>{children}</span>
+        <span className={`tabular text-[1.05rem] font-semibold ${color}`}>{children}</span>
         {hint ? <span className="block text-[0.95rem] text-muted">{hint}</span> : null}
       </dd>
     </div>
@@ -229,15 +242,15 @@ export function DescriptionItem({
 }
 
 const BUTTON = {
-  primary: "bg-sampul text-sampul-ink shadow-[0_1px_0_rgb(8_58_55)] hover:bg-sampul-dark focus-visible:outline-sampul",
-  secondary: "border border-line-strong bg-slip text-ink hover:border-sampul/50 hover:bg-paper",
-  danger: "bg-late text-white hover:bg-late-ink",
+  primary: "bg-ink text-on-ink hover:bg-ink-hover active:translate-y-px focus-visible:outline-ink",
+  secondary: "border border-line-strong bg-surface text-ink hover:border-ink/40 hover:bg-well active:translate-y-px",
+  danger: "border-[1.5px] border-ink bg-surface text-ink hover:border-late-ink hover:bg-late-soft hover:text-late-ink active:translate-y-px",
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonCls(variant: ButtonVariant = "primary") {
-  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 font-semibold whitespace-nowrap transition-colors disabled:opacity-60 ${BUTTON[variant]}`;
+  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-[0.92rem] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 disabled:opacity-60 ${BUTTON[variant]}`;
 }
 
 export function Notice({ tone = "wait", children }: { tone?: "wait" | "late" | "ok"; children: ReactNode }) {
@@ -247,7 +260,7 @@ export function Notice({ tone = "wait", children }: { tone?: "wait" | "late" | "
       : tone === "ok"
         ? "border-ok/30 bg-ok-soft text-ok-ink"
         : "border-wait/30 bg-wait-soft text-wait-ink";
-  return <div className={`rounded-md border px-4 py-3 ${cls}`}>{children}</div>;
+  return <div className={`rounded-[4px] border px-4 py-3 text-[0.92rem] ${cls}`}>{children}</div>;
 }
 
 /** Status-page banner: the most important thing first (who is late, or all clear). */
@@ -260,12 +273,24 @@ export function Banner({ tone, title, children }: { tone: "late" | "ok" | "wait"
         : "border-wait/30 bg-wait-soft text-wait-ink";
   const status = tone === "late" ? "terlambat" : tone === "ok" ? "lunas" : "menunggu";
   return (
-    <div className={`flex gap-3 rounded-md border px-4 py-4 ${cls}`} role="status">
+    <div className={`flex gap-3 rounded-[4px] border px-4 py-4 ${cls}`} role="status">
       <StatusIcon status={status} className="mt-0.5 size-6 shrink-0" />
       <div>
         <div className="text-lg font-semibold">{title}</div>
         {children ? <div className="mt-0.5">{children}</div> : null}
       </div>
     </div>
+  );
+}
+
+/** The date as a wall calendar prints it: Gregorian, then the Hijri date beside it. */
+export function DateLine({ date, children }: { date: DateStr; children?: ReactNode }) {
+  const hijri = formatHijri(date);
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="tabular font-medium text-ink-2">{formatDateLong(date)}</span>
+      {hijri ? <span className="tabular border-l border-line-strong pl-3">{hijri}</span> : null}
+      {children ? <span className="border-l border-line-strong pl-3 max-sm:hidden">{children}</span> : null}
+    </span>
   );
 }

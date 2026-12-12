@@ -67,7 +67,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
     <div className="space-y-10">
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">Pesan WhatsApp</h2>
+          <h2 className="display text-[1.45rem]">Pesan WhatsApp</h2>
           {threads.length ? <span className="text-sm text-muted">{filtered ? `${shown.length} dari ${threads.length}` : threads.length} orang</span> : null}
         </div>
         <form method="get" className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -80,7 +80,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
             className={`${inputCls} sm:max-w-xs`}
           />
           <label className="inline-flex items-center gap-2 text-ink-2">
-            <input type="checkbox" name="gagal" value="1" defaultChecked={failedOnly} className="size-4 accent-brand" />
+            <input type="checkbox" name="gagal" value="1" defaultChecked={failedOnly} className="size-4 accent-ink" />
             Hanya yang gagal{failedTotal ? ` (${failedTotal})` : ""}
           </label>
           <span className="flex items-center gap-3">
@@ -88,7 +88,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
               Terapkan
             </button>
             {filtered ? (
-              <Link href="/sb-management/admin/log" className="text-sm font-medium text-brand underline underline-offset-2">
+              <Link href="/sb-management/admin/log" className="text-sm font-medium text-ink underline underline-offset-2">
                 Tampilkan semua
               </Link>
             ) : null}
@@ -112,7 +112,7 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
       <Card>
         <details>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <h2 className="text-lg font-semibold">Pengingat terkirim</h2>
+            <h2 className="display text-[1.45rem]">Pengingat terkirim</h2>
             <span className="text-sm text-muted">{recentReminders.length ? `${recentReminders.length} terbaru · lihat` : "belum ada"}</span>
           </summary>
           {recentReminders.length === 0 ? (
@@ -150,11 +150,11 @@ function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean 
   const last = t.messages[t.messages.length - 1];
   return (
     <details className="group" open={open}>
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-paper/60 sm:px-5">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-well/60 sm:px-5">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{title}</span>
-            {t.isAdmin ? <span className="rounded-[4px] bg-paper px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
+            {t.isAdmin ? <span className="rounded-[4px] bg-well px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
             {t.errors ? (
               <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">{t.errors} gagal</span>
             ) : null}
@@ -172,7 +172,7 @@ function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean 
           <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
         </svg>
       </summary>
-      <div className="space-y-2 border-t border-line bg-paper/50 px-3 py-4 sm:px-5">
+      <div className="space-y-2 border-t border-line bg-well/50 px-3 py-4 sm:px-5">
         {t.total > t.messages.length ? (
           <p className="text-center text-sm text-muted">{t.total - t.messages.length} pesan lebih lama ada di tab LogWA</p>
         ) : null}
@@ -190,7 +190,7 @@ function Bubble({ m }: { m: WaLog }) {
     <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
       <div
         className={`max-w-[85%] rounded-md px-3 py-2 ring-1 ring-inset ${
-          m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-brand-soft ring-brand/15"
+          m.status === "error" ? "bg-late-soft ring-late/30" : incoming ? "bg-white ring-line" : "bg-well ring-ink/15"
         }`}
       >
         <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{displayText(m)}</div>

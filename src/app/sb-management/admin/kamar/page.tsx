@@ -61,7 +61,7 @@ async function Rooms() {
         return (
           <Panel key={h} className="overflow-hidden">
             <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
-              <h2 className="text-lg font-semibold">{h}</h2>
+              <h2 className="display text-[1.45rem]">{h}</h2>
               <span className="text-[0.95rem] text-muted">{list.length} kamar</span>
             </div>
             {list.length === 0 ? (
@@ -73,18 +73,18 @@ async function Rooms() {
                   return (
                     <li key={room.id}>
                       <details className="group">
-                        <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3.5 hover:bg-paper/70 sm:px-6">
+                        <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3.5 hover:bg-well/70 sm:px-6">
                           <div className="min-w-0 flex-1">
                             <div className="font-semibold">{room.nama_kamar}</div>
                             <div className="text-sm text-muted">{who.length ? who.join(", ") : "Kosong"}</div>
                           </div>
-                          <span className="shrink-0 text-ink-2"><span className="tabular text-figure">${room.tarif_mingguan}</span>/mgg</span>
-                          <span className="shrink-0 rounded-md border border-line-strong px-3 py-1 text-sm font-medium group-open:bg-paper">
+                          <span className="shrink-0 text-[0.85rem] text-muted"><span className="numeral text-[1.3rem] text-ink">${room.tarif_mingguan}</span> /mgg</span>
+                          <span className="shrink-0 rounded-md border border-line-strong px-3 py-1 text-sm font-medium group-open:bg-well">
                             <span className="group-open:hidden">Ubah</span>
                             <span className="hidden group-open:inline">Tutup</span>
                           </span>
                         </summary>
-                        <div className="border-t border-line bg-paper/40 px-4 py-4 sm:px-6">
+                        <div className="border-t border-line bg-well/40 px-4 py-4 sm:px-6">
                           <ActionForm action={saveRoomAction} submitLabel="Simpan kamar">
                             <RoomFields room={room} />
                           </ActionForm>

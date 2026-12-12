@@ -37,7 +37,7 @@ async function Settings() {
         <ul className="divide-y divide-line">
           <Item label="Google Sheet piket" value={env.piketDemoMode ? "Belum diatur: data demo lokal (PIKET_SHEET_ID kosong)" : "Terhubung"}>
             {url ? (
-              <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-sampul underline">
+              <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-ink underline">
                 Buka Sheet
               </a>
             ) : null}
@@ -48,7 +48,7 @@ async function Settings() {
           <Item label="Orang" value={`${data.people.length} orang, ${noPhone.length} belum ada nomor WA`} />
           <Item label="Grup" value={`${data.jumatGroups.length} grup Jumat, ${data.bersihGroups.length} grup bersih masjid`} />
           <Item label="Template WhatsApp" value="Status dan pengajuan ke Meta ada di Pengaturan Rumah Sabilillah.">
-            <Link href="/sb-management/admin/pengaturan" className="font-semibold text-sampul underline">
+            <Link href="/sb-management/admin/pengaturan" className="font-semibold text-ink underline">
               Buka
             </Link>
           </Item>
@@ -57,7 +57,7 @@ async function Settings() {
 
       {data.warnings.length ? (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Masalah di Sheet ({data.warnings.length})</h2>
+          <h2 className="mb-3 display text-[1.45rem]">Masalah di Sheet ({data.warnings.length})</h2>
           <Panel className="overflow-hidden">
             <ul className="divide-y divide-line">
               {data.warnings.map((w, i) => (
@@ -73,7 +73,7 @@ async function Settings() {
 
       {noPhone.length ? (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Belum ada nomor WA ({noPhone.length})</h2>
+          <h2 className="mb-3 display text-[1.45rem]">Belum ada nomor WA ({noPhone.length})</h2>
           <Panel className="px-4 py-4 sm:px-6">
             <p className="text-ink-2">{noPhone.map((p) => p.panggilan || p.nama).join(", ")}</p>
             <p className="mt-2 text-sm text-muted">Isi kolom no_wa di tab Orang (contoh 61412345678). Yang belum ada nomor tetap tercantum di pengumuman, tapi tidak dikirimi pesan pribadi.</p>

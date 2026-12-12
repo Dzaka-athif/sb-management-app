@@ -59,7 +59,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold first-letter:uppercase">{recordLabel(rec)}</h3>
+          <h3 className="display text-[1.45rem] first-letter:uppercase">{recordLabel(rec)}</h3>
           {rec.jenis === "jumat" && rec.grup ? <p className="text-sm text-muted">Grup {rec.grup}</p> : null}
           {rec.jenis === "bersih" && rec.grup ? <p className="text-sm text-muted">Grup {rec.grup}, leader {rec.anggota[0] ? dn(rec.anggota[0]) : "-"}</p> : null}
         </div>
@@ -153,7 +153,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
 
         <details open={pending} className="rounded-md border border-line">
           <summary className="min-h-11 cursor-pointer content-center px-3 py-2 font-semibold">Teks pengumuman untuk grup</summary>
-          <div className="border-t border-line bg-paper px-3 py-3">
+          <div className="border-t border-line bg-well px-3 py-3">
             <pre className="max-h-[28rem] overflow-auto font-sans text-[0.95rem] whitespace-pre-wrap text-ink-2">{text}</pre>
             <div className="mt-3">
               <CopyButton text={text} />
@@ -164,7 +164,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
         {pending ? (
           <ActionForm
             action={approveAction}
-            submitLabel="✅ Siap, kirim pesan pribadi"
+            submitLabel="Siap, kirim pesan pribadi"
             pendingLabel="Mengirim…"
             confirmText={`Kirim pesan pribadi untuk ${recordLabel(rec)}${data.settings.modeUji ? " (mode uji: ke nomor admin)" : ""}?`}
           >

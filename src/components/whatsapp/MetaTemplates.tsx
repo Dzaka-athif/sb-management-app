@@ -57,10 +57,10 @@ const isPiket = (name: string) => /^(piket_|khotbah_|kafaroh_)/.test(name);
  */
 export async function MetaTemplateStatus({ section }: { section: "sewa" | "piket" }) {
   const intro = (
-    <div className="flex flex-col gap-3 border-y border-line bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="flex flex-col gap-3 border-y border-line bg-well px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p className="text-[0.95rem] text-ink-2">
         Status template langsung dari Meta, diperiksa{" "}
-        <span className="tabular text-figure">{new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}</span>.
+        <span className="tabular text-ink">{new Date().toLocaleTimeString("id-ID", { timeZone: "Australia/Sydney", timeStyle: "short" })}</span>.
       </p>
       <SyncControls seconds={60} storageKey="sb.templates.autoSync" />
     </div>
@@ -89,10 +89,10 @@ export async function MetaTemplateStatus({ section }: { section: "sewa" | "piket
   return (
     <>
       <p className="px-4 pb-3 text-[0.95rem] text-ink-2 sm:px-6">
-        <span className="tabular text-figure">{approved}</span> disetujui
+        <span className="tabular text-ink">{approved}</span> disetujui
         {needsWork ? (
           <>
-            , <span className="tabular text-figure">{needsWork}</span> belum dibuat atau belum disetujui
+            , <span className="tabular text-ink">{needsWork}</span> belum dibuat atau belum disetujui
           </>
         ) : null}
         .{error ? <span className="text-late-ink"> Gagal dibaca dari Meta.</span> : null}
@@ -139,7 +139,7 @@ export async function MetaTemplateStatus({ section }: { section: "sewa" | "piket
                       {texts.map(({ lang, text, buttons }) => (
                         <div key={lang}>
                           {texts.length > 1 ? <div className="text-xs font-medium uppercase text-muted">{lang}</div> : null}
-                          <p className="rounded-md bg-paper px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
+                          <p className="rounded-md bg-well px-3 py-2 whitespace-pre-line text-ink-2">{text}</p>
                           {buttons.map((b) => (
                             <p key={b} className="mt-1 break-words text-ink-2 [overflow-wrap:anywhere]">
                               <span className="text-muted">{b.includes(" → ") ? "Tombol link:" : "Tombol balas:"}</span> {b}

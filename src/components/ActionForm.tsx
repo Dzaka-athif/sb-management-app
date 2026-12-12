@@ -71,7 +71,7 @@ export function ActionForm({
       {layout === "footer" ? (
         <>
           <div className="p-4 sm:p-6">{children}</div>
-          <div className="flex flex-col-reverse gap-3 rounded-b-xl border-t border-line bg-paper/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-col-reverse gap-3 rounded-b-xl border-t border-line bg-well/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="min-w-0 flex-1">{message}</div>
             <div className="flex shrink-0 items-center justify-end gap-2">
               {secondary}

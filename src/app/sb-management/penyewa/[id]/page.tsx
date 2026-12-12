@@ -33,9 +33,9 @@ async function RenterDetail({ params }: { params: PageProps<"/sb-management/peny
   const history = applyOldDebtPayments(await getHistoryCached(renter.id), payments);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       <StatusBlock renter={renter} status={status} room={roomLabel(renter, snap.rooms)} back={{ href: "/sb-management", label: "Ringkasan" }} bleed="page" />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <WeekGrid renter={renter} status={status} history={history} />
         <PaymentHistory payments={payments} />
       </div>
