@@ -1,4 +1,5 @@
 import "server-only";
+import { handleGroupMessage } from "../asisten/handle";
 import { addWaLog, waMessageSeen } from "../db/store";
 import { describeIncoming, handleIncoming } from "../whatsapp/handler";
 import { forgetChoices, pendingChoices, runWithGateway } from "./index";
@@ -11,10 +12,15 @@ import type { Gateway, GatewayIncoming } from "./types";
  * reply going back through the same gateway.
  */
 export async function processGatewayIncoming(gateway: Gateway, m: GatewayIncoming): Promise<string> {
-  // TODO(v2): group messages are only logged. Later: piket "Sudah" replies in the group?
+  // Group messages go to the group assistant (spec §17): remembered in active groups, answered when it is tagged.
   if (m.groupId) {
-    await addWaLog({ wa_message_id: m.id, arah: "masuk", no_wa: m.from, jenis: "grup", isi: m.text ?? "[lampiran]", status: "ok", catatan: `grup ${m.groupId} (diabaikan)` }).catch(() => {});
-    return "group message ignored";
+    try {
+      const { outcome } = await handleGroupMessage(gateway, m);
+      return `group: ${outcome}`;
+    } catch (err) {
+      console.error("gateway: group message failed", m.groupId, err);
+      return "group: error";
+    }
   }
 
   try {

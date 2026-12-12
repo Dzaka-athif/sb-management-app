@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local demo data
 /.data
+
+# Claude Code worktrees (other sessions' working copies)
+.claude/worktrees/

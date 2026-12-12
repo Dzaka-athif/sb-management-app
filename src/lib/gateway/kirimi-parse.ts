@@ -30,7 +30,17 @@ export interface KirimiWebhookBody {
   mimetype?: string;
   mimeType?: string;
   groupId?: string;
+  /** Group name / subject: not in Kirimi's samples, read if present. */
+  groupName?: string;
+  groupSubject?: string;
   participant?: string;
+  /** Tagged ids / quoted message: not in Kirimi's samples, read if present under any of the usual names. */
+  mentions?: unknown;
+  mentionedJid?: unknown;
+  mentionedIds?: unknown;
+  contextInfo?: { mentionedJid?: unknown; participant?: unknown } | null;
+  quotedParticipant?: string;
+  quoted?: { participant?: unknown; sender?: unknown; from?: unknown } | null;
   timestamp?: string | number;
   status?: string;
   /** message.sent / .ack / .failed: the recipient and our own id, echoed back. */
@@ -123,20 +133,52 @@ export function parseKirimiWebhook(body: KirimiWebhookBody | null | undefined, h
     : `kirimi:${crypto.createHash("sha1").update([from, timestamp, text, mediaUrl].join("|")).digest("hex").slice(0, 20)}`;
 
   const isGroup = !!body.isFromGroup || str(body.from).endsWith("@g.us");
+  const mentions = isGroup ? kirimiMentions(body) : [];
+  const quotedFrom = isGroup ? str(body.quotedParticipant) || str(body.contextInfo?.participant) || str(body.quoted?.participant) || str(body.quoted?.sender) || str(body.quoted?.from) : "";
+  const groupName = isGroup ? str(body.groupName) || str(body.groupSubject) : "";
   return {
     kind: "message",
     message: {
       id,
-      from: isGroup ? normalizePhone(str(body.participant)) || from : from,
+      from: isGroup ? groupSender(body) || from : from,
       name: str(body.name) || undefined,
       text: text || undefined,
       mediaUrl: mediaUrl || undefined,
       filename: fileName || undefined,
       extension: extension || undefined,
       groupId: isGroup ? str(body.groupId) || (str(body.from).endsWith("@g.us") ? str(body.from) : "group") : undefined,
+      ...(groupName ? { groupName } : {}),
+      ...(mentions.length ? { mentions } : {}),
+      ...(quotedFrom ? { quotedFrom } : {}),
       timestamp: timestamp || undefined,
     },
   };
+}
+
+/**
+ * Who wrote a group message: the real number when Kirimi mapped it
+ * (`senderAlt`), else the participant, a "…@lid" kept as is (its digits are
+ * not a phone number).
+ */
+function groupSender(body: KirimiWebhookBody): string {
+  const alt = normalizePhone(str(body.senderAlt));
+  if (alt) return alt;
+  const p = str(body.participant);
+  if (p.endsWith("@lid")) return p;
+  return normalizePhone(p.split("@")[0]);
+}
+
+/** Tagged ids, from whichever field this payload uses. */
+function kirimiMentions(body: KirimiWebhookBody): string[] {
+  for (const v of [body.mentions, body.mentionedJid, body.mentionedIds, body.contextInfo?.mentionedJid]) {
+    if (Array.isArray(v)) {
+      const ids = v
+        .map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? str((x as Record<string, unknown>).id ?? (x as Record<string, unknown>).jid) : ""))
+        .filter(Boolean);
+      if (ids.length) return ids;
+    }
+  }
+  return [];
 }
 
 /**

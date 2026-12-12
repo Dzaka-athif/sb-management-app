@@ -126,7 +126,11 @@ export function announcementFor(data: PiketData, rec: PiketRecord): string {
       kafaroh: s.kafaroh,
     });
   }
-  const month = monthKey(rec.tanggal);
+  return khotbahMonthText(data, monthKey(rec.tanggal));
+}
+
+/** The monthly khotbah announcement for `month` ("2026-12") from the JadwalKhotbah tab, in the owner's format. */
+export function khotbahMonthText(data: PiketData, month: string): string {
   const days = data.khotbah
     .filter((k) => monthKey(k.tanggal) === month)
     .map((k) => ({ tanggal: k.tanggal, khotib: k.khotib ? dn(data, k.khotib) : "", tema: k.tema, jilidHalaman: k.jilid_halaman, muadzin: k.muadzin ? dn(data, k.muadzin) : "" }));

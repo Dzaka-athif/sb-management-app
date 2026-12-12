@@ -1,0 +1,281 @@
+/**
+ * Tabs of the WhatsApp group assistant (spec §17) and tolerant row parsing.
+ * They live in the piket Google Sheet, next to the piket tabs. Pure, for tests.
+ */
+import type { Cell } from "../db/schema";
+import { normalizePhone } from "../phone";
+
+export const ASISTEN_TABS = {
+  grup: "AsistenGrup",
+  riwayat: "AsistenRiwayat",
+  catatan: "AsistenCatatan",
+  log: "AsistenLog",
+  pengaturan: "AsistenPengaturan",
+  kalender: "AsistenKalender",
+} as const;
+
+export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
+
+export const ASISTEN_COLUMNS = {
+  [ASISTEN_TABS.grup]: ["id", "nama", "aktif", "siapa", "riwayat", "instruksi", "ditemukan_pada", "diperbarui_pada", "tab_chat"],
+  [ASISTEN_TABS.riwayat]: ["grup_id", "pesan_json", "diperbarui_pada"],
+  [ASISTEN_TABS.catatan]: ["id", "grup_id", "isi", "oleh", "dibuat_pada"],
+  [ASISTEN_TABS.log]: ["id", "grup_id", "dari", "permintaan", "jawaban", "alat", "status", "token_masuk", "token_keluar", "dibuat_pada"],
+  [ASISTEN_TABS.pengaturan]: ["kunci", "nilai", "catatan"],
+  /** One row per event; a calendar is all rows with the same grup_id and bulan. */
+  [ASISTEN_TABS.kalender]: ["grup_id", "bulan", "judul", "tanggal", "acara", "warna", "diperbarui_pada"],
+} as const satisfies Record<AsistenTab, readonly string[]>;
+
+/** Who may give the assistant requests in a group. */
+export type Siapa = "admin" | "semua";
+
+export interface AsistenGroup {
+  /** WhatsApp group id, "…@g.us". */
+  id: string;
+  /** Name the admin gave it (Kirimi doesn't say). */
+  nama: string;
+  /** Off until the admin switches it on: the assistant answers and remembers only in active groups. */
+  aktif: boolean;
+  siapa: Siapa;
+  /** How many recent group messages it keeps as short-term memory (0 = none). */
+  riwayat: number;
+  /** Extra instructions for this group (tone, what it's for). */
+  instruksi: string;
+  ditemukan_pada: string;
+  diperbarui_pada: string;
+  /** The tab holding this group's full chat history ("Chat · …"); set when the first message is archived. */
+  tab_chat: string;
+}
+
+/** One message of a group's short-term memory. */
+export interface HistoryMessage {
+  /** Gateway message id, to skip a delivery the gateway retries. */
+  id?: string;
+  /** ISO time. */
+  at: string;
+  /** Sender id (number or "…@lid"); "bot" for the assistant's own replies. */
+  from: string;
+  name?: string;
+  text: string;
+  /** URL of a picture sent with the message (gateway media URLs may expire). */
+  media?: string;
+}
+
+export interface AsistenNote {
+  id: string;
+  /** Group id, or "*" for a note every group sees. */
+  grup_id: string;
+  isi: string;
+  oleh: string;
+  dibuat_pada: string;
+}
+
+export type LogStatus = "ok" | "ditolak" | "batas" | "error" | "demo";
+
+export interface AsistenLogEntry {
+  id: string;
+  grup_id: string;
+  dari: string;
+  permintaan: string;
+  jawaban: string;
+  /** Tools it used, comma-separated. */
+  alat: string;
+  status: LogStatus;
+  token_masuk: number;
+  token_keluar: number;
+  dibuat_pada: string;
+}
+
+export interface AsistenSettings {
+  /** The assistant's own WhatsApp ids: its number and, once seen, its "@lid" digits. Mentions of these address it. */
+  identitas: string[];
+  /** Words that address it at the start of a message ("asisten, …"), as a fallback for mentions. */
+  kataPanggil: string[];
+  /** Extra sender ids allowed in "admin" groups, besides ADMIN_PHONES (e.g. a pengurus who shows up as a LID). */
+  pengirimTambahan: string[];
+  /** Most answers per group per Sydney day. */
+  batasHarian: number;
+  /** Photos from groups are kept this many days in Blob storage (the text stays in the chat tab). */
+  simpanFotoHari: number;
+}
+
+export const DEFAULT_SETTINGS: AsistenSettings = {
+  identitas: [],
+  kataPanggil: ["asisten"],
+  pengirimTambahan: [],
+  batasHarian: 40,
+  simpanFotoHari: 180,
+};
+
+/** Recent messages the assistant reads with every request; older ones only through cari_riwayat. */
+export const DEFAULT_RIWAYAT = 50;
+export const MAX_RIWAYAT = 100;
+/** Photos kept per group per Sydney day (Blob storage is shared with the receipt photos). */
+export const MAX_FOTO_HARIAN = 30;
+
+/** Columns of a group's full chat history tab, one row per message, oldest first. */
+export const ARSIP_COLUMNS = ["id", "waktu", "dari", "nama", "teks", "foto", "sumber"] as const;
+/** "wa" = received live, "impor" = from a WhatsApp chat export. */
+export type ArsipSumber = "wa" | "impor";
+
+/** "Chat · Pengurus Sydney 2 · 4821": readable, unique, and safe as a tab name. */
+export function chatTabName(group: Pick<AsistenGroup, "id" | "nama">): string {
+  const nama = group.nama.replace(/['[\]*?\/\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Grup";
+  const digits = group.id.replace(/\D/g, "");
+  return `Chat · ${nama} · ${digits.slice(-4) || "0000"}`;
+}
+
+export function archiveRow(m: HistoryMessage, sumber: ArsipSumber): (string | number)[] {
+  return [m.id ?? "", m.at, m.from, m.name ?? "", m.text, m.media ?? "", sumber];
+}
+
+export function parseArchive(rows: Cell[][]): (HistoryMessage & { sumber: ArsipSumber })[] {
+  const out: (HistoryMessage & { sumber: ArsipSumber })[] = [];
+  for (const r of rows) {
+    const at = str(r[1]);
+    const text = str(r[4]);
+    const media = str(r[5]);
+    if (!at || (!text && !media)) continue;
+    out.push({
+      ...(str(r[0]) ? { id: str(r[0]) } : {}),
+      at,
+      from: str(r[2]),
+      ...(str(r[3]) ? { name: str(r[3]) } : {}),
+      text,
+      ...(media ? { media } : {}),
+      sumber: str(r[6]) === "impor" ? "impor" : "wa",
+    });
+  }
+  return out;
+}
+
+const str = (v: Cell) => (v === null || v === undefined ? "" : String(v).trim());
+const num = (v: Cell, d: number) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").trim());
+  return Number.isFinite(n) && String(v ?? "").trim() !== "" ? n : d;
+};
+const yes = (v: Cell) => /^(ya|y|yes|true|1|aktif|on)$/i.test(str(v));
+const list = (v: Cell) =>
+  str(v)
+    .split(/[,\n;]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+const blank = (row: Cell[]) => !row.some((c) => str(c) !== "");
+
+export function rowToObject(tab: AsistenTab, row: Cell[]): Record<string, Cell> {
+  const out: Record<string, Cell> = {};
+  ASISTEN_COLUMNS[tab].forEach((c, i) => (out[c] = row[i]));
+  return out;
+}
+
+export function objectToRow(tab: AsistenTab, rec: object): (string | number)[] {
+  const r = rec as Record<string, unknown>;
+  return ASISTEN_COLUMNS[tab].map((c) => {
+    const v = r[c];
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return v;
+    if (typeof v === "boolean") return v ? "ya" : "tidak";
+    return String(v);
+  });
+}
+
+export function parseGroup(row: Cell[]): AsistenGroup | null {
+  if (blank(row)) return null;
+  const o = rowToObject(ASISTEN_TABS.grup, row);
+  const id = str(o.id);
+  if (!id) return null;
+  return {
+    id,
+    nama: str(o.nama),
+    aktif: yes(o.aktif),
+    siapa: str(o.siapa).toLowerCase() === "semua" ? "semua" : "admin",
+    riwayat: Math.max(0, Math.min(MAX_RIWAYAT, Math.round(num(o.riwayat, DEFAULT_RIWAYAT)))),
+    instruksi: str(o.instruksi),
+    ditemukan_pada: str(o.ditemukan_pada),
+    diperbarui_pada: str(o.diperbarui_pada),
+    tab_chat: str(o.tab_chat),
+  };
+}
+
+export function parseHistory(json: Cell): HistoryMessage[] {
+  const raw = str(json);
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((m): m is HistoryMessage => !!m && typeof m === "object" && typeof (m as HistoryMessage).text === "string")
+      .map((m) => ({
+        ...(m.id ? { id: String(m.id) } : {}),
+        at: String(m.at ?? ""),
+        from: String(m.from ?? ""),
+        ...(m.name ? { name: String(m.name) } : {}),
+        text: m.text,
+        ...(m.media ? { media: String(m.media) } : {}),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function parseNote(row: Cell[]): AsistenNote | null {
+  if (blank(row)) return null;
+  const o = rowToObject(ASISTEN_TABS.catatan, row);
+  const isi = str(o.isi);
+  if (!isi) return null;
+  return { id: str(o.id), grup_id: str(o.grup_id) || "*", isi, oleh: str(o.oleh), dibuat_pada: str(o.dibuat_pada) };
+}
+
+export function parseLog(row: Cell[]): AsistenLogEntry | null {
+  if (blank(row)) return null;
+  const o = rowToObject(ASISTEN_TABS.log, row);
+  const status = str(o.status) as LogStatus;
+  return {
+    id: str(o.id),
+    grup_id: str(o.grup_id),
+    dari: str(o.dari),
+    permintaan: str(o.permintaan),
+    jawaban: str(o.jawaban),
+    alat: str(o.alat),
+    status: (["ok", "ditolak", "batas", "error", "demo"] as const).includes(status) ? status : "ok",
+    token_masuk: num(o.token_masuk, 0),
+    token_keluar: num(o.token_keluar, 0),
+    dibuat_pada: str(o.dibuat_pada),
+  };
+}
+
+/** Settings keys in the AsistenPengaturan tab. */
+export const SETTING_KEYS = {
+  identitas: "identitas_bot",
+  kataPanggil: "kata_panggil",
+  pengirimTambahan: "pengirim_tambahan",
+  batasHarian: "batas_harian",
+  simpanFotoHari: "simpan_foto_hari",
+} as const;
+
+export function parseSettings(rows: Cell[][]): AsistenSettings {
+  const kv = new Map<string, Cell>();
+  for (const r of rows) {
+    const k = str(r[0]).toLowerCase();
+    if (k) kv.set(k, r[1]);
+  }
+  const has = (k: string) => kv.has(k);
+  return {
+    identitas: has(SETTING_KEYS.identitas) ? list(kv.get(SETTING_KEYS.identitas)).map(idDigits).filter(Boolean) : DEFAULT_SETTINGS.identitas,
+    kataPanggil: has(SETTING_KEYS.kataPanggil) ? list(kv.get(SETTING_KEYS.kataPanggil)).map((w) => w.toLowerCase()) : DEFAULT_SETTINGS.kataPanggil,
+    pengirimTambahan: has(SETTING_KEYS.pengirimTambahan) ? list(kv.get(SETTING_KEYS.pengirimTambahan)).map(idDigits).filter(Boolean) : DEFAULT_SETTINGS.pengirimTambahan,
+    batasHarian: Math.max(1, Math.round(num(kv.get(SETTING_KEYS.batasHarian), DEFAULT_SETTINGS.batasHarian))),
+    simpanFotoHari: Math.max(1, Math.round(num(kv.get(SETTING_KEYS.simpanFotoHari), DEFAULT_SETTINGS.simpanFotoHari))),
+  };
+}
+
+/**
+ * The digits of a WhatsApp id: "61412345678", "+61 412 345 678",
+ * "123456789012345@lid" and "61412345678@s.whatsapp.net" all reduce to their
+ * digits, so a number and a LID can be compared the same way.
+ */
+export function idDigits(id: string): string {
+  const s = String(id ?? "").trim();
+  if (/@lid$/i.test(s)) return s.split("@")[0].replace(/\D/g, "");
+  return normalizePhone(s.split("@")[0]);
+}

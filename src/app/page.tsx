@@ -7,6 +7,7 @@ import { isAdmin } from "@/lib/auth";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
+import { answersToday, readAsisten } from "@/lib/asisten/store";
 import { getPiketCached } from "@/lib/piket/cached";
 import { nextPiket, nextPiketTeam } from "@/lib/piket/next";
 import { buildOverview } from "@/lib/view";
@@ -30,7 +31,7 @@ export default function HomePage() {
         </Suspense>
       </div>
       <p className="mt-4 text-pretty text-ink-2">
-        Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah atau piket masjid.
+        Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, piket masjid, atau asisten WhatsApp.
       </p>
 
       <ul className="mt-8 border-t-[1.5px] border-ink">
@@ -51,6 +52,17 @@ export default function HomePage() {
           status={
             <Suspense fallback={<StatusBlank tall />}>
               <PiketStatus />
+            </Suspense>
+          }
+          adminOnly
+        />
+        <Door
+          href="/asisten"
+          title="Asisten WhatsApp"
+          description="Asisten di grup WhatsApp: pengumuman, jadwal dan catatan."
+          status={
+            <Suspense fallback={<StatusBlank />}>
+              <AsistenStatus />
             </Suspense>
           }
           adminOnly
@@ -273,5 +285,26 @@ async function PiketStatus() {
         ) : null}
       </span>
     </span>
+  );
+}
+
+/** For a signed-in pengurus: how many groups the assistant is active in, and today's answers. */
+async function AsistenStatus() {
+  await connection();
+  if (!(await isAdmin())) return <StatusBlank />;
+  const data = await readAsisten().catch(() => null);
+  if (!data) return <StatusBlank />;
+  const active = data.groups.filter((g) => g.aktif);
+  const today = active.reduce((n, g) => n + answersToday(data.logs, g.id), 0);
+  return (
+    <Status
+      label="Grup aktif"
+      figure={<span className="tabular">{active.length}</span>}
+      note={
+        <>
+          dari {data.groups.length} grup · <span className="tabular">{today}</span> jawaban hari ini
+        </>
+      }
+    />
   );
 }

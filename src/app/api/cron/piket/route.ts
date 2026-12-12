@@ -4,6 +4,8 @@ import { gatewayFromEnv, runWithGateway } from "@/lib/gateway";
 import { invalidatePiketFromRoute } from "@/lib/piket/cached";
 import { runPiketJob } from "@/lib/piket/jobs";
 import { PIKET_HOURS } from "@/lib/piket/schedule";
+import { readAsisten } from "@/lib/asisten/store";
+import { deleteOldGroupPhotos } from "@/lib/blob";
 
 export const maxDuration = 60;
 
@@ -46,9 +48,21 @@ export async function GET(request: Request) {
     }
     const summary = via ? await runWithGateway(via, () => runPiketJob({ date, hour })) : await runPiketJob({ date, hour });
     invalidatePiketFromRoute();
-    return Response.json({ ok: true, ...summary });
+    // Once a day (the morning run): delete WhatsApp group photos past their retention (spec §17).
+    const fotoDihapus = hour === PIKET_HOURS[0] ? await cleanGroupPhotos() : undefined;
+    return Response.json({ ok: true, ...summary, ...(fotoDihapus !== undefined ? { fotoDihapus } : {}) });
   } catch (err) {
     console.error("Piket job failed", err);
     return Response.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+  }
+}
+
+async function cleanGroupPhotos(): Promise<number | string> {
+  try {
+    const { settings } = await readAsisten({ withLogs: false });
+    return await deleteOldGroupPhotos(settings.simpanFotoHari);
+  } catch (err) {
+    console.error("Group photo cleanup failed", err);
+    return `gagal: ${err instanceof Error ? err.message : String(err)}`;
   }
 }

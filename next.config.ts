@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  experimental: {
+    // "Coba asisten" accepts a photo (e.g. a calendar). Vercel caps requests at 4.5 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   partialPrefetching: true,
   // The Rumah Sabilillah pages moved under /sb-management. Approved WhatsApp
   // templates have their button URLs fixed (/penyewa/{{1}}, /admin), and renters

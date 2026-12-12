@@ -18,8 +18,8 @@ export class MemoryBackend implements Backend {
   private file: string;
   private seed: () => Record<string, Cell[][]>;
 
-  /** `store: "piket"` keeps the piket sheet's demo data in its own file, seeded by `seed`. */
-  constructor(opts: { store?: "main" | "piket"; seed?: () => Record<string, Cell[][]> } = {}) {
+  /** `store: "piket"` / `"asisten"` keep that module's demo data in its own file, seeded by `seed`. */
+  constructor(opts: { store?: "main" | "piket" | "asisten"; seed?: () => Record<string, Cell[][]> } = {}) {
     this.seed = opts.seed ?? buildDemoSeed;
     const local = path.join(process.cwd(), ".data");
     let dir = local;
@@ -31,7 +31,12 @@ export class MemoryBackend implements Backend {
       fs.mkdirSync(dir, { recursive: true });
     }
     // Literal file names (not a variable) so the bundler doesn't trace the whole project.
-    this.file = opts.store === "piket" ? path.join(dir, "piket-demo.json") : path.join(dir, "demo-db.json");
+    this.file =
+      opts.store === "piket"
+        ? path.join(dir, "piket-demo.json")
+        : opts.store === "asisten"
+          ? path.join(dir, "asisten-demo.json")
+          : path.join(dir, "demo-db.json");
   }
 
   private load(): DemoData {

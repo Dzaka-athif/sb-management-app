@@ -493,3 +493,88 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - Device disconnect alerts to the admin.
 - v2-specific renter and admin pages (renter links still open v1 pages).
 - Per-recipient routing (e.g. only +62 numbers via the gateway, everything else via Meta) is possible with the same `runWithGateway` seam, if that turns out better than a full switch.
+
+## 17. Asisten WhatsApp: the group assistant (2026-12-12, first version)
+
+**What it is.** The bot's number can be added to any WhatsApp group (through Kirimi, §16; Meta's API can't join groups). In a group that the admin has switched on, the assistant remembers recent messages as context. When someone tags it, starts a message with a call word ("asisten, …"), or replies to one of its messages, it answers in the group with Claude (`claude-opus-5-5`, effort medium, server-side refusal fallback on).
+
+**Flow** (`src/lib/asisten/handle.ts`, called from `processGatewayIncoming` for every group message):
+1. Unknown group → added to `AsistenGroup`, switched **off**. Nothing else happens until the admin turns it on at `/asisten`.
+2. Off → ignored (not remembered).
+3. On, not addressed → added to the group's short-term memory (the last `riwayat` messages, default 30, max 80; 0 = none). A redelivered message id is skipped.
+4. Addressed → checks, then an answer:
+   - *Who may ask:* `siapa = admin` (default) allows ADMIN_PHONES plus "pengurus tambahan" (for pengurus who show up as a `…@lid`); `semua` allows everyone. Anyone else gets one short refusal.
+   - *Daily limit:* `batas_harian` answers per group per Sydney day (default 40). The first request over the limit gets a notice; later ones get no reply.
+   - *Answer:* Claude gets the group's instructions, its notes, the recent chat and the request. The reply is posted to the same group and stored in memory and in `AsistenLog`. On an error the group gets a short "ada gangguan" message.
+
+**Addressing** (`address.ts`). WhatsApp writes a tag into the text as `@<number>` or `@<lid digits>`. A tag counts when it matches one of the assistant's ids (`identitas_bot` in Pengaturan). Mentions and the quoted sender are also read from the payload when Kirimi sends them (not documented; `kirimiMentions` accepts the usual field names). The Kirimi route logs the field names of tagged group messages, so the first real test shows what it sends. Call words (default "asisten") work before the ids are known. The Pengaturan page lists the `@digits` and the senders seen in remembered messages, to help fill in the ids.
+
+**Memory: recent messages and full history.**
+- *Full history:* every message in an active group, including the bot's replies, is appended to the group's own tab in the assistant's Sheet. The tab is called "Chat · <name> · <last 4 digits>" (columns id, waktu, dari, nama, teks, foto, sumber) and its name is kept in `AsistenGrup.tab_chat`. There's no limit (a spreadsheet holds 10 million cells, about 1.4 million messages).
+- *What the bot reads:* with every request it reads only the last `riwayat` messages (default 50, max 100), kept in `AsistenRiwayat` as one JSON cell so it's a single fast read. The cell is capped at 45,000 characters, under Sheets' 50,000.
+- *Searching further back:* only `cari_riwayat` (words, sender, date range) reads the full tab, and the system prompt says to use it only when the asker wants older messages.
+- *Turning memory off:* `riwayat = 0` stores nothing for the group. "Kosongkan pesan terbaru" clears the recent messages; the full history tab stays.
+- *Photos:* in active groups they're copied to Vercel Blob (private, `asisten/<date>/…`, at most 30 per group per day) before the gateway link expires, and the chat row points to the copy. The morning piket cron run deletes copies older than `simpan_foto_hari` (default 180). Deletes are free; listing costs one billed operation per 1,000 files.
+- *Older messages:* `pnpm asisten:import --grup <id>@g.us --file <export.zip|.txt> [--nama …] [--dry-run]` reads a WhatsApp "Export chat (without media)" file into the group's tab (`export-parse.ts`).
+  - It reads iPhone and Android exports, in Indonesian or English, with day/month order detected, as Sydney time.
+  - Each message gets an id from its time, sender and text, so running it again adds nothing.
+  - It skips anything from when the bot started receiving the group live, so the export can overlap.
+  - If the group's recent messages are empty, it fills them with the newest imported ones.
+  - Photos aren't in such an export.
+
+**Tools** (`tools.ts`). None of them sends a message anywhere else.
+- `jadwal_khotbah(bulan)`
+- `pengumuman_khotbah_bulanan(bulan)`: the exact monthly text (`khotbahMonthText`, the piket bot's format)
+- `piket_berikutnya`
+- `berhalangan`
+- `simpan_catatan` / `hapus_catatan`: long-term notes for this group
+
+- `cari_riwayat(kata?, pengirim?, dari_tanggal?, sampai_tanggal?, jumlah?)`: search the group's full history (only when asked to look back)
+- `lihat_gambar(nomor)`: open a "[gambar N]" from the chat or from search results
+- `buat_kalender(bulan, judul, acara[])` / `lihat_kalender(bulan)`: the monthly activity calendar as a picture (below)
+
+Rent and finance are deliberately out of reach.
+
+**Calendar pictures** (`calendar.ts` layout, `calendar-image.tsx` drawing with next/og, its bundled font, nothing fetched). The pengurus calendar style:
+- the year, then "NOVEMBER – SYDNEY 2 (PENGURUS)"
+- a Monday-first grid; each day's events stacked in its cell, separated by thin lines
+- the date strip coloured by the day's first coloured event: biru, hijau, merah, ungu, kuning, oranye or abu
+- a week grows to fit its longest day
+
+The assistant builds the event list from the request, the chat or a photo, and calls `buat_kalender` with the whole month (it replaces that group's month). To change one day it calls `lihat_kalender` first. The PNG goes to the group through `sendFile`, with the reply as its caption (Kirimi; text over 900 characters is sent first, separately). Fonnte can't upload bytes, so there the group gets a note pointing to the website.
+
+**Pictures in the chat.**
+- Remembered messages keep their picture's URL. The transcript marks them `[gambar N]`, and the `lihat_gambar(nomor)` tool opens one for Claude (≤ 5 MB).
+- So "buat kalender pengurus Desember dari kalender desa di atas" works even when someone else forwarded the desa calendar earlier.
+- A photo sent with the request, or by the same person in the 10 minutes before it, is attached directly.
+- Gateway links can expire; the tool then asks for the picture again.
+- "Coba asisten" on the website takes a photo too (server actions accept up to 4 MB, see `next.config.ts`).
+
+**From a desa/daerah calendar to the pengurus calendar** (system prompt):
+- Read last month's calendar first, for the title, colours and wording.
+- Copy every event of the source onto the same date. Times aren't needed.
+- Colour by level, as in the previous calendar. Without an example: desa merah, daerah ungu, kelompok biru, gabungan Sydney 1 & 2 hijau.
+- Sources can be combined: desa/daerah calendars, schedule tables (e.g. Asrama CAI) and chat messages. Each is added to the month's saved calendar.
+- Events are written short, in the previous calendar's style: name plus key details in brackets, e.g. "Asrama CAI Sydney 1 & 2 (In charge Syd 1)". Themes, pages and speakers are saved as a note (`simpan_catatan`, up to 2000 characters) so questions can be answered later.
+- Weekly kelompok events from last month are carried over, but not to days that already have a kelompok/gabungan event from a source, and the reply says what was carried over. Ask for the rest; never invent events. Stored in `AsistenKalender` (grup_id, bulan, judul, tanggal, acara, warna, diperbarui_pada; one row per event, editable by hand).
+
+**Data.** The tabs live in the assistant's own Sheet (`ASISTEN_SHEET_ID`, shared with the service account as Editor). It's separate so that chat history isn't visible to everyone who works on piket. Without it they go in the piket Sheet, and without either in `.data/asisten-demo.json`.
+- `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada
+- `AsistenRiwayat`: one row per group, `pesan_json` = last N messages
+- `AsistenCatatan`: grup_id or `*` for all groups
+- `AsistenLog`: request, answer, tools, status `ok|ditolak|batas|error|demo`, tokens
+- `AsistenKalender`: one row per calendar event (see above)
+- `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`
+
+**Website** (`/asisten`, admin login, third button on `/`):
+- **Kalender:** every saved calendar as its picture, with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
+- **Grup:** gateway and AI status, each group's settings, "Coba asisten" (asks from the website; the answer is shown there and doesn't touch group memory), and adding a group by id.
+- **Catatan:** view, add and delete notes.
+- **Aktivitas:** the last 100 requests.
+- **Pengaturan:** ids, call words, extra pengurus, daily limit, set up tabs.
+
+**Limits / not done yet:**
+- One answer must finish within 40 s (webhook `maxDuration` 60).
+- Photos are only looked at when they come with a request (or just before it); otherwise they are remembered as "[lampiran]".
+- The bot doesn't see its own replies' message ids, so "reply to the bot" only works if Kirimi passes the quoted sender.
+- Next tools to add: draft/approve piket announcements from the group, post to another group (with a confirmation step), mark someone berhalangan.

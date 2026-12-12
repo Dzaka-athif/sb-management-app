@@ -68,6 +68,10 @@ export async function POST(request: Request) {
   }
 
   const event = parseKirimiWebhook(body, request.headers.get("x-kirimi-event"));
+  if (event.kind === "message" && event.message.groupId && /@\d/.test(event.message.text ?? "")) {
+    // Kirimi doesn't document tags or replies in groups: the field names (never the values) show what it sends.
+    console.info(`[gateway:kirimi] group message with a tag, payload fields: ${Object.keys(body).join(",")}`);
+  }
   if (event.kind === "device") {
     // TODO(v2): alert the admin when the number disconnects or is logged out.
     console.warn(`[gateway:kirimi] ${event.event}${event.status ? ` ${event.status}` : ""}${event.detail ? ` (${event.detail})` : ""}`);

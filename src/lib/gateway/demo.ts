@@ -58,6 +58,18 @@ export function createDemoGateway(): Gateway {
     live: false,
     sendText: (to, body) => send(to, body),
     sendMedia: (to, url, caption) => send(to, caption ?? "", url),
+    // Files are kept next to the outbox, so the demo can show them.
+    sendFile: async (to, f, caption) => {
+      const name = `${Date.now()}-${(f.filename ?? "file").replace(/[^\w.-]/g, "_")}`;
+      const dir = path.join(path.dirname(file()), "gateway-files");
+      try {
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(path.join(dir, name), f.bytes);
+      } catch {
+        // read-only file system: the outbox entry is enough
+      }
+      return send(to, caption ?? "", `local:${name}`);
+    },
     status: async () => ({ connected: true, detail: "Mode demo: pesan tidak dikirim, hanya dicatat di outbox." }),
     listGroups: async () => [{ id: "120363000000000000@g.us", name: "Grup demo" }],
   };

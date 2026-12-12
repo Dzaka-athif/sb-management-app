@@ -54,6 +54,12 @@ export interface GatewayIncoming {
   extension?: string;
   /** Set when the message was written in a group. */
   groupId?: string;
+  /** The group's name, when the gateway sends it. */
+  groupName?: string;
+  /** Ids tagged in the message, when the gateway lists them (the text also carries "@<id>"). */
+  mentions?: string[];
+  /** Sender of the message this one replies to, when the gateway says. */
+  quotedFrom?: string;
   timestamp?: string;
 }
 

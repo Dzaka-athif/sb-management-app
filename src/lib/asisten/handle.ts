@@ -1,0 +1,241 @@
+import "server-only";
+import { nowIso, sydneyDate, todaySydney } from "../dates";
+import { env, isAdminPhone } from "../env";
+import type { Gateway, GatewayIncoming } from "../gateway/types";
+import { addressedTo, recentImageFor } from "./address";
+import { runAgent } from "./agent";
+import { type LoadedImage, loadImage } from "./media";
+import type { OutFile } from "./tools";
+import { type AsistenGroup, type AsistenNote, type AsistenSettings, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
+import { addLog, answersToday, archiveMessages, pushHistory, readAsisten, registerGroup } from "./store";
+import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
+import { downloadMedia } from "../whatsapp/client";
+
+/**
+ * A message written in a WhatsApp group the bot's number is in (spec §17).
+ * - A new group is added to the list, switched off.
+ * - In an active group every message goes to the group's chat tab (full
+ *   history) and to short-term memory (the last `riwayat`, read with every
+ *   request). Photos are copied to Blob storage first: gateway links expire.
+ * - A message that tags the assistant (or starts with its call word) gets an
+ *   answer from Claude, posted back into the group.
+ */
+
+export interface GroupResult {
+  outcome: GroupOutcome;
+  reply?: string;
+  /** Pictures sent with the reply, by label. */
+  files?: string[];
+}
+
+export type GroupOutcome = "registered" | "inactive" | "duplicate" | "remembered" | "refused" | "limit" | "answered" | "error";
+
+const REFUSED = "Maaf, di grup ini asisten hanya menerima permintaan dari pengurus.";
+const LIMIT = "Maaf, batas jawaban asisten untuk grup ini hari ini sudah tercapai. Insya Alloh besok bisa lagi.";
+const FAILED = "Maaf, asisten sedang ada gangguan. Coba ulangi sebentar lagi.";
+
+export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): Promise<GroupResult> {
+  const grupId = m.groupId;
+  if (!grupId || !grupId.endsWith("@g.us")) return { outcome: "inactive" };
+
+  const data = await readAsisten({ withLogs: false });
+  const group = data.groups.find((g) => g.id === grupId);
+  if (!group) {
+    await registerGroup(grupId, m.groupName ?? "");
+    return { outcome: "registered" };
+  }
+  if (!group.aktif) return { outcome: "inactive" };
+
+  const history = data.history.get(grupId)?.messages ?? [];
+  if (history.some((h) => h.id === m.id)) return { outcome: "duplicate" };
+
+  const text = (m.text ?? "").trim() || (m.mediaUrl ? "[lampiran]" : "");
+  const incoming: HistoryMessage = {
+    id: m.id,
+    at: isoFrom(m.timestamp),
+    from: m.from,
+    ...(m.name ? { name: m.name } : {}),
+    text,
+    ...(m.mediaUrl ? { media: group.riwayat > 0 ? await keepPhoto(grupId, m.mediaUrl, history) : m.mediaUrl } : {}),
+  };
+  // riwayat 0 = this group's messages are not kept at all.
+  const keep = async (messages: HistoryMessage[]) => {
+    if (group.riwayat <= 0) return;
+    await Promise.all([pushHistory(grupId, messages, group.riwayat), archiveMessages(group, messages, "wa")]);
+  };
+
+  const ask = addressedTo({ text, mentions: m.mentions, quotedFrom: m.quotedFrom }, data.settings);
+  if (!ask.addressed) {
+    if (text) await keep([incoming]);
+    return { outcome: "remembered" };
+  }
+
+  const senderName = m.name || m.from;
+  const remember = (reply: string) => keep([incoming, { at: nowIso(), from: "bot", text: reply }]);
+
+  if (!mayAsk(group, data.settings, m.from)) {
+    await gateway.sendText(grupId, REFUSED);
+    await Promise.all([
+      remember(REFUSED),
+      addLog({ grup_id: grupId, dari: `${senderName} (${m.from})`, permintaan: ask.request, jawaban: REFUSED, alat: "", status: "ditolak", token_masuk: 0, token_keluar: 0 }),
+    ]);
+    return { outcome: "refused", reply: REFUSED };
+  }
+
+  const { logs } = await readAsisten();
+  if (answersToday(logs, grupId) >= data.settings.batasHarian) {
+    // Say it once a day; after that stay quiet.
+    const told = logs.some((l) => l.grup_id === grupId && l.status === "batas" && !!l.dibuat_pada && sydneyDate(new Date(l.dibuat_pada)) === todaySydney());
+    if (!told) await gateway.sendText(grupId, LIMIT);
+    await addLog({ grup_id: grupId, dari: `${senderName} (${m.from})`, permintaan: ask.request, jawaban: told ? "(diam)" : LIMIT, alat: "", status: "batas", token_masuk: 0, token_keluar: 0 });
+    return { outcome: "limit", reply: told ? undefined : LIMIT };
+  }
+
+  return answer(gateway, {
+    group,
+    history,
+    notes: data.notes,
+    settings: data.settings,
+    incoming,
+    senderName,
+    request: ask.request,
+    remember,
+    imageUrl: recentImageFor(incoming, history),
+  });
+}
+
+/**
+ * Try the assistant from the website without WhatsApp: the same answer, sent
+ * through `gateway` (the demo outbox), without touching the group's memory.
+ */
+export async function simulateGroupRequest(gateway: Gateway, grupId: string, senderName: string, request: string, image: LoadedImage | null = null): Promise<GroupResult> {
+  const data = await readAsisten({ withLogs: false });
+  const group = data.groups.find((g) => g.id === grupId) ?? demoGroup(grupId);
+  const history = data.history.get(grupId)?.messages ?? [];
+  const incoming: HistoryMessage = { at: nowIso(), from: "simulasi", name: senderName, text: request };
+  return answer(gateway, {
+    group,
+    history,
+    notes: data.notes,
+    settings: data.settings,
+    incoming,
+    senderName: `${senderName} (simulasi)`,
+    request,
+    remember: async () => [],
+    image,
+  });
+}
+
+async function answer(
+  gateway: Gateway,
+  a: {
+    group: AsistenGroup;
+    history: HistoryMessage[];
+    notes: AsistenNote[];
+    settings: AsistenSettings;
+    incoming: HistoryMessage;
+    senderName: string;
+    request: string;
+    remember: (reply: string) => Promise<unknown>;
+    /** A picture sent with the request or just before it, for the agent to look at. */
+    imageUrl?: string;
+    /** The same, already loaded (from the website's test form). */
+    image?: LoadedImage | null;
+  },
+): Promise<GroupResult> {
+  const { group } = a;
+  const dari = `${a.senderName}${a.incoming.from && a.incoming.from !== "simulasi" ? ` (${a.incoming.from})` : ""}`;
+  try {
+    const result = await runAgent({
+      group,
+      history: a.history,
+      notes: a.notes.filter((n) => n.grup_id === group.id || n.grup_id === "*"),
+      senderName: a.senderName,
+      senderId: a.incoming.from,
+      request: a.request,
+      today: todaySydney(),
+      image: a.image ?? (a.imageUrl ? await loadImage(a.imageUrl) : null),
+    });
+    await sendReply(gateway, group.id, result.text, result.files);
+    const labels = result.files.map((f) => f.label);
+    const remembered = [result.text, ...labels.map((l) => `[${l}]`)].filter(Boolean).join("\n");
+    await Promise.all([
+      a.remember(remembered),
+      addLog({
+        grup_id: group.id,
+        dari,
+        permintaan: a.request,
+        jawaban: remembered,
+        alat: result.tools.join(", "),
+        status: result.demo ? "demo" : "ok",
+        token_masuk: result.inputTokens,
+        token_keluar: result.outputTokens,
+      }),
+    ]);
+    return { outcome: "answered", reply: result.text, files: labels };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[asisten] answer failed", group.id, err);
+    await gateway.sendText(group.id, FAILED).catch(() => {});
+    await addLog({ grup_id: group.id, dari, permintaan: a.request, jawaban: message, alat: "", status: "error", token_masuk: 0, token_keluar: 0 }).catch(() => {});
+    return { outcome: "error", reply: FAILED };
+  }
+}
+
+/**
+ * Copy a group photo to Blob storage, so it can still be opened after the
+ * gateway's link expires. Up to MAX_FOTO_HARIAN per group per day (counted in
+ * short-term memory); past that, or if the copy fails, the gateway link is kept.
+ */
+async function keepPhoto(grupId: string, url: string, history: HistoryMessage[]): Promise<string> {
+  const today = todaySydney();
+  const storedToday = history.filter((h) => h.media && isStoredGroupPhoto(h.media) && sydneyDate(new Date(h.at)) === today).length;
+  if (storedToday >= MAX_FOTO_HARIAN) return url;
+  try {
+    const file = await downloadMedia(`gw:${url}`);
+    if (!file || !file.mime.startsWith("image/") || file.bytes.length > 15 * 1024 * 1024) return url;
+    return await storeGroupPhoto(file.bytes, file.mime, grupId);
+  } catch (err) {
+    console.error("[asisten] photo copy failed", grupId, err);
+    return url;
+  }
+}
+
+/** WhatsApp shows at most ~1000 characters as a picture caption; longer text goes first as its own message. */
+const CAPTION_MAX = 900;
+
+async function sendReply(gateway: Gateway, to: string, text: string, files: OutFile[]): Promise<void> {
+  const ensure = (r: { ok: boolean; error?: string }) => {
+    if (!r.ok) throw new Error(`kirim ke grup gagal: ${r.error ?? "?"}`);
+  };
+  if (!files.length) return ensure(await gateway.sendText(to, text));
+  const captionFits = text.length <= CAPTION_MAX;
+  if (text && !captionFits) ensure(await gateway.sendText(to, text));
+  for (const [i, f] of files.entries()) {
+    const caption = i === 0 && captionFits ? text : undefined;
+    if (gateway.sendFile) {
+      ensure(await gateway.sendFile(to, { bytes: f.bytes, mime: f.mime, filename: f.filename }, caption));
+    } else {
+      // e.g. Fonnte: no upload from bytes. The picture is on the website (Asisten → Kalender).
+      ensure(await gateway.sendText(to, [caption, `(${f.label} tersimpan; gambarnya bisa dibuka di website, menu Asisten → Kalender.)`].filter(Boolean).join("\n\n")));
+    }
+  }
+}
+
+/** "admin" groups: ADMIN_PHONES plus the extra ids in the settings (e.g. a pengurus who appears as a LID). */
+export function mayAsk(group: Pick<AsistenGroup, "siapa">, settings: Pick<AsistenSettings, "pengirimTambahan">, from: string): boolean {
+  if (group.siapa === "semua") return true;
+  if (!from.endsWith("@lid") && isAdminPhone(from)) return true;
+  const id = idDigits(from);
+  return !!id && (settings.pengirimTambahan.includes(id) || env.adminPhones.includes(id));
+}
+
+function isoFrom(ts?: string): string {
+  const n = Number(ts);
+  if (Number.isFinite(n) && n > 0) return new Date(n < 1e12 ? n * 1000 : n).toISOString();
+  return nowIso();
+}
+
+function demoGroup(id: string): AsistenGroup {
+  return { id, nama: "Grup percobaan", aktif: true, siapa: "semua", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "" };
+}

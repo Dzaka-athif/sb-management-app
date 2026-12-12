@@ -17,18 +17,20 @@ function isActive(pathname: string, href: string, exact: boolean) {
 // usePathname() needs a Suspense boundary under Cache Components; the fallback
 // renders the header without the section-specific parts.
 
-type Section = "home" | "sb" | "piket";
+type Section = "home" | "sb" | "piket" | "asisten";
 
 function sectionOf(pathname: string): Section {
   if (pathname === "/sb-management" || pathname.startsWith("/sb-management/")) return "sb";
   if (pathname === "/announcements" || pathname.startsWith("/announcements/")) return "piket";
+  if (pathname === "/asisten" || pathname.startsWith("/asisten/")) return "asisten";
   return "home";
 }
 
 const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; mark: string }> = {
-  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid", mark: "SS" },
+  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid · Asisten", mark: "SS" },
   sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", mark: "SB" },
   piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", mark: "PK" },
+  asisten: { href: "/asisten", title: "Asisten WhatsApp", sub: "Grup · Kalender · Catatan", mark: "AS" },
 };
 
 /**

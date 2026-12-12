@@ -58,6 +58,7 @@ Copy `.env.example` to `.env.local` (or set the same values in Vercel) and follo
 | `src/lib/ai/receipt.ts` | Claude vision receipt reader |
 | `src/lib/reminders*.ts` | Reminder cadence, job, Monday admin digest |
 | `src/lib/rekap*.ts` | `Rekap Mingguan` weekly grid |
-| `src/app/` | Pages (public `/`, `/sb-management/*`, `/announcements/*`; v2 at `/sb-management-v2/*`) and API routes |
+| `src/lib/asisten/` | WhatsApp group assistant (spec §17): addressing, memory, Claude agent and its tools |
+| `src/app/` | Pages (public `/`, `/sb-management/*`, `/announcements/*`, `/asisten/*`) and API routes |
 
 This is Next.js 16.4 with Cache Components. Pages that depend on "today" read data inside `<Suspense>` after `connection()`. See `node_modules/next/dist/docs/` for the current APIs.

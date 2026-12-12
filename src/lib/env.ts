@@ -13,6 +13,22 @@ export const env = {
   get piketSheetId() {
     return process.env.PIKET_SHEET_ID?.trim() || "";
   },
+  /**
+   * Google Sheet for the WhatsApp group assistant (spec §17): group settings,
+   * notes, calendars and every group's full chat history. Same service account.
+   * Falls back to the piket sheet when not set.
+   */
+  get asistenSheetId() {
+    return process.env.ASISTEN_SHEET_ID?.trim() || this.piketSheetId;
+  },
+  /** True when the assistant has its own sheet (not the piket sheet). */
+  get asistenOwnSheet() {
+    return !!process.env.ASISTEN_SHEET_ID?.trim();
+  },
+  /** No sheet for the assistant → local JSON file store (`.data/asisten-demo.json`). */
+  get asistenDemoMode() {
+    return !this.asistenSheetId || !this.serviceAccountJson;
+  },
   /** No piket sheet configured → local JSON file store (`.data/piket-demo.json`). */
   get piketDemoMode() {
     return !this.piketSheetId || !this.serviceAccountJson;

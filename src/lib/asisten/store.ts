@@ -1,0 +1,323 @@
+import "server-only";
+import { nowIso, sydneyDate, todaySydney } from "../dates";
+import type { Backend } from "../db/backend";
+import { MemoryBackend } from "../db/memory-backend";
+import { newId } from "../db/store";
+import { env } from "../env";
+import { appendHistory } from "./address";
+import { calendarRows, type MonthCalendar, parseCalendars } from "./calendar";
+import {
+  ARSIP_COLUMNS,
+  type ArsipSumber,
+  archiveRow,
+  ASISTEN_COLUMNS,
+  ASISTEN_TABS,
+  type AsistenGroup,
+  type AsistenLogEntry,
+  type AsistenNote,
+  type AsistenSettings,
+  type AsistenTab,
+  chatTabName,
+  DEFAULT_RIWAYAT,
+  type HistoryMessage,
+  objectToRow,
+  parseArchive,
+  parseGroup,
+  parseHistory,
+  parseLog,
+  parseNote,
+  parseSettings,
+  rowToObject,
+  SETTING_KEYS,
+} from "./schema";
+
+/**
+ * Data of the group assistant (spec §17). Its tabs live in its own Google
+ * Sheet (ASISTEN_SHEET_ID), or the piket sheet when that isn't set (same
+ * service account); without either, in `.data/asisten-demo.json`.
+ */
+
+let backend: Promise<Backend> | null = null;
+
+function getBackend(): Promise<Backend> {
+  backend ??= createBackend().catch((err) => {
+    backend = null;
+    throw err;
+  });
+  return backend;
+}
+
+async function createBackend(): Promise<Backend> {
+  if (env.asistenDemoMode) return new MemoryBackend({ store: "asisten", seed: () => ({}) });
+  const { SheetsBackend } = await import("../db/sheets-backend");
+  const b = new SheetsBackend(env.asistenSheetId, env.serviceAccountJson);
+  try {
+    const done = await b.ensureSchema(ASISTEN_COLUMNS, []);
+    if (done.length) console.log("Asisten tabs:", done.join("; "));
+  } catch (err) {
+    console.error("Asisten tab check failed", err);
+  }
+  return b;
+}
+
+export interface GroupHistory {
+  grup_id: string;
+  messages: HistoryMessage[];
+  diperbarui_pada: string;
+}
+
+export interface AsistenData {
+  groups: AsistenGroup[];
+  history: Map<string, GroupHistory>;
+  notes: AsistenNote[];
+  /** Newest first. */
+  logs: AsistenLogEntry[];
+  settings: AsistenSettings;
+  calendars: MonthCalendar[];
+}
+
+const ALL_TABS = Object.values(ASISTEN_TABS);
+
+export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<AsistenData> {
+  const b = await getBackend();
+  const tabs = opts.withLogs === false ? ALL_TABS.filter((t) => t !== ASISTEN_TABS.log) : ALL_TABS;
+  const raw = await b.readTabs(tabs);
+  const history = new Map<string, GroupHistory>();
+  for (const row of raw[ASISTEN_TABS.riwayat] ?? []) {
+    const o = rowToObject(ASISTEN_TABS.riwayat, row);
+    const id = String(o.grup_id ?? "").trim();
+    if (id) history.set(id, { grup_id: id, messages: parseHistory(o.pesan_json), diperbarui_pada: String(o.diperbarui_pada ?? "") });
+  }
+  return {
+    groups: (raw[ASISTEN_TABS.grup] ?? []).map(parseGroup).filter((g): g is AsistenGroup => !!g),
+    history,
+    notes: (raw[ASISTEN_TABS.catatan] ?? []).map(parseNote).filter((n): n is AsistenNote => !!n),
+    logs: (raw[ASISTEN_TABS.log] ?? [])
+      .map(parseLog)
+      .filter((l): l is AsistenLogEntry => !!l)
+      .reverse(),
+    settings: parseSettings(raw[ASISTEN_TABS.pengaturan] ?? []),
+    calendars: parseCalendars(raw[ASISTEN_TABS.kalender] ?? [], todaySydney()),
+  };
+}
+
+/** Row index (0-based among data rows) whose first column equals `key`, or -1. */
+async function findRow(tab: AsistenTab, key: string): Promise<{ b: Backend; idx: number; row: (string | number | boolean | null | undefined)[] | undefined }> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([tab]))[tab] ?? [];
+  const idx = rows.findIndex((r) => String(r[0] ?? "").trim() === key);
+  return { b, idx, row: idx >= 0 ? rows[idx] : undefined };
+}
+
+// ---------- Groups ----------
+
+/** A group seen for the first time is added switched off, so the admin can name it and turn it on. */
+export async function registerGroup(id: string, nama = ""): Promise<AsistenGroup> {
+  const group: AsistenGroup = {
+    id,
+    nama,
+    aktif: false,
+    siapa: "admin",
+    riwayat: DEFAULT_RIWAYAT,
+    instruksi: "",
+    ditemukan_pada: nowIso(),
+    diperbarui_pada: nowIso(),
+    tab_chat: "",
+  };
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.grup, [objectToRow(ASISTEN_TABS.grup, group)]);
+  return group;
+}
+
+export async function updateGroup(id: string, patch: Partial<Omit<AsistenGroup, "id">>): Promise<boolean> {
+  const { b, idx, row } = await findRow(ASISTEN_TABS.grup, id);
+  if (idx < 0 || !row) return false;
+  const current = parseGroup(row);
+  if (!current) return false;
+  await b.updateRow(ASISTEN_TABS.grup, idx, objectToRow(ASISTEN_TABS.grup, { ...current, ...patch, id, diperbarui_pada: nowIso() }));
+  return true;
+}
+
+/** Remove a group from the list (and its short-term memory). It comes back, switched off, if it writes again. */
+export async function forgetGroup(id: string): Promise<void> {
+  const g = await findRow(ASISTEN_TABS.grup, id);
+  if (g.idx >= 0) await g.b.clearRow(ASISTEN_TABS.grup, g.idx);
+  await clearHistory(id);
+}
+
+// ---------- Short-term memory ----------
+
+/** Add messages to a group's memory. Re-reads the row first, so two webhooks in a row don't lose each other's message. */
+export async function pushHistory(grupId: string, add: HistoryMessage[], keep: number): Promise<HistoryMessage[]> {
+  const { b, idx, row } = await findRow(ASISTEN_TABS.riwayat, grupId);
+  const current = row ? parseHistory(rowToObject(ASISTEN_TABS.riwayat, row).pesan_json) : [];
+  const next = appendHistory(current, add, keep);
+  const out = objectToRow(ASISTEN_TABS.riwayat, { grup_id: grupId, pesan_json: JSON.stringify(next), diperbarui_pada: nowIso() });
+  if (idx >= 0) await b.updateRow(ASISTEN_TABS.riwayat, idx, out);
+  else await b.appendRows(ASISTEN_TABS.riwayat, [out]);
+  return next;
+}
+
+export async function clearHistory(grupId: string): Promise<void> {
+  const { b, idx } = await findRow(ASISTEN_TABS.riwayat, grupId);
+  if (idx >= 0) await b.clearRow(ASISTEN_TABS.riwayat, idx);
+}
+
+// ---------- Full chat history: one tab per group ----------
+
+export type ArchivedMessage = HistoryMessage & { sumber: ArsipSumber };
+
+const readyTabs = new Set<string>();
+
+/**
+ * The group's chat tab ("Chat · <name> · 1234"), created on first use. Its
+ * name is kept in AsistenGrup.tab_chat, so renaming the group keeps the tab.
+ */
+export async function chatTab(group: AsistenGroup): Promise<string> {
+  const b = await getBackend();
+  let tab = group.tab_chat;
+  if (!tab) {
+    tab = chatTabName(group);
+    await updateGroup(group.id, { tab_chat: tab });
+    group.tab_chat = tab;
+  }
+  if (!readyTabs.has(tab)) {
+    try {
+      await b.ensureSchema({ [tab]: ARSIP_COLUMNS }, []);
+    } catch {
+      // Two messages at once can both try to create the tab: the second sees it exists.
+      await b.ensureSchema({ [tab]: ARSIP_COLUMNS }, []);
+    }
+    readyTabs.add(tab);
+  }
+  return tab;
+}
+
+/** Append messages to the group's chat tab (in chunks, for big imports). */
+export async function archiveMessages(group: AsistenGroup, messages: HistoryMessage[], sumber: ArsipSumber): Promise<void> {
+  if (!messages.length) return;
+  const tab = await chatTab(group);
+  const b = await getBackend();
+  const rows = messages.map((m) => archiveRow(m, sumber));
+  for (let i = 0; i < rows.length; i += 2000) await b.appendRows(tab, rows.slice(i, i + 2000));
+}
+
+/** The group's whole chat history, oldest first. */
+export async function readArchive(group: AsistenGroup): Promise<ArchivedMessage[]> {
+  if (!group.tab_chat) return [];
+  const b = await getBackend();
+  const rows = (await b.readTabs([group.tab_chat]))[group.tab_chat] ?? [];
+  return parseArchive(rows).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/**
+ * Add messages from a WhatsApp chat export. Skips what's already in the tab
+ * (same id) and anything from the time the bot started receiving the group
+ * live, so an export that overlaps the live messages adds nothing twice.
+ * An empty short-term memory is filled with the newest imported messages.
+ */
+export async function importArchive(group: AsistenGroup, messages: HistoryMessage[]): Promise<{ added: number; skipped: number; liveFrom?: string }> {
+  const existing = await readArchive(group);
+  const ids = new Set(existing.map((m) => m.id).filter(Boolean));
+  const liveFrom = existing.find((m) => m.sumber === "wa")?.at;
+  const toAdd = messages.filter((m) => !(m.id && ids.has(m.id)) && (!liveFrom || m.at < liveFrom)).sort((a, b) => a.at.localeCompare(b.at));
+  await archiveMessages(group, toAdd, "impor");
+  if (toAdd.length && group.riwayat > 0) {
+    const { row } = await findRow(ASISTEN_TABS.riwayat, group.id);
+    const current = row ? parseHistory(rowToObject(ASISTEN_TABS.riwayat, row).pesan_json) : [];
+    if (!current.length) await pushHistory(group.id, toAdd.slice(-group.riwayat), group.riwayat);
+  }
+  return { added: toAdd.length, skipped: messages.length - toAdd.length, ...(liveFrom ? { liveFrom } : {}) };
+}
+
+// ---------- Long-term notes ----------
+
+export async function addNote(grupId: string, isi: string, oleh: string): Promise<AsistenNote> {
+  const note: AsistenNote = { id: newId("N"), grup_id: grupId, isi: isi.trim().slice(0, 2000), oleh, dibuat_pada: nowIso() };
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.catatan, [objectToRow(ASISTEN_TABS.catatan, note)]);
+  return note;
+}
+
+export async function deleteNote(id: string): Promise<boolean> {
+  const { b, idx } = await findRow(ASISTEN_TABS.catatan, id);
+  if (idx < 0) return false;
+  await b.clearRow(ASISTEN_TABS.catatan, idx);
+  return true;
+}
+
+// ---------- Activity log ----------
+
+export async function addLog(entry: Omit<AsistenLogEntry, "id" | "dibuat_pada">): Promise<void> {
+  const full: AsistenLogEntry = {
+    ...entry,
+    permintaan: entry.permintaan.slice(0, 2000),
+    jawaban: entry.jawaban.slice(0, 4000),
+    id: newId("A"),
+    dibuat_pada: nowIso(),
+  };
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.log, [objectToRow(ASISTEN_TABS.log, full)]);
+}
+
+/** Answers given in a group today (Sydney), for the daily limit. Refusals and the limit notice don't count. */
+export function answersToday(logs: AsistenLogEntry[], grupId: string, now = new Date()): number {
+  const today = sydneyDate(now);
+  return logs.filter((l) => l.grup_id === grupId && (l.status === "ok" || l.status === "demo") && l.dibuat_pada && sydneyDate(new Date(l.dibuat_pada)) === today).length;
+}
+
+// ---------- Calendars ----------
+
+export async function readCalendar(grupId: string, bulan: string): Promise<MonthCalendar | null> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.kalender]))[ASISTEN_TABS.kalender] ?? [];
+  return parseCalendars(rows, todaySydney()).find((c) => c.grup_id === grupId && c.bulan === bulan) ?? null;
+}
+
+/** Replace a group's calendar for a month (its old rows are cleared, the new ones appended). */
+export async function saveCalendar(cal: MonthCalendar): Promise<void> {
+  await deleteCalendar(cal.grup_id, cal.bulan);
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.kalender, calendarRows(cal, nowIso()));
+}
+
+export async function deleteCalendar(grupId: string, bulan: string): Promise<boolean> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.kalender]))[ASISTEN_TABS.kalender] ?? [];
+  const today = todaySydney();
+  const idx = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => {
+      if (String(r[0] ?? "").trim() !== grupId) return false;
+      const own = parseCalendars([r], today)[0];
+      return own?.bulan === bulan;
+    })
+    .map(({ i }) => i);
+  if (idx.length) await b.clearRows(ASISTEN_TABS.kalender, idx);
+  return idx.length > 0;
+}
+
+// ---------- Settings ----------
+
+export async function saveSettings(s: AsistenSettings): Promise<void> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.pengaturan]))[ASISTEN_TABS.pengaturan] ?? [];
+  const values: [string, string, string][] = [
+    [SETTING_KEYS.identitas, s.identitas.join(", "), "Nomor dan LID asisten sendiri; tag ke salah satunya dianggap memanggil asisten."],
+    [SETTING_KEYS.kataPanggil, s.kataPanggil.join(", "), "Kata di awal pesan yang juga memanggil asisten, mis. \"asisten, …\"."],
+    [SETTING_KEYS.pengirimTambahan, s.pengirimTambahan.join(", "), "Nomor/LID selain ADMIN_PHONES yang boleh memberi perintah di grup \"admin\"."],
+    [SETTING_KEYS.batasHarian, String(s.batasHarian), "Jawaban paling banyak per grup per hari."],
+    [SETTING_KEYS.simpanFotoHari, String(s.simpanFotoHari), "Foto grup disimpan sekian hari di Vercel Blob; teksnya tetap di tab Chat."],
+  ];
+  for (const [key, value, note] of values) {
+    const idx = rows.findIndex((r) => String(r[0] ?? "").trim().toLowerCase() === key);
+    if (idx >= 0) await b.updateRow(ASISTEN_TABS.pengaturan, idx, [key, value, note]);
+    else await b.appendRows(ASISTEN_TABS.pengaturan, [[key, value, note]]);
+  }
+}
+
+/** Create the assistant's tabs and headers (Pengaturan page). */
+export async function setupAsistenTabs(): Promise<string[]> {
+  const b = await getBackend();
+  return b.ensureSchema(ASISTEN_COLUMNS, []);
+}
