@@ -95,7 +95,7 @@ export function RoomCode({ r, className = "" }: { r: PublicRenterRow; className?
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
 
 /** Month rules over the week tiles, like the month band on a wall calendar. */
-function MonthRule({ mondays }: { mondays: string[] }) {
+function MonthRule({ mondays, unit = "2rem" }: { mondays: string[]; unit?: string }) {
   const groups: { month: number; count: number }[] = [];
   for (const start of mondays) {
     const m = Number(start.slice(5, 7)) - 1;
@@ -107,7 +107,7 @@ function MonthRule({ mondays }: { mondays: string[] }) {
       {groups.map((g, i) => (
         <span
           key={`${g.month}-${i}`}
-          style={{ width: `calc(${g.count} * 2rem - 0.25rem)` }}
+          style={{ width: `calc(${g.count} * ${unit} - 0.25rem)` }}
           className={`overflow-hidden border-t pt-1 text-[0.62rem] tracking-[0.1em] whitespace-nowrap ${
             i === groups.length - 1 ? "border-ink text-ink" : "border-line-strong text-muted"
           }`}
@@ -151,7 +151,8 @@ export function OverviewTable({
 }) {
   const { house, status, query, focus } = filters;
   const setHouse = (h: HouseFilter) => onChange({ ...filters, house: h });
-  const setStatus = (s: StatusFilter) => onChange({ ...filters, status: s });
+  // Picking a status from the list replaces a shortcut from the figures above.
+  const setStatus = (s: StatusFilter) => onChange({ ...filters, status: s, focus: null });
   const setQuery = (q: string) => onChange({ ...filters, query: q });
 
   const filtered = useMemo(() => {
@@ -171,6 +172,7 @@ export function OverviewTable({
   const hiddenOut = !focus && rows.some((r) => r.status === "keluar" && !owesMoney(r));
   const focusAmount = focus ? FOCUS[focus].amount : undefined;
   const focusTotal = focusAmount ? Math.round(filtered.reduce((sum, r) => sum + focusAmount(r), 0) * 100) / 100 : null;
+  const filtering = focus !== null || house !== "Semua" || status !== "semua" || query.trim() !== "";
 
   return (
     <div>
@@ -192,11 +194,13 @@ export function OverviewTable({
           ))}
         </div>
         <select
-          value={status}
+          value={focus ? `fokus:${focus}` : status}
           onChange={(e) => setStatus(e.target.value as StatusFilter)}
-          className={`${selectCls} sm:w-52`}
+          className={`${selectCls} sm:w-56 ${focus ? "font-semibold" : ""}`}
           aria-label="Filter status"
         >
+          {/* A shortcut from the figures above shows here as the current choice. */}
+          {focus ? <option value={`fokus:${focus}`}>{FOCUS[focus].label}</option> : null}
           {STATUS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -213,19 +217,26 @@ export function OverviewTable({
         />
       </div>
 
-      {focus ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[4px] bg-well px-4 py-2.5" role="status">
-          <p className="text-[0.92rem] text-ink-2">
-            <span className="font-semibold text-ink">{FOCUS[focus].label}</span>
-            {house !== "Semua" ? ` ${house}` : ""} · <span className="tabular">{filtered.length}</span> penyewa
+      {/* What the filters leave, as one plain line over the table; the controls above say which filters. */}
+      {filtering ? (
+        <div className="-mt-1 mb-1 flex min-h-10 items-center justify-between gap-4" role="status">
+          <p className="min-w-0 text-[0.92rem] text-muted">
+            <span className="tabular font-semibold text-ink">{filtered.length}</span> penyewa
             {focusTotal ? (
               <>
-                {" "}
-                · <span className="tabular font-semibold text-late">{formatMoney(focusTotal)}</span>
+                {" · "}
+                <span className={`tabular font-semibold ${focus === "lama" ? "text-wait" : "text-late"}`}>{formatMoney(focusTotal)}</span>
               </>
             ) : null}
           </p>
-          <button type="button" onClick={() => onChange(NO_FILTERS)} className="min-h-9 text-[0.92rem] font-semibold text-ink underline hover:text-ink-hover">
+          <button
+            type="button"
+            onClick={() => onChange(NO_FILTERS)}
+            className="-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.92rem] font-medium text-ink-2 hover:bg-well hover:text-ink"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="size-3.5">
+              <path d="m4 4 8 8M12 4l-8 8" />
+            </svg>
             Hapus filter
           </button>
         </div>
@@ -236,6 +247,9 @@ export function OverviewTable({
       ) : (
         <>
           {/* Phones */}
+          <div className="md:hidden">
+            <MonthRule mondays={mondays} unit="1.85rem" />
+          </div>
           <ul className="divide-y divide-line border-t-[1.5px] border-ink md:hidden">
             {filtered.map((r) => (
               <li key={r.id}>

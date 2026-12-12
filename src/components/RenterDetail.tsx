@@ -286,7 +286,8 @@ export function WeekGrid({
   const months = [...byMonth.entries()].reverse(); // newest first
 
   const today = mondayToday(status);
-  const strip = weeks.filter((w) => w.start <= today).slice(-26);
+  // About four months: the tiles stay a readable size; "Lihat semua minggu" has the rest.
+  const strip = weeks.filter((w) => w.start <= today).slice(-16);
 
   return (
     <section>
@@ -351,8 +352,7 @@ export function WeekGrid({
 
 /** Monday of the current week, derived from the engine's weeks (the "berjalan" one, else the last past one). */
 function mondayToday(status: StatusResult): DateStr {
-  const running = status.weeks.find((w) => w.state === "berjalan");
-  if (running) return running.start;
+  // The latest week that has started: a monthly period runs several weeks, all "berjalan".
   const past = status.weeks.filter((w) => w.state !== "mendatang");
   return past.length ? past[past.length - 1].start : (status.weeks[0]?.start ?? "9999-12-31");
 }

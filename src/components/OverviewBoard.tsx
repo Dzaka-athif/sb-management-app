@@ -50,14 +50,17 @@ export function OverviewBoard({
   const focusOn = (focus: OverviewFocus, house: HouseFilter = "Semua") => {
     if (filters.focus === focus && filters.house === house) return setFilters(NO_FILTERS);
     setFilters({ ...NO_FILTERS, focus, house });
+    setShowCollected(false);
     reveal(tableRef, "start");
   };
-  const isFocus = (focus: OverviewFocus, house: HouseFilter = "Semua") => filters.focus === focus && filters.house === house;
+  // A figure stays "on" while its filter is, whichever house tab is picked; a house part only for its house.
+  const isFocus = (focus: OverviewFocus, house?: HouseFilter) => filters.focus === focus && (house === undefined || filters.house === house);
 
   const pendingOn = !filters.focus && filters.status === "menunggu";
   const togglePending = () => {
     if (pendingOn) return setFilters(NO_FILTERS);
     setFilters({ ...NO_FILTERS, status: "menunggu" });
+    setShowCollected(false);
     reveal(tableRef, "start");
   };
 
@@ -67,6 +70,7 @@ export function OverviewBoard({
   };
 
   const unpaid = Math.round((totals.overdue + totals.oldDebt) * 100) / 100;
+  const collectedOpen = showCollected && monthPayments.length > 0;
 
   return (
     <div className="space-y-10">
@@ -97,14 +101,29 @@ export function OverviewBoard({
             label="Terkumpul bulan ini"
             value={formatMoney(totals.collected)}
             expanded={monthPayments.length ? showCollected : undefined}
-            controls="terkumpul"
+            controls="terkumpul terkumpul-hp"
             onClick={monthPayments.length ? toggleCollected : undefined}
             note={monthPayments.length ? "Pembayaran yang sudah disetujui" : "Belum ada pembayaran disetujui"}
+            below={
+              // On a phone the list opens right under its own row.
+              collectedOpen ? (
+                <CollectedPanel
+                  id="terkumpul-hp"
+                  className="mt-3 border-t border-line sm:hidden"
+                  rule={false}
+                  payments={monthPayments}
+                  houses={totals.houses}
+                  monthLabel={monthLabel}
+                  onClose={() => setShowCollected(false)}
+                />
+              ) : null
+            }
           />
           <Tile
             label="Penyewa aktif"
             value={totals.active}
-            pressed={isFocus("aktif")}
+            // On for all houses; a house part carries the mark when one house is picked.
+            pressed={isFocus("aktif", "Semua")}
             onClick={() => focusOn("aktif")}
             note={totals.houses.map((h) => (
               <Part key={h.key} label={h.key} count={h.active} pressed={isFocus("aktif", h.key)} onClick={() => focusOn("aktif", h.key)} />
@@ -120,65 +139,18 @@ export function OverviewBoard({
           />
         </section>
 
-        {showCollected && monthPayments.length ? (
-          <section id="terkumpul" ref={collectedRef} className="slip-in sheet scroll-mt-4 overflow-hidden" aria-label={`Terkumpul ${monthLabel}`}>
-            <div className="flex items-center justify-between gap-3 border-b border-line py-3 pr-2 pl-4 sm:pl-5">
-              <div className="min-w-0">
-                <h2 className="display text-[1.3rem] text-ink">Terkumpul {monthLabel}</h2>
-                <p className="mt-0.5 text-[0.88rem] text-muted">
-                  <span className="tabular">{monthPayments.length}</span> pembayaran
-                  {totals.houses.map((h) => (
-                    <span key={h.key}>
-                      {" · "}
-                      <span className="whitespace-nowrap">
-                        {h.key} <span className="tabular">{formatMoney(h.collected)}</span>
-                      </span>
-                    </span>
-                  ))}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCollected(false)}
-                className="grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-well hover:text-ink"
-                aria-label="Tutup rincian"
-              >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="size-4">
-                  <path d="m4 4 8 8M12 4l-8 8" />
-                </svg>
-              </button>
-            </div>
-            {monthPayments.length === 0 ? (
-              <p className="px-4 py-6 text-muted sm:px-5">Belum ada pembayaran yang disetujui bulan ini.</p>
-            ) : (
-              <>
-                <ul className="divide-y divide-line">
-                  {monthPayments.map((p) => (
-                    <li key={p.id}>
-                      <Link href={`/sb-management/penyewa/${p.penyewaId}`} className="group flex items-center gap-3.5 px-4 py-3 hover:bg-well/60 active:bg-well sm:px-5">
-                        <span className="grid w-10 shrink-0 grid-rows-[auto_auto] place-items-center rounded-[3px] border border-line-strong py-1">
-                          <span className="numeral text-[1.15rem]">{Number(p.tanggal.slice(8, 10))}</span>
-                          <span className="label text-[0.55rem] text-muted">{formatDateShort(p.tanggal).split(" ")[1]}</span>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-semibold group-hover:underline">{p.nama}</span>
-                          <span className="block text-[0.85rem] text-muted">
-                            {p.rumah !== "-" ? `${p.rumah} · ` : ""}
-                            {p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"} · {p.metode === "tunai" ? "tunai" : "transfer"}
-                          </span>
-                        </span>
-                        <span className="numeral shrink-0 text-[1.3rem] text-ok">{formatMoney(p.jumlah)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex items-baseline justify-between gap-3 border-t-[1.5px] border-ink px-4 py-3 sm:px-5">
-                  <span className="label text-muted">Jumlah</span>
-                  <span className="numeral text-[1.5rem] text-ink">{formatMoney(totals.collected)}</span>
-                </div>
-              </>
-            )}
-          </section>
+        {collectedOpen ? (
+          <CollectedPanel
+            id="terkumpul"
+            ref={collectedRef}
+            // Hangs straight off the band's bottom line: no second rule.
+            className="-mt-3 mx-auto max-w-[44rem] max-sm:hidden"
+            rule={false}
+            payments={monthPayments}
+            houses={totals.houses}
+            monthLabel={monthLabel}
+            onClose={() => setShowCollected(false)}
+          />
         ) : null}
       </div>
 
@@ -208,6 +180,7 @@ function Tile({
   pressed,
   expanded,
   controls,
+  below,
 }: {
   label: string;
   value: ReactNode;
@@ -219,16 +192,18 @@ function Tile({
   /** Disclosure: is its panel open? */
   expanded?: boolean;
   controls?: string;
+  /** Rendered under the tile's figure, across it (the phone's Terkumpul list). */
+  below?: ReactNode;
 }) {
   const color = tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : tone === "wait" ? "text-wait" : "text-ink";
   const on = pressed || expanded;
-  // Hover and "on" mark the label like a link (underline, ink), as the parts under it do; nothing fills.
-  const labelCls = `flex items-center gap-1.5 text-left text-[0.85rem] font-medium underline-offset-4 ${tone === "late" ? "text-late" : on ? "text-ink" : "text-muted"} ${
-    on ? "underline decoration-[1.5px]" : onClick ? "decoration-line-strong group-hover/tile:underline" : ""
+  // "On" (its filter applied, or its list open) is the well pill of the nav and house tabs, in ink; hover inks the label.
+  const labelCls = `-ml-2 flex min-h-8 items-center gap-1.5 rounded-md px-2 text-left text-[0.85rem] font-medium ${
+    pressed ? "bg-well font-semibold text-ink" : expanded ? "font-semibold text-ink" : tone === "late" ? "text-late" : onClick ? "text-muted group-hover/tile:text-ink" : "text-muted"
   }`;
   const labelBody = (
     <>
-      {tone === "late" ? <span className="size-2 shrink-0 rounded-full border-2 border-current" aria-hidden="true" /> : null}
+      {tone === "late" ? <span className="size-2 shrink-0 rounded-full border-2 border-late" aria-hidden="true" /> : null}
       {label}
       {onClick ? (
         <svg
@@ -239,11 +214,12 @@ function Tile({
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className={`size-3 shrink-0 transition-transform motion-reduce:transition-none ${on ? "text-ink" : "text-faint"} ${
+          className={`size-3 shrink-0 transition-transform motion-reduce:transition-none ${on ? "text-ink" : "text-faint group-hover/tile:text-ink"} ${
             expanded === undefined ? "" : expanded ? "-rotate-90" : "rotate-90"
           }`}
         >
-          <path d="m6 3 5 5-5 5" />
+          {/* A filter that is on clears with the same tap: its chevron becomes a cross. */}
+          {pressed ? <path d="m4 4 8 8M12 4l-8 8" /> : <path d="m6 3 5 5-5 5" />}
         </svg>
       ) : null}
     </>
@@ -272,11 +248,97 @@ function Tile({
         {value}
       </div>
       {note ? (
-        <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-1 text-[0.85rem] leading-snug text-muted sm:row-start-3 sm:mt-1.5 [&>*+*]:before:mr-1 [&>*+*]:before:text-faint [&>*+*]:before:content-['·']">
+        <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-1 text-[0.85rem] leading-snug text-muted sm:row-start-3 sm:mt-1.5 [&>*]:relative [&>*+*]:before:absolute [&>*+*]:before:-left-[0.125rem] [&>*+*]:before:-translate-x-1/2 [&>*+*]:before:text-faint [&>*+*]:before:content-['·']">
           {note}
         </div>
       ) : null}
+      {below ? <div className="relative z-10 col-span-2 row-start-3 sm:col-span-1 sm:row-start-4">{below}</div> : null}
     </div>
+  );
+}
+
+/**
+ * This month's approved payments, opened from the "Terkumpul" figure: ruled
+ * lines hanging off the band (no card), newest first. The figure above already
+ * gives the total, so the list ends without repeating it.
+ */
+function CollectedPanel({
+  id,
+  ref,
+  className,
+  payments,
+  houses,
+  monthLabel,
+  onClose,
+  rule = true,
+}: {
+  id: string;
+  /** Its own ink rule on top; off where it sits on the band's bottom line. */
+  rule?: boolean;
+  ref?: React.Ref<HTMLElement>;
+  className: string;
+  payments: PublicPaymentRow[];
+  houses: OverviewTotals["houses"];
+  monthLabel: string;
+  onClose: () => void;
+}) {
+  const split = houses.filter((h) => h.collected > 0);
+  const [all, setAll] = useState(false);
+  const LATEST = 6;
+  const shown = all ? payments : payments.slice(0, LATEST);
+  return (
+    <section id={id} ref={ref} className={`slip-in scroll-mt-4 ${rule ? "border-t-[1.5px] border-ink" : ""} ${className}`} aria-label={`Terkumpul ${monthLabel}`}>
+      <div className="flex items-center justify-between gap-3 py-2.5">
+        <p className="min-w-0 text-[0.9rem] text-muted">
+          <span className="font-semibold text-ink">Terkumpul {monthLabel}</span>
+          {" · "}
+          <span className="tabular">{payments.length}</span> pembayaran
+          {split.length > 1
+            ? split.map((h) => (
+                <span key={h.key} className="whitespace-nowrap">
+                  {" · "}
+                  {h.key} <span className="tabular">{formatMoney(h.collected)}</span>
+                </span>
+              ))
+            : null}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="-mr-2 grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-well hover:text-ink"
+          aria-label="Tutup rincian"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="size-4">
+            <path d="m4 4 8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <ul className="divide-y divide-line border-t border-line sm:border-b">
+        {shown.map((p) => (
+          <li key={p.id}>
+            <Link
+              href={`/sb-management/penyewa/${p.penyewaId}`}
+              className="group grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-3 hover:bg-well/60 active:bg-well sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
+            >
+              <span className="tabular text-[0.92rem] text-ink-2">{formatDateShort(p.tanggal)}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold group-hover:underline">{p.nama}</span>
+                <span className="block text-[0.85rem] text-muted">
+                  {p.rumah !== "-" ? `${p.rumah} · ` : ""}
+                  {p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"} · {p.metode === "tunai" ? "tunai" : "transfer"}
+                </span>
+              </span>
+              <span className="numeral text-[1.3rem] text-ok">{formatMoney(p.jumlah)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {payments.length > LATEST && !all ? (
+        <button type="button" onClick={() => setAll(true)} className="-ml-2 mt-1 inline-flex min-h-10 items-center rounded-md px-2 text-[0.92rem] font-semibold text-ink hover:bg-well">
+          Lihat semua ({payments.length})
+        </button>
+      ) : null}
+    </section>
   );
 }
 
@@ -285,7 +347,7 @@ function Part({ label, amount, count, pressed, onClick }: { label: string; amoun
   const figure = <span className="tabular text-ink">{amount !== undefined ? formatMoney(amount) : count}</span>;
   if (!(amount ?? count))
     return (
-      <span className="whitespace-nowrap">
+      <span className="px-1.5 whitespace-nowrap first:-ml-1.5">
         {label} {figure}
       </span>
     );
@@ -294,11 +356,16 @@ function Part({ label, amount, count, pressed, onClick }: { label: string; amoun
       type="button"
       onClick={onClick}
       aria-pressed={pressed}
-      className={`relative z-10 inline-flex min-h-8 items-center gap-1 whitespace-nowrap underline-offset-4 transition-colors hover:text-ink hover:underline ${
-        pressed ? "font-semibold text-ink underline decoration-[1.5px]" : "decoration-line-strong"
+      className={`relative z-10 inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 whitespace-nowrap transition-colors first:-ml-1.5 hover:text-ink ${
+        pressed ? "bg-well font-semibold text-ink" : ""
       }`}
     >
       <span>{label}</span> {figure}
+      {pressed ? (
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="ml-0.5 size-3">
+          <path d="m4 4 8 8M12 4l-8 8" />
+        </svg>
+      ) : null}
     </button>
   );
 }

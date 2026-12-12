@@ -139,12 +139,12 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-ink}"
     rounded: "{rounded.sheet}"
-    height: "4.25rem"
+    height: "3.25rem"
   week-tile-owed:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.late}"
     rounded: "{rounded.sheet}"
-    height: "4.25rem"
+    height: "3.25rem"
   room-code:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink-2}"

@@ -139,12 +139,12 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-ink}"
     rounded: "{rounded.sheet}"
-    height: "4.25rem"
+    height: "3.25rem"
   week-tile-owed:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.late}"
     rounded: "{rounded.sheet}"
-    height: "4.25rem"
+    height: "3.25rem"
   room-code:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink-2}"
@@ -278,7 +278,7 @@ Borders are 1px hairlines in one value (`line`). Section heads and table heads s
 - **Admin sidebar:** items 0.92rem, active on the well with a 3px ink bar at left. **Phone tabs:** active tab is solid ink, others white with a hairline.
 
 ### Week tiles (signature)
-Each Monday-to-Sunday week is a tile printing its Monday's date as a condensed numeral. Paid: solid ink with white numeral. Owed: white with a red ring and red numeral. Partial: half amber fill from the bottom with an amber ring. Current: ink ring plus an ink underline below the tile. Upcoming: hairline ring, faint numeral. Free: well. Waived: green diagonal stripe. Not living there: dashed border, struck numeral. Large tiles (4.25rem high) are buttons that reveal the week's detail on a well slip; mini tiles (1.6–1.75rem) sit in rows under a month rule. Tiles ink in once, left to right.
+Each Monday-to-Sunday week is a tile printing its Monday's date as a condensed numeral. Paid: solid ink with white numeral. Owed: white with a red ring and red numeral. Partial: half amber fill from the bottom with an amber ring. Current: ink ring plus an ink underline below the tile. Upcoming: hairline ring, faint numeral. Free: well. Waived: green diagonal stripe. Not living there: dashed border, struck numeral. Every strip sits under a month rule (a hairline per month, the current month in ink, its name in small caps); tiles carry only the Monday's date. Large tiles (square, at most 3.25rem, numeral at most 1.2rem, about four months on the renter page) are buttons that reveal the week's detail on a well slip; the ink bar under a tile always marks this week, with "Minggu ini" under the strip; a tapped week gets a flush 2px ink outline with a paper line inside (never the gapped focus ring) and the slip describes it, otherwise this week. On the overview a figure whose filter is on becomes a well pill with a × (tap again to clear); an opened list only inks its label. The table toolbar's status select names the shortcut, and one plain line ("N penyewa · $total", "× Hapus filter") sits over the table whenever any filter is on. "Terkumpul bulan ini" opens inline as ruled lines (date, name, amount in green), under its own row on phones, under the band at a reading width on wider screens, latest six first. Mini tiles (1.6–1.75rem) sit in the overview rows. Tiles ink in once, left to right.
 
 ### Date tiles
 A date tile is a small tear-off: 5px red binding band, condensed date numeral, month label, 1.5px ink border, 3px radius. Date tiles mark real dated items (payments, the next bill); they are never decoration.

@@ -31,11 +31,6 @@ function dayOf(d: DateStr) {
   return Number(d.slice(8, 10));
 }
 
-/** "Nov" when this tile starts a new month (or is the first tile shown). */
-function monthStart(d: DateStr, prev?: DateStr) {
-  return !prev || prev.slice(5, 7) !== d.slice(5, 7) ? MONTHS[Number(d.slice(5, 7)) - 1] : null;
-}
-
 function weekText(w: StripWeek) {
   const st = STRIP_STYLE[w.state].label;
   const extra = w.detail ? ` · ${w.detail}` : "";
@@ -92,48 +87,85 @@ export function MiniStrip({ weeks, mondays }: { weeks: StripWeek[]; mondays?: Da
   );
 }
 
-/** Large tiles with tap-to-see details, for the renter page. `mobileCount` = weeks shown on phones. */
+/** Runs of consecutive weeks in one month, for the month rule over the tiles. */
+function monthRuns(weeks: StripWeek[]) {
+  const runs: { key: string; label: string; span: number }[] = [];
+  for (const w of weeks) {
+    const key = w.start.slice(0, 7);
+    const last = runs[runs.length - 1];
+    if (last?.key === key) last.span++;
+    else runs.push({ key, label: MONTHS[Number(w.start.slice(5, 7)) - 1], span: 1 });
+  }
+  return runs;
+}
+
+/** The month band over the tiles, like the overview's: a hairline per month, the current one in ink. */
+function MonthBand({ weeks, className }: { weeks: StripWeek[]; className: string }) {
+  const runs = monthRuns(weeks);
+  return runs.map((r, i) => (
+    <span
+      key={r.key}
+      style={{ gridColumn: `span ${r.span}` }}
+      aria-hidden="true"
+      className={`label overflow-hidden border-t pt-1 text-[0.62rem] tracking-[0.1em] whitespace-nowrap ${
+        i === runs.length - 1 ? "border-ink text-ink" : "border-line-strong text-muted"
+      } ${className}`}
+    >
+      {r.span > 1 || i === runs.length - 1 ? r.label.toUpperCase() : ""}
+    </span>
+  ));
+}
+
+/**
+ * Larger tiles with tap-to-see details, for the renter page: square, never wider
+ * than 3.25rem, the months on a band above them (as on the overview), so the
+ * tile only carries the Monday's date. The ink bar marks this week (as on the
+ * overview); the line below the strip describes this week until another tile
+ * is tapped, which then gets an outline. `mobileCount` = weeks shown on phones.
+ */
 export function WeekStrip({ weeks, mobileCount = 8 }: { weeks: StripWeek[]; mobileCount?: number }) {
   const lastPast = [...weeks].reverse().find((w) => w.state !== "mendatang") ?? weeks[weeks.length - 1];
-  const [selected, setSelected] = useState<DateStr | null>(lastPast?.start ?? null);
-  const sel = weeks.find((w) => w.start === selected) ?? null;
+  // null: nothing tapped, the line below describes this week.
+  const [selected, setSelected] = useState<DateStr | null>(null);
+  const sel = weeks.find((w) => w.start === selected) ?? lastPast ?? null;
   const firstMobile = Math.max(0, weeks.length - mobileCount);
 
   if (!weeks.length) return <p className="text-muted">Belum ada minggu yang ditagih.</p>;
 
   return (
     <div>
-      <div className="ink-in flex gap-1.5">
-        {weeks.map((w, i) => {
-          const on = w.start === selected;
-          const month = monthStart(w.start, i === 0 || i === firstMobile ? undefined : weeks[i - 1].start);
-          return (
-            <button
-              key={w.start}
-              type="button"
-              onClick={() => setSelected(w.start)}
-              aria-pressed={on}
-              aria-label={weekText(w)}
-              style={{ "--i": i } as CSSProperties}
-              className={`relative flex h-[4.25rem] min-w-0 flex-1 flex-col items-center justify-end rounded-[4px] pb-2 transition-[opacity,transform] duration-200 hover:-translate-y-0.5 ${STRIP_STYLE[w.state].block} ${
-                on ? "outline-2 -outline-offset-[5px] outline-ink" : sel ? "opacity-[0.86] hover:opacity-100" : ""
-              } ${i < firstMobile ? "hidden sm:flex" : ""}`}
-            >
-              {month ? (
-                <span className={`label absolute top-1.5 text-[0.6rem] tracking-[0.08em] ${STRIP_STYLE[w.state].num} opacity-80`}>{month}</span>
-              ) : null}
-              <span className={`numeral text-[1.55rem] sm:text-[1.7rem] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
-              {w.state === "berjalan" && w.start === lastPast?.start ? (
-                <span className="absolute inset-x-3 -bottom-2 h-[3px] rounded-full bg-ink" aria-hidden="true" />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-4 flex justify-between text-[0.85rem] text-muted">
-        <span className="tabular sm:hidden">{weeks[firstMobile] ? formatRange(weeks[firstMobile].start, weeks[firstMobile].end) : ""}</span>
-        <span className="tabular hidden sm:inline">{formatRange(weeks[0].start, weeks[0].end)}</span>
-        <span>Minggu ini</span>
+      <div className="max-w-max">
+        <div
+          style={{ "--n": weeks.length, "--nm": weeks.length - firstMobile } as CSSProperties}
+          className="ink-in grid grid-cols-[repeat(var(--nm),minmax(0,3.25rem))] gap-x-1.5 gap-y-1.5 sm:grid-cols-[repeat(var(--n),minmax(0,3.25rem))]"
+        >
+          <MonthBand weeks={weeks.slice(firstMobile)} className="sm:hidden" />
+          <MonthBand weeks={weeks} className="max-sm:hidden" />
+          {weeks.map((w, i) => {
+            const on = w.start === selected;
+            return (
+              <button
+                key={w.start}
+                type="button"
+                onClick={() => setSelected(on ? null : w.start)}
+                aria-pressed={on}
+                aria-label={weekText(w)}
+                style={{ "--i": i } as CSSProperties}
+                className={`@container relative grid aspect-square min-w-0 place-items-center rounded-[4px] ${STRIP_STYLE[w.state].block} ${
+                  on
+                    ? "outline-2 outline-offset-0 outline-ink shadow-[inset_0_0_0_2px_var(--color-surface)]"
+                    : "hover:outline-1 hover:outline-offset-0 hover:outline-line-strong"
+                } ${i < firstMobile ? "max-sm:hidden" : ""}`}
+              >
+                <span className={`numeral text-[clamp(0.7rem,42cqi,1.2rem)] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
+                {w.start === lastPast?.start ? (
+                  <span className="absolute inset-x-[22%] -bottom-[9px] h-[3px] rounded-full bg-ink" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-4 text-right text-[0.85rem] text-muted">Minggu ini</p>
       </div>
       {sel ? (
         <p className="mt-3 flex items-center gap-2.5 rounded-[4px] bg-well px-3.5 py-2.5 text-[0.95rem] font-medium" aria-live="polite">
