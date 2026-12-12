@@ -1,6 +1,6 @@
 import { isDateStr, sydneyHour } from "@/lib/dates";
 import { env } from "@/lib/env";
-import { gatewayFromEnv, runWithGateway } from "@/lib/gateway";
+import { currentGateway, runWithGateway } from "@/lib/gateway";
 import { invalidatePiketFromRoute } from "@/lib/piket/cached";
 import { runPiketJob } from "@/lib/piket/jobs";
 import { PIKET_HOURS } from "@/lib/piket/schedule";
@@ -42,9 +42,9 @@ export async function GET(request: Request) {
 
   try {
     // v2 (spec §16): `?via=gateway` sends through the third-party gateway instead of Meta.
-    const via = url.searchParams.get("via") === "gateway" ? gatewayFromEnv() : null;
+    const via = url.searchParams.get("via") === "gateway" ? await currentGateway() : null;
     if (via && !via.live && !env.demoMode) {
-      return Response.json({ ok: false, error: "FONNTE_TOKEN belum diatur: gateway demo tidak boleh dipakai dengan data asli" }, { status: 400 });
+      return Response.json({ ok: false, error: "Gateway belum diatur (KIRIMI_* atau FONNTE_TOKEN): gateway demo tidak boleh dipakai dengan data asli" }, { status: 400 });
     }
     const summary = via ? await runWithGateway(via, () => runPiketJob({ date, hour })) : await runPiketJob({ date, hour });
     invalidatePiketFromRoute();

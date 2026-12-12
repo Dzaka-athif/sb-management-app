@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { invalidateFromRoute } from "@/lib/db/cached";
 import { env } from "@/lib/env";
-import { liveGatewayFromEnv } from "@/lib/gateway";
+import { activeProvider, providerGateway } from "@/lib/gateway";
 import { processGatewayIncoming } from "@/lib/gateway/inbound";
 import { updateWaDelivery, updateWaDeliveryForBroadcast } from "@/lib/db/store";
 import { alertFailedSend } from "@/lib/whatsapp/handler";
@@ -97,10 +97,15 @@ export async function POST(request: Request) {
     return Response.json({ ok: true });
   }
 
-  const gateway = liveGatewayFromEnv();
-  if (!gateway || gateway.name !== "kirimi") {
+  const gateway = providerGateway("kirimi");
+  if (!gateway) {
     console.error("[gateway:kirimi] message received but Kirimi isn't configured (KIRIMI_USER_CODE / KIRIMI_SECRET / KIRIMI_DEVICE_ID)");
     return Response.json({ ok: true, ignored: "kirimi not configured" });
+  }
+  // The admin switched to Fonnte (WhatsApp page): if the number is linked there too, Fonnte answers, not both.
+  if ((await activeProvider()) !== "kirimi") {
+    console.info("[gateway:kirimi] message ignored: the bot is switched to another provider");
+    return Response.json({ ok: true, ignored: "not the active provider" });
   }
 
   after(async () => {

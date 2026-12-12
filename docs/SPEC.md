@@ -476,14 +476,22 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 
 **Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
 
-**Kirimi (2026-11-26).** Fonnte only passes incoming photos on its Rp 165.000 plans, so the gateway now also supports **Kirimi** (kirimi.id, Pro plan Rp 99.000/month: "Webhook Media", unlimited messages). When `KIRIMI_USER_CODE`, `KIRIMI_SECRET` and `KIRIMI_DEVICE_ID` are set, Kirimi is the gateway (it wins over Fonnte).
+**Kirimi (2026-11-26).** Fonnte only passes incoming photos on its Rp 165.000 plans, so the gateway now also supports **Kirimi** (kirimi.id, Pro plan Rp 99.000/month: "Webhook Media", unlimited messages). When `KIRIMI_USER_CODE`, `KIRIMI_SECRET` and `KIRIMI_DEVICE_ID` are set, Kirimi is the default gateway (it wins over Fonnte unless the admin switches, see below).
 - `src/lib/gateway/kirimi.ts` sends with `POST https://api.kirimi.id/v1/send-message` (JSON, credentials in the body, `clientMsgId` for retry safety) and files from bytes with `/v1/send-message-file`. So the admin gets the proof screenshot itself, not just a link.
 - Webhook: `POST /api/gateway/kirimi?secret=<GATEWAY_WEBHOOK_SECRET>`, added on the device's Webhook tab with the "Pesan Masuk" (`message`) event. With `KIRIMI_WEBHOOK_KEY` (the device's "Kunci tanda tangan") set, `X-Kirimi-Signature` = HMAC-SHA256 of `<X-Kirimi-Timestamp>.<body>` is checked too. Incoming photos arrive as `mediaUrl` → `gw:<url>`.
 - LID senders: Kirimi sends `senderAlt` with the real number when it can map it; an unmapped `…@lid` is answered as is but matches no renter.
 - **Routing.** `gatewayFor(to)` in `gateway/index.ts` picks the transport per recipient: a forced `runWithGateway` (console, `?via=gateway` crons) → that gateway; the sender of a gateway message → answered on the gateway; otherwise `GATEWAY_ROUTE_PREFIXES` decides: empty/`-` = Meta for everyone (default, for testing on v2), `*` = everyone through the gateway (the switch-over), or country codes such as `62`.
 
+**Switching provider (2026-12-12).** Kirimi's API went down (every route answered a bare `404 page not found`, login included), so the bot can now run on either provider and the admin switches between them on **Admin → WhatsApp → Penyedia**:
+- Both can be configured at once (`KIRIMI_*` and `FONNTE_TOKEN`). The choice is saved in the session tab under `gateway#penyedia` (10-year expiry) and cached ~20 s per server instance, so a switch reaches every send, cron and webhook within a minute. No choice saved, or the chosen one not configured → Kirimi, else Fonnte (`resolveProvider` in `gateway/provider.ts`).
+- `liveGateway()` / `currentGateway()` / `gatewayFor()` in `gateway/index.ts` are async because they read the choice; `providerGateway(p)` builds one provider without it (webhooks, status).
+- **Only the active provider answers incoming messages.** The same WhatsApp number can be linked to both (WhatsApp allows several linked devices); both webhooks then receive every message, and the inactive one ignores it, so nobody gets two replies. Kirimi's delivery ticks (`message.sent/ack/failed`) are still recorded whichever is active.
+- Each provider's `status()` says `reachable: false` when the provider's own server is down (no JSON envelope, 5xx, timeout), as opposed to a logged-out number. The console then says "Server … sedang mati" and links to the switch instead of "scan ulang QR".
+- Fonnte now also sends files from bytes (multipart `file`, Super/Advanced/Ultra packages, so the admin gets proof screenshots there too) and paced broadcasts (comma-separated `target`, `delay: "30-60"`).
+- Fonnte in groups: the assistant (§17) answers its call word; tags and replies to its messages may not be recognised (Fonnte's webhook has no mention or quoted fields). Group payload field names are logged to check.
+
 **Not done yet / to verify with a real Fonnte device:**
-- Proof images to the admin: Fonnte sends files by public URL only. For now the admin gets the text and the website link (`uploadMedia` returns null under a gateway).
+- Proof images on Fonnte's cheaper packages: `file` is refused there, so the admin gets the text and the website link only.
 - Webhook details Fonnte doesn't document:
   - the content type (JSON assumed, form accepted)
   - whether `sender` is the group id when `member` is set

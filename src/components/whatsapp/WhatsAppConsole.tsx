@@ -9,17 +9,21 @@ import { requireAdmin } from "@/lib/auth";
 import { BOT_NUMBER_DISPLAY, NEW_NUMBER_SENT_KEY, NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
 import { getBotSession, readSnapshot } from "@/lib/db/store";
 import { env } from "@/lib/env";
-import { gatewayFromEnv } from "@/lib/gateway";
+import { activeProvider, providerGateway, readProviderChoice, type ProviderName } from "@/lib/gateway";
+import { createDemoGateway } from "@/lib/gateway/demo";
+import { PROVIDER_LABEL, PROVIDERS } from "@/lib/gateway/provider";
+import type { GatewayStatus } from "@/lib/gateway/types";
 import { readOutbox } from "@/lib/gateway/demo";
 import type { CatalogSection } from "@/lib/whatsapp/catalog";
 import { MessageList } from "./MessageList";
 import { MetaTemplateStatus } from "./MetaTemplates";
-import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, simulateIncomingAction, testSendAction } from "./actions";
+import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, setProviderAction, simulateIncomingAction, testSendAction } from "./actions";
 
 /**
  * The WhatsApp page of one section (Rumah Sabilillah or Piket). Both show the
- * same bot (one Kirimi number, one set of settings), but only their own
- * messages and tools, so each section reads like its own app.
+ * same bot (one number, one set of settings), but only their own messages
+ * and tools, so each section reads like its own app. The bot runs on Kirimi or
+ * Fonnte; "Penyedia" switches between them when one is down.
  */
 
 /** Connected / disconnected tag: state ink with its word and a drawn mark (never colour alone). */
@@ -37,6 +41,34 @@ function ConnectionTag({ connected }: { connected: boolean }) {
     </span>
   );
 }
+
+/** A provider's state in words, with a drawn mark (never colour alone). */
+function ProviderStateTag({ status }: { status: GatewayStatus | null }) {
+  if (!status) {
+    return <span className="inline-flex items-center rounded-[4px] bg-well px-2 py-0.5 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line">Belum diatur</span>;
+  }
+  if (status.connected) return <ConnectionTag connected />;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-late-soft px-2 py-0.5 text-sm font-semibold text-late-ink ring-1 ring-inset ring-late/35">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden="true">
+        {status.reachable === false ? <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /> : <path d="M8 4.5v4M8 11.5h.01" />}
+      </svg>
+      {status.reachable === false ? "Server mati" : "Terputus"}
+    </span>
+  );
+}
+
+/** Status of a provider, or null when it isn't configured. Never hangs the page on a dead provider. */
+async function providerStatus(p: ProviderName): Promise<GatewayStatus | null> {
+  const gw = providerGateway(p);
+  if (!gw) return null;
+  const timeout = new Promise<GatewayStatus>((resolve) =>
+    setTimeout(() => resolve({ connected: false, reachable: false, detail: `${PROVIDER_LABEL[p]} tidak menjawab dalam 12 detik.` }), 12_000),
+  );
+  return Promise.race([gw.status().catch((err): GatewayStatus => ({ connected: false, reachable: false, detail: String(err) })), timeout]);
+}
+
+const BOT_DIGITS = BOT_NUMBER_DISPLAY.replace(/\D/g, "");
 
 function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -70,17 +102,30 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
   await connection();
   await requireAdmin();
   const sewa = section === "sewa";
-  const gw = gatewayFromEnv();
-  const [status, outbox, snap, sent] = await Promise.all([
-    gw.status(),
+  const [active, choice, kirimiStatus, fonnteStatus] = await Promise.all([activeProvider(), readProviderChoice(), providerStatus("kirimi"), providerStatus("fonnte")]);
+  const statuses: Record<ProviderName, GatewayStatus | null> = { kirimi: kirimiStatus, fonnte: fonnteStatus };
+  const gw = (active && providerGateway(active)) || createDemoGateway();
+  const status: GatewayStatus = (active && statuses[active]) || { connected: false, detail: "Mode demo" };
+  const [outbox, snap, sent] = await Promise.all([
     sewa && env.demoMode ? readOutbox() : Promise.resolve([]),
     sewa ? readSnapshot() : Promise.resolve(null),
     sewa ? getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null) : Promise.resolve(null),
   ]);
   const recipients = snap ? newNumberRecipients(snap.renters, snap.payments, env.adminContacts, env.paymentNotifyContacts) : [];
   const groupLabel = { id: "Penyewa, bahasa Indonesia", en: "Penyewa, English", admin: "Pengurus" } as const;
-  const gwLabel = gw.name === "kirimi" ? "Kirimi" : gw.name === "fonnte" ? "Fonnte" : "Demo";
-  const webhook = `${env.publicBaseUrl}/api/gateway/${gw.name === "fonnte" ? "fonnte" : "kirimi"}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
+  const gwLabel = active ? PROVIDER_LABEL[active] : "Demo";
+  const webhookOf = (p: ProviderName) => `${env.publicBaseUrl}/api/gateway/${p}${env.gatewayWebhookSecret ? "?secret=…" : ""}`;
+  const configured = PROVIDERS.filter((p) => statuses[p]);
+  const other = PROVIDERS.find((p) => p !== active && statuses[p]);
+  // The number on the hero: the bot's own number when the provider is linked to it, else whatever it reports.
+  const numberShown = !gw.live
+    ? "Belum ada nomor"
+    : status.number && status.number !== BOT_DIGITS
+      ? `+${status.number}`
+      : gw.name === "kirimi" || status.number === BOT_DIGITS
+        ? BOT_NUMBER_DISPLAY
+        : gwLabel;
+  const down = gw.live && status.reachable === false;
   const prefixes = env.gatewayRoutePrefixes;
   const allThroughGateway = gw.live && prefixes.includes("*");
   const routing = !gw.live
@@ -101,31 +146,46 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
         <div className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-6">
           <div className="min-w-0">
             <p className="text-[0.95rem] font-semibold text-ink-2">{gw.live ? `Lewat ${gwLabel}` : "Mode demo"}</p>
-            <p className={`numeral mt-1.5 text-[2.3rem] text-ink sm:text-[2.8rem] ${gw.name === "kirimi" ? "[word-spacing:-0.15em]" : ""}`}>
-              {gw.name === "kirimi" ? BOT_NUMBER_DISPLAY : gw.live ? gwLabel : "Belum ada nomor"}
-            </p>
+            <p className={`numeral mt-1.5 text-[2.3rem] text-ink sm:text-[2.8rem] ${numberShown.startsWith("+") ? "[word-spacing:-0.15em]" : ""}`}>{numberShown}</p>
             <p className="mt-2 text-[0.95rem] text-muted">
               {gw.live ? (status.connected ? "Siap mengirim dan menerima pesan." : status.detail) : "Pesan hanya dicatat, tidak dikirim."}
             </p>
           </div>
           {gw.live ? (
             <div className="shrink-0">
-              <ConnectionTag connected={status.connected} />
+              <ProviderStateTag status={status} />
             </div>
           ) : null}
         </div>
         {gw.live && !status.connected ? (
           <p className="border-t border-line bg-late-soft px-4 py-3 text-[0.95rem] text-late-ink sm:px-6">
-            Scan ulang QR di dashboard {gwLabel}. Pesan yang dikirim selama terputus tidak sampai.
+            {down ? `Server ${gwLabel} sedang mati: pesan tidak terkirim.` : `Scan ulang QR di dashboard ${gwLabel}. Pesan yang dikirim selama terputus tidak sampai.`}{" "}
+            {other ? (
+              <a href="#penyedia" className="font-semibold underline underline-offset-4">
+                Pindah ke {PROVIDER_LABEL[other]}
+              </a>
+            ) : down ? (
+              "Belum ada penyedia cadangan (FONNTE_TOKEN)."
+            ) : null}
           </p>
         ) : null}
         <dl className="divide-y divide-line border-t border-line">
           <Row label="Pesan keluar">{routing}</Row>
           <Row
             label="Webhook"
-            hint={gw.live && !env.gatewayWebhookSecret ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu." : `Terpasang di ${gwLabel} untuk pesan masuk dan status kirim.`}
+            hint={
+              gw.live && !env.gatewayWebhookSecret
+                ? "Isi GATEWAY_WEBHOOK_SECRET di Vercel dulu."
+                : configured.length > 1
+                  ? "Pasang masing-masing di dashboard penyedianya. Hanya penyedia yang dipakai yang membalas pesan masuk."
+                  : `Terpasang di ${gwLabel} untuk pesan masuk dan status kirim.`
+            }
           >
-            <span className="tabular text-[0.95rem] text-ink">{webhook}</span>
+            {(configured.length ? configured : (["kirimi"] as ProviderName[])).map((p) => (
+              <span key={p} className="tabular block text-[0.95rem] text-ink">
+                {webhookOf(p)}
+              </span>
+            ))}
           </Row>
           {!sewa ? (
             <Row label="Grup piket" hint={env.piketGroupId ? "Pengumuman yang disetujui langsung dikirim ke grup ini." : "Pengumuman piket tetap diteruskan manual ke grup."}>
@@ -137,6 +197,51 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
           Nomor dan pengaturan ini dipakai bersama {sewa ? "bagian Piket & Pengumuman" : "Rumah Sabilillah"}.{" "}
           {sewa ? <TextLink href="/sb-management/admin/log">Log pesan</TextLink> : null}
         </p>
+      </Panel>
+
+      <Panel className="overflow-hidden">
+        <div id="penyedia" className="scroll-mt-24 px-4 py-4 sm:px-6">
+          <h2 className="display text-[1.45rem] text-ink">Penyedia</h2>
+          <p className="mt-0.5 text-[0.95rem] text-muted">
+            Bot jalan lewat satu penyedia. Kalau yang dipakai mati, pindahkan ke yang lain; pesan keluar dan masuk ikut pindah dalam 1 menit.
+          </p>
+        </div>
+        <ul className="divide-y divide-line border-t border-line">
+          {PROVIDERS.map((p) => {
+            const st = statuses[p];
+            const label = PROVIDER_LABEL[p];
+            const inUse = p === active;
+            return (
+              <li key={p} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-ink">{label}</span>
+                    <ProviderStateTag status={st} />
+                    {inUse ? <span className="rounded-[4px] bg-ink px-2 py-0.5 text-sm font-semibold text-on-ink">Dipakai</span> : null}
+                  </div>
+                  <p className="mt-1 break-words text-[0.95rem] text-muted [overflow-wrap:anywhere]">
+                    {st ? st.detail : p === "kirimi" ? "Isi KIRIMI_USER_CODE, KIRIMI_SECRET dan KIRIMI_DEVICE_ID di Vercel." : "Isi FONNTE_TOKEN di Vercel (fonnte.com → Device → token)."}
+                  </p>
+                  {inUse && choice?.provider === p ? <p className="mt-0.5 text-sm text-muted">Dipilih {formatSentAt(choice.at)}.</p> : null}
+                </div>
+                {st && !inUse ? (
+                  <div className="shrink-0">
+                    <ActionForm
+                      action={setProviderAction}
+                      submitLabel={`Pakai ${label}`}
+                      pendingLabel="Memindahkan…"
+                      variant={active && statuses[active]?.connected ? "secondary" : "primary"}
+                      layout="button"
+                      confirmText={`Pindahkan bot ke ${label}? Pengingat, kuitansi, pengumuman dan balasan bot dikirim lewat ${label} sampai dipindah lagi.${st.connected ? "" : ` ${label} sendiri belum terhubung.`}`}
+                    >
+                      <input type="hidden" name="provider" value={p} />
+                    </ActionForm>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       </Panel>
 
       <section aria-labelledby="pesan-otomatis">

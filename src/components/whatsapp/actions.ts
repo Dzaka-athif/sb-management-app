@@ -5,7 +5,8 @@ import type { ActionState } from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/auth";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { env } from "@/lib/env";
-import { gatewayFromEnv, liveGatewayFromEnv, runWithGateway } from "@/lib/gateway";
+import { activeProvider, configuredProviders, currentGateway, liveGateway, providerGateway, runWithGateway, saveProviderChoice } from "@/lib/gateway";
+import { isProviderName, PROVIDER_LABEL } from "@/lib/gateway/provider";
 import { NEW_NUMBER_SENT_KEY, NEW_NUMBER_TEXT, newNumberRecipients } from "@/lib/broadcast";
 import { addWaLog, getBotSession, readSnapshot, setBotSession } from "@/lib/db/store";
 import { clearOutbox, createDemoGateway } from "@/lib/gateway/demo";
@@ -47,6 +48,34 @@ export async function simulateIncomingAction(_prev: ActionState, form: FormData)
   }
 }
 
+/**
+ * Switch the bot between Kirimi and Fonnte (e.g. when one of them is down).
+ * Every send, cron and webhook follows within about 20 seconds; only the
+ * active provider answers incoming messages.
+ */
+export async function setProviderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const provider = form.get("provider");
+  if (!isProviderName(provider)) return fail("Penyedia tidak dikenal.");
+  const label = PROVIDER_LABEL[provider];
+  if (!configuredProviders().includes(provider)) {
+    return fail(`${label} belum diatur di Vercel (${provider === "kirimi" ? "KIRIMI_USER_CODE, KIRIMI_SECRET, KIRIMI_DEVICE_ID" : "FONNTE_TOKEN"}).`);
+  }
+  if ((await activeProvider()) === provider) return done(`Bot sudah lewat ${label}.`);
+  try {
+    await saveProviderChoice(provider);
+  } catch (err) {
+    return fail(`Gagal menyimpan pilihan: ${errText(err)}`);
+  }
+  await addWaLog({ wa_message_id: "", arah: "keluar", no_wa: "", jenis: "gateway:penyedia", isi: `Pindah ke ${label}`, status: "ok", catatan: "dari halaman WhatsApp" }).catch(() => {});
+  const status = await providerGateway(provider)!.status().catch(() => null);
+  invalidateFromAction();
+  refresh();
+  // The switch is saved either way; a disconnected number is worth saying straight away.
+  const warning = status && !status.connected ? `\nPerhatian: ${label} belum siap (${status.detail}).` : "";
+  return done(`Bot sekarang lewat ${label}. Pesan keluar dan masuk pindah dalam 1 menit.${warning}`);
+}
+
 /** Send one real message through the configured gateway (demo → outbox only). */
 export async function testSendAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -54,7 +83,7 @@ export async function testSendAction(_prev: ActionState, form: FormData): Promis
   const to = raw.endsWith("@g.us") ? raw : normalizePhone(raw);
   const text = String(form.get("text") ?? "").trim() || "Tes dari Rumah Sabilillah.";
   if (!to) return fail("Isi nomor tujuan atau id grup.");
-  const gw = gatewayFromEnv();
+  const gw = await currentGateway();
   const r = await gw.sendText(to, text);
   refresh();
   return r.ok ? done(`Terkirim lewat ${gw.name}${r.id ? ` (id ${r.id})` : ""}.`) : fail(`Gagal: ${r.error ?? "?"}`);
@@ -64,7 +93,7 @@ export async function testSendAction(_prev: ActionState, form: FormData): Promis
 export async function listGroupsAction(): Promise<ActionState> {
   await requireAdmin();
   try {
-    const groups = await gatewayFromEnv().listGroups();
+    const groups = await (await currentGateway()).listGroups();
     if (!groups.length) return done("Tidak ada grup lewat API. (Kirimi: lihat id grup di tab Grup perangkat di dashboard Kirimi.)");
     return done(groups.map((g) => `${g.name}: ${g.id}`).join("\n"));
   } catch (err) {
@@ -76,7 +105,7 @@ export async function listGroupsAction(): Promise<ActionState> {
 export async function runRemindersViaGatewayAction(): Promise<ActionState> {
   await requireAdmin();
   try {
-    const gw = gatewayFromEnv();
+    const gw = await currentGateway();
     // A demo gateway would mark today's reminders as sent without sending them, so the real ones would be skipped.
     if (!gw.live && !env.demoMode) return fail("Gateway belum diatur (KIRIMI_* / FONNTE_TOKEN). Dengan data asli, pengingat lewat gateway demo akan menandai pengingat hari ini terkirim padahal tidak.");
     const r = await runWithGateway(gw, () => runReminderJob({}));
@@ -104,8 +133,8 @@ export async function clearOutboxAction(): Promise<ActionState> {
  */
 export async function sendNewNumberBroadcastAction(): Promise<ActionState> {
   await requireAdmin();
-  const gw = liveGatewayFromEnv();
-  if (!gw?.broadcast) return fail("Butuh gateway Kirimi (KIRIMI_* di Vercel) untuk broadcast.");
+  const gw = await liveGateway();
+  if (!gw?.broadcast) return fail("Butuh gateway Kirimi atau Fonnte (di Vercel) untuk broadcast.");
   const already = await getBotSession<{ at: string }>(NEW_NUMBER_SENT_KEY).catch(() => null);
   if (already) return fail(`Sudah dikirim (${already.at}). Tidak dikirim ulang.`);
 
@@ -134,5 +163,5 @@ export async function sendNewNumberBroadcastAction(): Promise<ActionState> {
   if (failed === 0) await setBotSession(NEW_NUMBER_SENT_KEY, { at: new Date().toISOString() }, 60 * 24 * 60).catch(() => {});
   refresh();
   const minutes = Math.ceil((list.length * 45) / 60);
-  return (failed ? fail : done)([...lines, failed ? "" : `Kirimi mengirim satu per satu (jeda 30–60 detik), selesai sekitar ${minutes} menit lagi.`].filter(Boolean).join("\n"));
+  return (failed ? fail : done)([...lines, failed ? "" : `${PROVIDER_LABEL[gw.name === "fonnte" ? "fonnte" : "kirimi"]} mengirim satu per satu (jeda 30–60 detik), selesai sekitar ${minutes} menit lagi.`].filter(Boolean).join("\n"));
 }

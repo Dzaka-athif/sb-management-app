@@ -31,7 +31,8 @@ async function postViaGateway(gw: Gateway, payload: Record<string, unknown>): Pr
   if (file && gw.sendFile) {
     const caption = payload.type === "image" ? ((payload.image as { caption?: string } | undefined)?.caption ?? "") : "";
     const r = await gw.sendFile(to, file, caption || undefined);
-    if (payload.type === "image") return { ok: r.ok, id: r.id, error: r.error };
+    if (payload.type === "image" && r.ok) return { ok: r.ok, id: r.id };
+    // E.g. Fonnte refuses files on its cheaper packages: the caption still goes out as text below.
     if (!r.ok) console.error(`[gateway] image to ${to} failed: ${r.error}`);
   }
   const rendered = renderPayload(payload);
@@ -67,7 +68,7 @@ async function gatewaySend(gw: Gateway, to: string, text: string, choices: Gatew
 }
 
 async function post(payload: Record<string, unknown>): Promise<SendResult> {
-  const gw = gatewayFor(String(payload.to ?? ""));
+  const gw = await gatewayFor(String(payload.to ?? ""));
   if (gw) return postViaGateway(gw, payload);
   if (!env.waEnabled) {
     console.log("[whatsapp:demo] would send", JSON.stringify(payload));
@@ -88,6 +89,7 @@ async function post(payload: Record<string, unknown>): Promise<SendResult> {
 
 async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
   try {
+    const gw = r.error ? undefined : await gatewayFor(to);
     await addWaLog({
       wa_message_id: r.id ?? "",
       arah: "keluar",
@@ -95,7 +97,7 @@ async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
       jenis,
       isi,
       status: r.ok ? "ok" : "error",
-      catatan: r.error ?? (gatewayFor(to) ? `via ${gatewayFor(to)!.name}` : ""),
+      catatan: r.error ?? (gw ? `via ${gw.name}` : ""),
     });
   } catch (err) {
     console.error("failed to log outgoing WA message", err);
@@ -168,7 +170,7 @@ async function sendTemplateViaGateway(gw: Gateway, to: string, t: TemplateFallba
 
 /** Approved template message (works outside the 24-hour window). */
 export async function sendTemplate(to: string, t: TemplateFallback): Promise<SendResult> {
-  const gw = gatewayFor(to);
+  const gw = await gatewayFor(to);
   if (gw) return sendTemplateViaGateway(gw, to, t);
   const send =(params: string[], withButton: boolean) => {
     const components: Record<string, unknown>[] = [];
@@ -219,7 +221,7 @@ const WINDOW_MS = (24 * 60 - 15) * 60 * 1000;
  */
 export async function insideWindow(to: string): Promise<boolean> {
   // A gateway has no 24-hour window: free-form messages always go through.
-  if (gatewayFor(to)) return true;
+  if (await gatewayFor(to)) return true;
   try {
     const at = await lastIncomingAt(to);
     return !!at && Date.now() - Date.parse(at) < WINDOW_MS;
@@ -350,7 +352,7 @@ export async function sendLinkButton(to: string, body: string, link: { text: str
 /** Upload bytes to WhatsApp and return a media id usable for sending (keeps blobs private). */
 export async function uploadMedia(bytes: Uint8Array, mime: string, forRecipients: string[] = []): Promise<string | null> {
   // Recipients on a gateway get the file sent directly (Kirimi uploads bytes); Fonnte can't, so they get the link instead.
-  const gateways = forRecipients.length ? forRecipients.map((to) => gatewayFor(to)) : [activeGateway()];
+  const gateways = forRecipients.length ? await Promise.all(forRecipients.map((to) => gatewayFor(to))) : [activeGateway()];
   if (gateways.some(Boolean)) {
     if (gateways.every((g) => g?.sendFile)) return holdFile(bytes, mime);
     if (gateways.every(Boolean)) {

@@ -8,7 +8,7 @@ import { MAX_RIWAYAT, type AsistenGroup } from "@/lib/asisten/schema";
 import { answersToday, readAsisten, type GroupHistory } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { liveGatewayFromEnv } from "@/lib/gateway";
+import { liveGateway } from "@/lib/gateway";
 import { addGroupAction, clearHistoryAction, forgetGroupAction, saveGroupAction, simulateAction } from "./actions";
 
 export const metadata = { title: "Grup" };
@@ -30,7 +30,7 @@ async function Groups() {
   await requireAdmin();
   await connection();
   const data = await readAsisten();
-  const gateway = liveGatewayFromEnv();
+  const gateway = await liveGateway();
   const active = data.groups.filter((g) => g.aktif);
 
   return (
@@ -41,9 +41,9 @@ async function Groups() {
             label="Nomor WhatsApp"
             value={
               gateway?.name === "kirimi"
-                ? "Kirimi terhubung: grup bisa dibaca dan dibalas."
+                ? "Lewat Kirimi: grup bisa dibaca dan dibalas."
                 : gateway
-                  ? "Fonnte: belum diuji untuk grup. Asisten paling cocok lewat Kirimi."
+                  ? "Lewat Fonnte (cadangan): panggil dengan kata panggil; tag dan balasan ke pesan asisten belum tentu dikenali."
                   : "Mode demo: belum ada gateway, pesan grup tidak masuk. Pakai Coba asisten di bawah."
             }
           />

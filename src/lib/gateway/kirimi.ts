@@ -11,7 +11,7 @@ export interface KirimiConfig {
   deviceId: string;
 }
 
-type Envelope = { success?: boolean; message?: string; data?: Record<string, unknown> | null };
+type Envelope = { success?: boolean; message?: string; data?: Record<string, unknown> | null; /** Set by `call`: the reply was Kirimi's JSON envelope. */ enveloped?: boolean };
 
 /**
  * Kirimi (kirimi.id), an Indonesian WhatsApp gateway on a QR-linked number.
@@ -28,6 +28,7 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
       signal: AbortSignal.timeout(timeoutMs),
     });
     const data = (await res.json().catch(() => ({}))) as Envelope;
+    data.enveloped = typeof data.success === "boolean";
     if (!res.ok && data.success === undefined) data.success = false;
     if (!res.ok && !data.message) data.message = `HTTP ${res.status}`;
     return data;
@@ -105,18 +106,21 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
     },
     async status(): Promise<GatewayStatus> {
       try {
-        const d = await call("/v1/device-status", { device_id: cfg.deviceId });
-        if (d.success !== true) return { connected: false, detail: `Kirimi: ${d.message ?? "error"}` };
+        const d = await call("/v1/device-status", { device_id: cfg.deviceId }, 10_000);
+        // No JSON envelope (e.g. a bare "404 page not found" on every route) means Kirimi itself is down.
+        if (d.success !== true) return { connected: false, reachable: !!d.enveloped, detail: `Kirimi: ${d.message ?? "error"}` };
         const data = d.data ?? {};
         const state = String(data.status ?? data.state ?? data.connection ?? "").toLowerCase();
         const connected = data.connected === true || data.is_connected === true || /^(connected|open|online|terhubung)/.test(state);
         const phone = String(data.phone ?? data.phone_number ?? data.number ?? "");
         return {
           connected,
+          reachable: true,
+          number: phone.replace(/\D/g, "") || undefined,
           detail: `Kirimi: ${cfg.deviceId}${phone ? ` (${phone})` : ""}, ${connected ? "terhubung" : `status ${state || "?"}`}`,
         };
       } catch (err) {
-        return { connected: false, detail: `Kirimi tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}` };
+        return { connected: false, reachable: false, detail: `Kirimi tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}` };
       }
     },
     async listGroups(): Promise<GatewayGroup[]> {
