@@ -198,7 +198,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Page title, one per page. 2.6rem phone / 3.4rem wide; landing 2.9rem / 3.8rem. Archivo condensed 78%."
+        "purpose": "Page title, one per page. 2.6rem phone / 3.4rem wide; landing greeting 2.25rem / 3.3rem. Archivo condensed 78%."
       },
       "headline": {
         "displayName": "Headline",
@@ -226,20 +226,10 @@
       },
       "label": {
         "displayName": "Strip Label",
-        "purpose": "Uppercase 0.6875rem for totals strips and table heads only; tile month marks 0.55–0.62rem; leaf weekday 0.75–0.8rem at 0.3em tracking."
+        "purpose": "Uppercase 0.6875rem for totals strips and table heads only; tile month marks 0.55–0.62rem; "
       }
     },
     "shadows": [
-      {
-        "name": "hanging-leaf",
-        "value": "0 1px 0 var(--color-line), 0 22px 40px -28px rgb(20 20 20 / 0.35)",
-        "purpose": "The landing calendar leaf only; the one lifted object."
-      },
-      {
-        "name": "punch-hole",
-        "value": "inset 0 1px 1px rgb(0 0 0 / 0.25)",
-        "purpose": "Punch holes in the leaf's binding band."
-      },
       {
         "name": "segment-thumb",
         "value": "0 1px 2px rgb(20 20 20 / 0.12)",
@@ -260,7 +250,7 @@
       {
         "name": "slip-in",
         "value": "420ms ease-out-expo; from opacity 0, translateY(8px)",
-        "purpose": "A revealed slip or the landing leaf rises in. Off under reduced motion."
+        "purpose": "A revealed slip rises in. Off under reduced motion."
       },
       {
         "name": "state-transition",
@@ -286,7 +276,7 @@
       {
         "name": "perforation",
         "value": "height 7px; radial-gradient(circle at 5px 0, transparent 2.1px, var(--color-line-strong) 2.3px, transparent 2.8px) 0 0 / 10px 7px repeat-x",
-        "purpose": "Once under the site header and under the leaf's binding."
+        "purpose": "Once, under the site header."
       },
       {
         "name": "selection",
@@ -376,18 +366,18 @@
   ],
   "narrative": {
     "northStar": "Kalender Dinding",
-    "overview": "**Creative North Star: \"Kalender Dinding\"**\n\nRent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is today's leaf: a red binding band with punch holes, the weekday, a giant date, the month and the Hijri date.\n\nDensity follows the job. Renters arriving from WhatsApp see one big figure and their tiles; pengurus work the same sheets at table density, hairline rows, actions labelled in words. The world refuses the KPI-card SaaS dashboard (stacked shadowed rounded boxes, icon-topped stat cards) and religious kitsch. Copy is Indonesian throughout.",
+    "overview": "**Creative North Star: \"Kalender Dinding\"**\n\nRent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is a short chooser: today's Masehi and Hijri date under the heading, then each section with its live status.\n\nDensity follows the job. Renters arriving from WhatsApp see one big figure and their tiles; pengurus work the same sheets at table density, hairline rows, actions labelled in words. The world refuses the KPI-card SaaS dashboard (stacked shadowed rounded boxes, icon-topped stat cards) and religious kitsch. Copy is Indonesian throughout.",
     "keyCharacteristics": [
       "One family, Archivo, with its width axis doing the work: condensed for numerals and display, normal width for words.",
       "Ink for figures, primary actions, selection and focus; red only for money owed and for errors that need fixing.",
       "Flat sheets with 1px hairlines; section heads on a 1.5px ink rule.",
       "Week tiles, date tiles and room-code cells as the recurring objects.",
-      "One perforated rule under the site header; one lifted object, the landing leaf."
+      "One perforated rule under the site header; nothing lifted, no decorative hero."
     ],
     "rules": [
       {
         "name": "The Red Means Owed Rule",
-        "body": "Calendar red appears only on money owed and unpaid weeks, and on errors and failures that need fixing (a form error, a message that failed to send, a cancelled payment). It never marks an action, the current item or decoration. The one decorative exception is the red binding band at the top of a calendar mark, date tile or the landing leaf, which is the calendar's own printing, not a state.",
+        "body": "Calendar red appears only on money owed and unpaid weeks, and on errors and failures that need fixing (a form error, a message that failed to send, a cancelled payment). It never marks an action, the current item or decoration. The one decorative exception is the red binding band at the top of a calendar mark or date tile, which is the calendar's own printing, not a state.",
         "section": "colors"
       },
       {
@@ -411,14 +401,14 @@
         "section": "typography"
       },
       {
-        "name": "The Hanging Leaf Rule",
-        "body": "Only the landing's calendar leaf is lifted. Every other surface is a flat sheet.",
+        "name": "The Flat Sheet Rule",
+        "body": "Nothing is lifted. Every surface is a flat sheet, drawn with hairlines and the warm well.",
         "section": "elevation"
       }
     ],
     "dos": [
       "Do set every figure in Archivo's condensed cut (`.numeral` for big figures, `.tabular` inline) and every word at normal width.",
-      "Do keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks, date tiles and the leaf.",
+      "Do keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks and date tiles.",
       "Do use ink for primary actions, the current item, selection and focus; green for paid; amber for waiting and verification.",
       "Do pair every state colour with its word and drawn mark.",
       "Do draw sheets with a 1px `line` hairline at 4px radius and sit section heads on a 1.5px ink rule.",
@@ -430,7 +420,7 @@
       "Don't put boxes inside boxes: a sheet holds rows and dividers, not nested bordered cards.",
       "Don't add eyebrows or kickers above headings; the uppercase label belongs to strip labels and table heads only.",
       "Don't use emoji as icons; icons are drawn 16px strokes in currentColor.",
-      "Don't add shadows to sheets, cards or buttons; only the landing leaf hangs.",
+      "Don't add shadows to sheets, cards or buttons; nothing hangs.",
       "Don't use a second typeface or a brand accent colour.",
       "Don't build KPI-card dashboards with icon-topped stat boxes."
     ]

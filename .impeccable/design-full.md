@@ -167,7 +167,7 @@ components:
 
 **Creative North Star: "Kalender Dinding"**
 
-Rent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is today's leaf: a red binding band with punch holes, the weekday, a giant date, the month and the Hijri date.
+Rent is counted in weeks, so every page reads as the Indonesian tear-off wall calendar hung by the jamaah's door. White calendar stock, warm hairlines, a warm-grey well for header strips, and big condensed numerals in ink. Each renter's last weeks are printed as dated tiles, the Monday's date inked solid when paid and ringed in calendar red when owed. Gregorian dates sit beside their Hijri date, as on the calendar itself. The landing page is a short chooser: today's Masehi and Hijri date under the heading, then each section with its live status.
 
 Density follows the job. Renters arriving from WhatsApp see one big figure and their tiles; pengurus work the same sheets at table density, hairline rows, actions labelled in words. The world refuses the KPI-card SaaS dashboard (stacked shadowed rounded boxes, icon-topped stat cards) and religious kitsch. Copy is Indonesian throughout.
 
@@ -176,7 +176,7 @@ Density follows the job. Renters arriving from WhatsApp see one big figure and t
 - Ink for figures, primary actions, selection and focus; red only for money owed and for errors that need fixing.
 - Flat sheets with 1px hairlines; section heads on a 1.5px ink rule.
 - Week tiles, date tiles and room-code cells as the recurring objects.
-- One perforated rule under the site header; one lifted object, the landing leaf.
+- One perforated rule under the site header; nothing lifted, no decorative hero.
 
 ## Colors
 
@@ -186,7 +186,7 @@ Calendar stock and ink, with three state colours that each also carry a word.
 - **Calendar Ink** (#141414, `ink`): all figures that are not a payment state, display headings, primary buttons, the active mobile tab, paid week tiles, text selection, the caret and the 2px focus outline. Hover deepens to warm ink (`ink-hover`). Secondary text in `ink-2`.
 
 ### Secondary
-- **Calendar Red** (`late`, with `late-ink` for text on tints and `late-soft` for the owed strip): money owed. The unpaid total, owed amounts in rows, the ring of an unpaid week tile, the "Terlambat" status word, the owed totals strip. Also the binding band on calendar marks, date tiles and the landing leaf.
+- **Calendar Red** (`late`, with `late-ink` for text on tints and `late-soft` for the owed strip): money owed. The unpaid total, owed amounts in rows, the ring of an unpaid week tile, the "Terlambat" status word, the owed totals strip. Also the binding band on calendar marks and date tiles.
 
 ### Tertiary
 - **Lunas Green** (`ok`, `ok-ink`, `ok-soft`): paid. Status word "Lunas", collected amounts, the paid figure on a renter page, waived ("Dibebaskan") week hatching.
@@ -200,7 +200,7 @@ Calendar stock and ink, with three state colours that each also carry a word.
 - **Muted** (`muted`): secondary text and labels. **Faint** (`faint`): non-text marks only (upcoming week numerals, decorative arrows, dot separators).
 
 ### Named Rules
-**The Red Means Owed Rule.** Calendar red appears only on money owed and unpaid weeks, and on errors and failures that need fixing (a form error, a message that failed to send, a cancelled payment). It never marks an action, the current item or decoration. The one decorative exception is the red binding band at the top of a calendar mark, date tile or the landing leaf, which is the calendar's own printing, not a state.
+**The Red Means Owed Rule.** Calendar red appears only on money owed and unpaid weeks, and on errors and failures that need fixing (a form error, a message that failed to send, a cancelled payment). It never marks an action, the current item or decoration. The one decorative exception is the red binding band at the top of a calendar mark or date tile, which is the calendar's own printing, not a state.
 
 **The Word Carries It Rule.** No state rests on colour alone: every status has its word and a drawn mark (filled dot paid, ring owed, dashed ring waiting, bar moved out); every tile state has a legend word and a full label.
 
@@ -215,14 +215,14 @@ Calendar stock and ink, with three state colours that each also carry a word.
 **Character:** One grotesque in three widths, like the condensed figures and plain captions of a printed calendar. Width, not a second family, separates figures from words.
 
 ### Hierarchy
-- **Display** (700, 2.6rem phone / 3.4rem wide; landing 2.9rem / 3.8rem; line-height 1, -0.012em, condensed 78%): the page title, one per page.
+- **Display** (700, 2.6rem phone / 3.4rem wide; landing greeting 2.25rem / 3.3rem; line-height 1, -0.012em, condensed 78%): the page title, one per page.
 - **Headline** (700, 1.6rem, condensed): section heads ("Penyewa", admin sheet heads), on a 1.5px ink rule.
 - **Title** (700, 1.45rem for section titles; 1.3rem for sheet, form and collapsible titles; condensed): titles inside sheets. Landing entries use 1.9rem / 2.2rem.
-- **Numeral** (700, condensed 72%, line-height 0.92, tabular lining): totals 2.5rem / 3.1rem; renter headline figure 3.6rem / 4.6rem; landing leaf date 6rem / 10.5rem; list amounts 1.3–1.5rem; week tiles 1.55rem / 1.7rem; date tiles 1.75rem; mini tiles 0.82rem / 0.9rem; brand mark 0.95rem.
+- **Numeral** (700, condensed 72%, line-height 0.92, tabular lining): totals 2.5rem / 3.1rem; renter headline figure 3.6rem / 4.6rem; landing money figure 2.3rem / 2.7rem; list amounts 1.3–1.5rem; week tiles 1.55rem / 1.7rem; date tiles 1.75rem; mini tiles 0.82rem / 0.9rem; brand mark 0.95rem.
 - **Body** (400, 0.95rem default, 1rem base; names 1.02rem semibold): running text and table cells.
 - **Body small** (0.92rem for subtitles, nav and buttons; 0.88rem / 0.85rem for meta lines, legends and notes): secondary information.
 - **Tabular** (semi-condensed 88%, tabular figures, -0.005em): every figure inline in text: money, dates, counts, Hijri dates, room codes.
-- **Label** (600, 0.6875rem, 0.11em tracking, uppercase): totals strip labels and table heads only. Tile month marks shrink it to 0.6rem / 0.58rem / 0.55rem; the leaf weekday widens it to 0.3em tracking at 0.75rem / 0.8rem.
+- **Label** (600, 0.6875rem, 0.11em tracking, uppercase): totals strip labels and table heads only. Tile month marks shrink it to 0.6rem / 0.58rem / 0.55rem.
 
 The sizes above are the sanctioned ramp; they are written as arbitrary rem values in the code and are intentional, not drift.
 
@@ -235,20 +235,20 @@ The sizes above are the sanctioned ramp; they are written as arbitrary rem value
 
 One centred column, max 72rem, with 16px side gutters on phones and 24px from 640px; page padding 28px top on phones, 40px wide. The site header is a 64px white bar followed by the perforation. Admin pages put the section nav in a left sidebar from 1024px and a sideways-scrolling tab row below that.
 
-The overview opens with the page title and date line (Gregorian, Hijri, hint) with the tile legend at right, then a four-cell totals band (2×2 on phones, `1.4fr 1fr 1fr 1fr` wide), then the renter table: card rows on phones, a full table from 768px with eight date tiles per row under a month rule. Table cells pad 16px with 20px at the outer edges, rows 14px vertical. Sections are spaced 40px apart. The landing is two columns from 768px: the leaf (19rem, 22rem wide) beside the dated entries.
+The overview opens with the page title and date line (Gregorian, Hijri, hint) with the tile legend at right, then a four-cell totals band (2×2 on phones, `1.4fr 1fr 1fr 1fr` wide), then the renter table: card rows on phones, a full table from 768px with eight date tiles per row under a month rule. Table cells pad 16px with 20px at the outer edges, rows 14px vertical. Sections are spaced 40px apart. The landing is one chooser column (max 42rem) aligned to the page's left edge like the inner pages: the greeting heading, today's date line as on the overview (Masehi | Hijriah), one instruction line, then one row per section under a 1.5px ink rule. Each row is its name with an arrow, a line about it (Piket ends with a muted lock and "Khusus pengurus" for visitors not signed in), and its live status: a small label, then the figure with a muted note on its baseline. Money is a condensed numeral (2.3rem / 2.7rem, larger than the row title); the next piket is its date tile (the same tile as the renter pages) beside a phrase at normal width ("Piket Jumatan, 18 Des"), with who is on duty under it for a signed-in pengurus. Hover inks the row's bottom rule; nothing fills.
 
 ## Elevation & Depth
 
-Flat. Depth is drawn with hairlines and the warm well, never with shadow. Two exceptions exist in the build: the landing leaf hangs with a soft drop shadow (`0 1px 0 line, 0 22px 40px -28px rgb(20 20 20 / 0.35)`) and inset punch holes, because it is a physical leaf; and the active thumb of the house segmented control carries a 1px-2px contact shadow.
+Flat. Depth is drawn with hairlines and the warm well, never with shadow. One exception exists in the build: the active thumb of the house segmented control carries a 1px-2px contact shadow.
 
 ### Named Rules
-**The Hanging Leaf Rule.** Only the landing's calendar leaf is lifted. Every other surface is a flat sheet.
+**The Flat Sheet Rule.** Nothing is lifted. Every surface is a flat sheet, drawn with hairlines and the warm well.
 
 ## Shapes
 
-Near-square corners scaled to size: 2px on legend swatches, 3px on calendar marks, date tiles, mini week tiles and room codes, 4px on sheets, slips, notices, banners and the large week tiles, 6px on buttons, inputs, nav items and the landing leaf. Status marks and the current-week underline are round.
+Near-square corners scaled to size: 2px on legend swatches, 3px on calendar marks, date tiles, mini week tiles and room codes, 4px on sheets, slips, notices, banners and the large week tiles, 6px on buttons, inputs and nav items. Status marks and the current-week underline are round.
 
-Borders are 1px hairlines in one value (`line`). Section heads and table heads sit on a 1.5px ink rule; calendar marks and date tiles have a 1.5px ink border; owed, partial and current week tiles have a 1.5px inset ring. The perforation is a 7px repeat of 10px dots in `line-strong`, used once under the site header and once under the leaf's binding.
+Borders are 1px hairlines in one value (`line`). Section heads and table heads sit on a 1.5px ink rule; calendar marks and date tiles have a 1.5px ink border; owed, partial and current week tiles have a 1.5px inset ring. The perforation is a 7px repeat of 10px dots in `line-strong`, used once, under the site header.
 
 ## Components
 
@@ -280,8 +280,8 @@ Borders are 1px hairlines in one value (`line`). Section heads and table heads s
 ### Week tiles (signature)
 Each Monday-to-Sunday week is a tile printing its Monday's date as a condensed numeral. Paid: solid ink with white numeral. Owed: white with a red ring and red numeral. Partial: half amber fill from the bottom with an amber ring. Current: ink ring plus an ink underline below the tile. Upcoming: hairline ring, faint numeral. Free: well. Waived: green diagonal stripe. Not living there: dashed border, struck numeral. Large tiles (4.25rem high) are buttons that reveal the week's detail on a well slip; mini tiles (1.6–1.75rem) sit in rows under a month rule. Tiles ink in once, left to right.
 
-### Date tiles and the leaf
-A date tile is a small tear-off: 5px red binding band, condensed date numeral, month label, 1.5px ink border, 3px radius. The landing leaf is the same object at full scale with punch holes and a perforation under its band.
+### Date tiles
+A date tile is a small tear-off: 5px red binding band, condensed date numeral, month label, 1.5px ink border, 3px radius. Date tiles mark real dated items (payments, the next bill); they are never decoration.
 
 ### Totals band
 Four cells in one hairline frame, each a calendar header strip (uppercase label on the well, chevron at right) over a big numeral and a note line of tappable parts. The owed cell's strip is `late-soft` with `late-ink` text. Each cell filters the table or opens the collected list.
@@ -296,7 +296,7 @@ One authored motion: week tiles ink in (520ms, ease-out-expo, 28ms stagger, a sl
 
 ### Do:
 - **Do** set every figure in Archivo's condensed cut (`.numeral` for big figures, `.tabular` inline) and every word at normal width.
-- **Do** keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks, date tiles and the leaf.
+- **Do** keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks and date tiles.
 - **Do** use ink for primary actions, the current item, selection and focus; green for paid; amber for waiting and verification.
 - **Do** pair every state colour with its word and drawn mark.
 - **Do** draw sheets with a 1px `line` hairline at 4px radius and sit section heads on a 1.5px ink rule.
@@ -308,6 +308,6 @@ One authored motion: week tiles ink in (520ms, ease-out-expo, 28ms stagger, a sl
 - **Don't** put boxes inside boxes: a sheet holds rows and dividers, not nested bordered cards.
 - **Don't** add eyebrows or kickers above headings; the uppercase label belongs to strip labels and table heads only.
 - **Don't** use emoji as icons; icons are drawn 16px strokes in currentColor.
-- **Don't** add shadows to sheets, cards or buttons; only the landing leaf hangs.
+- **Don't** add shadows to sheets, cards or buttons; nothing hangs.
 - **Don't** use a second typeface or a brand accent colour.
 - **Don't** build KPI-card dashboards with icon-topped stat boxes.

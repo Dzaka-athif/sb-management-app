@@ -177,18 +177,18 @@ Rules:
 - The Ink Is Action Rule. Primary actions, selection, focus and the current item are ink, never a brand hue.
 - The Width Not Weight Rule. Figures and headings are separated from text by the condensed width of the same family, never by a second typeface.
 - The Tabular Figures Rule. Any figure that can line up with another uses tabular numerals (`.tabular` inline, `.numeral` for the big ones).
-- The Hanging Leaf Rule. Only the landing's calendar leaf is lifted.
+- The Flat Sheet Rule. Nothing is lifted: every surface is a flat sheet drawn with hairlines.
 Don't:
 - Don't use red for actions, buttons (a destructive button is an ink outline until hovered), selection or decoration.
 - Don't put boxes inside boxes: a sheet holds rows and dividers, not nested bordered cards.
 - Don't add eyebrows or kickers above headings; the uppercase label belongs to strip labels and table heads only.
 - Don't use emoji as icons; icons are drawn 16px strokes in currentColor.
-- Don't add shadows to sheets, cards or buttons; only the landing leaf hangs.
+- Don't add shadows to sheets, cards or buttons; nothing hangs.
 - Don't use a second typeface or a brand accent colour.
 - Don't build KPI-card dashboards with icon-topped stat boxes.
 Do:
 - Do set every figure in Archivo's condensed cut (`.numeral` for big figures, `.tabular` inline) and every word at normal width.
-- Do keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks, date tiles and the leaf.
+- Do keep calendar red to money owed, unpaid weeks and errors that need fixing, plus the binding band on calendar marks and date tiles.
 - (+5 more)
 Components (15): Buttons, Status marks, Navigation, Week tiles (signature), Totals band, Room code, Motion, Primary Button, Secondary Button, Danger Button, Text Input, Header Brand, Status Marks, Week Tiles, Totals Band
 Full: .impeccable/design-full.md (read a section when you need its detail)

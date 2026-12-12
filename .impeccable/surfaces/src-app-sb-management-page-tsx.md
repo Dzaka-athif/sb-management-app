@@ -11,7 +11,7 @@ Scope: the whole site, landing `/` (a refined door, no product story), the SB se
 
 Audience and job: pengurus (phone and laptop) record and check payments; renters open their page from WhatsApp; the site is also shown publicly as a portfolio piece, so it must look premium but subtle. The user lifted the older-reader constraints (2026-12-12): normal type sizes are fine. Avoid generic SaaS dashboards and religious kitsch. Existing behaviour and copy kept.
 
-Memorable moment: each renter's weeks as calendar date tiles, the Monday's date numeral inked black when paid and ringed red when owed, and the landing as today's tear-off calendar sheet.
+Memorable moment: each renter's weeks as calendar date tiles, the Monday's date numeral inked black when paid and ringed red when owed.
 
 ## Direction contract
 
@@ -21,7 +21,7 @@ OWN-WORLD: White calendar stock with a warm-grey well (#f6f5f1) and warm hairlin
 
 STORY: A visitor sees at once what is owed and by whom, each renter's last weeks as dated tiles, and who is paid up to when; pengurus act from the same sheets at table density.
 
-FIRST VIEWPORT: Overview: white top bar (tile mark, Rumah Sabilillah, Ringkasan/Admin), a perforation, title "Status sewa" with Gregorian and Hijri date and the tile legend at right, a four-cell totals band with calendar header strips (Belum dibayar in red), filters, then the renter table with 8 date tiles per row. Landing: today's date as a giant condensed numeral with weekday, month and Hijri date, the two sections as dated entries beside it.
+FIRST VIEWPORT: Overview: white top bar (tile mark, Rumah Sabilillah, Ringkasan/Admin), a perforation, title "Status sewa" with Gregorian and Hijri date and the tile legend at right, a four-cell totals band with calendar header strips (Belum dibayar in red), filters, then the renter table with 8 date tiles per row. Landing (revised 2026-12-12 after evaluation): a single chooser column, heading with today's Masehi and Hijri date line, then one row per section carrying its live status (owed total; next Jumatan, plus who is on duty for a signed-in pengurus). No decorative calendar leaf: it only repeated today's date.
 
 FORM: Kalender Dinding (Indonesian tear-off wall calendar), my own top candidate, 1 of 7 on my ordered list, chosen by the user over the roll; seed:524a4a00c89b1ae7. Raises: room-code cells, focus without loss, one-value hairlines, value discipline.
 
