@@ -2,7 +2,7 @@
 version: 1
 slug: "src-app-sb-management-page-tsx"
 primary_target: "src/app/sb-management/page.tsx"
-related_targets: ["src/app/page.tsx","src/app/layout.tsx","src/components/OverviewBoard.tsx","src/components/RenterDetail.tsx","src/app/sb-management/admin/layout.tsx"]
+related_targets: ["src/app/page.tsx","src/app/layout.tsx","src/components/OverviewBoard.tsx","src/components/RenterDetail.tsx","src/app/sb-management/penyewa/[id]/page.tsx","src/app/sb-management/admin/layout.tsx"]
 ---
 
 # Rumah Sabilillah site (all routes)
