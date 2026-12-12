@@ -20,6 +20,14 @@ export async function getHistoryCached(renterId: string) {
   return readHistory(renterId);
 }
 
+/** Every renter's old-sheet history (for the overview's week strips), cached like the snapshot. */
+export async function getAllHistoryCached() {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  return readHistory();
+}
+
 /** Call from Server Actions after a write (read-your-own-writes). */
 export function invalidateFromAction() {
   updateTag(DATA_TAG);

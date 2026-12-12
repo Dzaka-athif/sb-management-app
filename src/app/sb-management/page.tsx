@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { OverviewBoard } from "@/components/OverviewBoard";
 import { DateLine, PageTitle, Skeleton } from "@/components/ui";
-import { getSnapshotCached } from "@/lib/db/cached";
+import { getAllHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { monthName } from "@/lib/format";
 import { buildOverview } from "@/lib/view";
@@ -24,9 +24,9 @@ export default function HomePage() {
 
 async function Overview() {
   await connection();
-  const snap = await getSnapshotCached();
+  const [snap, history] = await Promise.all([getSnapshotCached(), getAllHistoryCached()]);
   const today = todaySydney();
-  const { rows, summaries, monthPayments } = buildOverview(snap, today);
+  const { rows, summaries, monthPayments } = buildOverview(snap, today, history);
   const [all, ...houses] = summaries;
   // "Belum dibayar" counts everyone, including moved-out renters who still owe.
   const oldDebt = Math.round(rows.reduce((sum, r) => sum + r.oldDebt, 0) * 100) / 100;

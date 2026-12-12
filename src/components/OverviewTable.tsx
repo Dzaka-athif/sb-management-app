@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
+import { mondayOf } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
 import type { PublicRenterRow } from "@/lib/view";
@@ -166,7 +167,7 @@ export function OverviewTable({
     return focus === "lama" ? [...list].sort((a, b) => b.oldDebt - a.oldDebt) : list;
   }, [rows, house, status, query, focus]);
   // The weeks every row lines up under: the latest eight Mondays across the whole list.
-  const mondays = useMemo(() => [...new Set(rows.flatMap((r) => r.recentWeeks.map((w) => w.start)))].sort().slice(-8), [rows]);
+  const mondays = useMemo(() => [...new Set(rows.flatMap((r) => r.recentWeeks.map((w) => mondayOf(w.start))))].sort().slice(-8), [rows]);
   const hiddenOut = !focus && rows.some((r) => r.status === "keluar" && !owesMoney(r));
   const focusAmount = focus ? FOCUS[focus].amount : undefined;
   const focusTotal = focusAmount ? Math.round(filtered.reduce((sum, r) => sum + focusAmount(r), 0) * 100) / 100 : null;

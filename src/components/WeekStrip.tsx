@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import type { DateStr } from "@/lib/dates";
+import { mondayOf, type DateStr } from "@/lib/dates";
 import { formatMoney, formatRange } from "@/lib/format";
 import { STRIP_STYLE, type StripState } from "./week-style";
 
@@ -47,13 +47,15 @@ function weekText(w: StripWeek) {
 /**
  * Small, read-only date tiles for list rows. With `mondays` (the list's shared
  * weeks, oldest first) every row lines up under the same dates: a week the
- * renter has no tile for (after moving out) is an empty dashed slot. Only the
- * current week (the last of them) is underlined.
+ * renter has no tile for (before their first record, or after moving out) is
+ * an empty dashed slot. Only the current week (the last of them) is underlined.
  */
 export function MiniStrip({ weeks, mondays }: { weeks: StripWeek[]; mondays?: DateStr[] }) {
   if (!weeks.length) return null;
-  const byStart = new Map(weeks.map((w) => [w.start, w]));
-  const slots = mondays ?? weeks.map((w) => w.start);
+  // Keyed by Monday: the free days after move-in start mid-week.
+  const byStart = new Map(weeks.map((w) => [mondayOf(w.start), w]));
+  const slots = mondays ?? weeks.map((w) => mondayOf(w.start));
+  const first = mondayOf(weeks[0].start);
   const current = slots[slots.length - 1];
   const shown = slots.map((m) => byStart.get(m)).filter((w): w is StripWeek => !!w);
   const late = shown.filter((w) => w.state === "belum").length;
@@ -66,15 +68,21 @@ export function MiniStrip({ weeks, mondays }: { weeks: StripWeek[]; mondays?: Da
       {slots.map((m) => {
         const w = byStart.get(m);
         if (!w)
-          return <span key={m} className="size-[1.6rem] rounded-[3px] border border-dashed border-line sm:size-7" title="Tidak di SB" />;
+          return (
+            <span
+              key={m}
+              className="size-[1.6rem] rounded-[3px] border border-dashed border-line sm:size-7"
+              title={m < first ? "Belum ada catatan" : "Sudah keluar"}
+            />
+          );
         return (
           <span
-            key={w.start}
+            key={m}
             title={weekText(w)}
             className={`relative grid size-[1.6rem] place-items-center rounded-[3px] sm:size-7 ${STRIP_STYLE[w.state].block}`}
           >
             <span className={`numeral text-[0.82rem] sm:text-[0.9rem] ${STRIP_STYLE[w.state].num}`}>{dayOf(w.start)}</span>
-            {w.state === "berjalan" && w.start === current ? <span className="absolute inset-x-1.5 -bottom-1.5 h-0.5 rounded-full bg-ink" /> : null}
+            {w.state === "berjalan" && m === current ? <span className="absolute inset-x-1.5 -bottom-1.5 h-0.5 rounded-full bg-ink" /> : null}
           </span>
         );
       })}

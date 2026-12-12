@@ -1,6 +1,7 @@
 import { computeStatus, type DisplayStatus, type StatusResult } from "./billing/engine";
-import { mondayOf, monthKey, type DateStr } from "./dates";
-import { HOUSES, type Frequency, type House, type PaymentMethod, type PaymentPurpose, type Renter, type Room, type Snapshot } from "./types";
+import { addDays, mondayOf, monthKey, nextMondayOnOrAfter, type DateStr } from "./dates";
+import { applyOldDebtPayments } from "./history";
+import { HOUSES, type HistoryState, type HistoryWeek, type Frequency, type House, type PaymentMethod, type PaymentPurpose, type Renter, type Room, type Snapshot } from "./types";
 
 /**
  * Public view models. These are passed to Client Components and rendered on
@@ -20,11 +21,45 @@ export interface PublicRenterRow {
   /** Remaining old debt (separate from rent), 0 if none. */
   oldDebt: number;
   status: DisplayStatus;
-  /** Last few billed weeks up to the current one, oldest first (for the row's week strip). */
-  recentWeeks: { start: DateStr; end: DateStr; state: StatusResult["weeks"][number]["state"]; amount: number; paid: number }[];
+  /**
+   * Last few weeks up to the current one, oldest first (for the row's week strip):
+   * the old sheet's weeks, the free days after move-in, then the billed weeks, as on the renter page.
+   */
+  recentWeeks: {
+    start: DateStr;
+    end: DateStr;
+    state: StatusResult["weeks"][number]["state"] | HistoryState | "gratis";
+    amount: number;
+    paid: number;
+  }[];
 }
 
 const RECENT_WEEKS = 8;
+
+/** The row's strip weeks, built like the renter page's grid (old sheet, free days, billed). */
+function recentWeeks(r: Renter, s: StatusResult, snap: Snapshot, history: HistoryWeek[], today: DateStr): PublicRenterRow["recentWeeks"] {
+  const weeks: PublicRenterRow["recentWeeks"] = s.weeks.map(({ start, end, state, amount, paid }) => ({ start, end, state, amount, paid }));
+  // Free days between move-in and the first billed Monday (not for renters entered at go-live).
+  if (r.tanggal_masuk < r.mulai_tagih && nextMondayOnOrAfter(r.tanggal_masuk) === r.mulai_tagih) {
+    weeks.unshift({ start: r.tanggal_masuk, end: addDays(r.mulai_tagih, -1), state: "gratis", amount: 0, paid: 0 });
+  }
+  const mine = history.filter((h) => h.penyewa_id === r.id);
+  if (mine.length) {
+    const firstBilled = weeks[0]?.start ?? r.mulai_tagih;
+    const before = firstBilled < r.mulai_tagih ? firstBilled : r.mulai_tagih;
+    const old = applyOldDebtPayments(mine, snap.payments.filter((p) => p.penyewa_id === r.id))
+      .filter((h) => h.minggu < before)
+      .map((h) => ({
+        start: h.minggu,
+        end: addDays(h.minggu, 6),
+        state: h.status,
+        amount: h.tarif,
+        paid: h.status === "lunas" ? h.tarif : h.dibayar,
+      }));
+    weeks.unshift(...old);
+  }
+  return weeks.filter((w) => w.start <= mondayOf(today)).slice(-RECENT_WEEKS);
+}
 
 /** One approved payment, as listed under "Terkumpul bulan ini" on the public overview. */
 export interface PublicPaymentRow {
@@ -56,7 +91,12 @@ export function roomLabel(renter: Renter, rooms: Room[]): string {
   return room ? `${room.rumah} – ${room.nama_kamar}` : "-";
 }
 
-export function buildOverview(snap: Snapshot, today: DateStr) {
+/**
+ * `history`: the old sheet's weeks (RiwayatSewa) for all renters, so the week
+ * strips show the weeks before each renter's billing start as the renter page does.
+ * Display only: nothing here changes what is owed.
+ */
+export function buildOverview(snap: Snapshot, today: DateStr, history: HistoryWeek[] = []) {
   const statuses = new Map<string, StatusResult>();
   const rows: PublicRenterRow[] = snap.renters.map((r) => {
     const s = computeStatus(r, snap.payments, today);
@@ -75,10 +115,7 @@ export function buildOverview(snap: Snapshot, today: DateStr) {
       credit: s.credit,
       oldDebt: s.oldDebt?.remaining ?? 0,
       status: s.status,
-      recentWeeks: s.weeks
-        .filter((w) => w.start <= mondayOf(today))
-        .slice(-RECENT_WEEKS)
-        .map(({ start, end, state, amount, paid }) => ({ start, end, state, amount, paid })),
+      recentWeeks: recentWeeks(r, s, snap, history, today),
     };
   });
 
