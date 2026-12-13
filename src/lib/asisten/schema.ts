@@ -12,18 +12,21 @@ export const ASISTEN_TABS = {
   log: "AsistenLog",
   pengaturan: "AsistenPengaturan",
   kalender: "AsistenKalender",
+  pengguna: "AsistenPengguna",
 } as const;
 
 export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
 
 export const ASISTEN_COLUMNS = {
-  [ASISTEN_TABS.grup]: ["id", "nama", "aktif", "siapa", "riwayat", "instruksi", "ditemukan_pada", "diperbarui_pada", "tab_chat"],
+  [ASISTEN_TABS.grup]: ["id", "nama", "aktif", "siapa", "riwayat", "instruksi", "ditemukan_pada", "diperbarui_pada", "tab_chat", "pribadi"],
   [ASISTEN_TABS.riwayat]: ["grup_id", "pesan_json", "diperbarui_pada"],
   [ASISTEN_TABS.catatan]: ["id", "grup_id", "isi", "oleh", "dibuat_pada"],
   [ASISTEN_TABS.log]: ["id", "grup_id", "dari", "permintaan", "jawaban", "alat", "status", "token_masuk", "token_keluar", "dibuat_pada"],
   [ASISTEN_TABS.pengaturan]: ["kunci", "nilai", "catatan"],
   /** One row per event; a calendar is all rows with the same grup_id and bulan. */
   [ASISTEN_TABS.kalender]: ["grup_id", "bulan", "judul", "tanggal", "acara", "warna", "diperbarui_pada"],
+  /** People who may use the assistant in a private chat (besides ADMIN_PHONES and the extra pengurus ids). */
+  [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
 
 /** Who may give the assistant requests in a group. */
@@ -45,6 +48,23 @@ export interface AsistenGroup {
   diperbarui_pada: string;
   /** The tab holding this group's full chat history ("Chat · …"); set when the first message is archived. */
   tab_chat: string;
+  /** Members of this group (everyone seen writing in it) may use the assistant in a private chat. */
+  pribadi: boolean;
+}
+
+/**
+ * Someone allowed to use the assistant in a private chat: added by hand on the
+ * website, or seen writing in a group marked `pribadi`. Switching `izin` off
+ * keeps the row, so the group doesn't add them back.
+ */
+export interface AsistenUser {
+  /** Phone number in international digits, or "<digits>@lid" (see `userKey`). Compare with `idDigits`. */
+  id: string;
+  nama: string;
+  /** Groups they were seen in (ids); a non-admin may read only these from the private chat. */
+  grup: string[];
+  izin: boolean;
+  diperbarui_pada: string;
 }
 
 /** One message of a group's short-term memory. */
@@ -194,7 +214,32 @@ export function parseGroup(row: Cell[]): AsistenGroup | null {
     ditemukan_pada: str(o.ditemukan_pada),
     diperbarui_pada: str(o.diperbarui_pada),
     tab_chat: str(o.tab_chat),
+    pribadi: yes(o.pribadi),
   };
+}
+
+export function parseUser(row: Cell[]): AsistenUser | null {
+  if (blank(row)) return null;
+  const o = rowToObject(ASISTEN_TABS.pengguna, row);
+  const id = userKey(str(o.id));
+  if (!id) return null;
+  return { id, nama: str(o.nama), grup: list(o.grup), izin: str(o.izin) === "" ? true : yes(o.izin), diperbarui_pada: str(o.diperbarui_pada) };
+}
+
+/** How a person is kept on the permit list: their number, or "<digits>@lid" so a message can still reach them. */
+export function userKey(id: string): string {
+  const d = idDigits(id);
+  if (!d) return "";
+  return /@lid$/i.test(String(id).trim()) ? `${d}@lid` : d;
+}
+
+/** Key of a private chat in the memory, notes and log tabs: "pribadi:<digits>". */
+export function privateChatId(from: string): string {
+  return `pribadi:${idDigits(from)}`;
+}
+
+export function isPrivateChatId(id: string): boolean {
+  return id.startsWith("pribadi:");
 }
 
 export function parseHistory(json: Cell): HistoryMessage[] {

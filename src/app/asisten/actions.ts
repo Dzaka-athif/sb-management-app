@@ -1,18 +1,20 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { simulateGroupRequest } from "@/lib/asisten/handle";
+import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
 import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
-import { DEFAULT_RIWAYAT, MAX_RIWAYAT, idDigits } from "@/lib/asisten/schema";
+import { DEFAULT_RIWAYAT, MAX_RIWAYAT, idDigits, userKey } from "@/lib/asisten/schema";
 import {
   addNote,
   clearHistory,
   deleteCalendar,
   deleteNote,
+  deleteUser,
   forgetGroup,
   readAsisten,
   registerGroup,
   saveSettings,
+  saveUsers,
   setupAsistenTabs,
   updateGroup,
 } from "@/lib/asisten/store";
@@ -49,15 +51,23 @@ export async function saveGroupAction(_prev: ActionState, fd: FormData): Promise
     const id = field(fd, "id");
     const riwayat = Number(field(fd, "riwayat") || DEFAULT_RIWAYAT);
     if (!Number.isFinite(riwayat) || riwayat < 0 || riwayat > MAX_RIWAYAT) return fail(`Jumlah pesan yang diingat harus 0 sampai ${MAX_RIWAYAT}.`);
+    const pribadi = fd.get("pribadi") === "on";
+    const before = (await readAsisten({ withLogs: false })).groups.find((g) => g.id === id);
     const ok = await updateGroup(id, {
       nama: field(fd, "nama"),
       aktif: fd.get("aktif") === "on",
       siapa: field(fd, "siapa") === "semua" ? "semua" : "admin",
       riwayat: Math.round(riwayat),
       instruksi: field(fd, "instruksi").slice(0, 2000),
+      pribadi,
     });
     if (!ok) return fail("Grup tidak ditemukan. Muat ulang halaman.");
     if (riwayat === 0) await clearHistory(id);
+    // Switched on: everyone already seen writing in the group gets the permit now; the rest as they write.
+    if (pribadi && !before?.pribadi) {
+      const n = await recordGroupMembers(id);
+      return done(`Tersimpan. ${n} anggota dari riwayat grup ini ditambahkan ke daftar Chat pribadi; anggota lain ditambahkan saat mereka menulis di grup.`);
+    }
     return done("Tersimpan.");
   });
 }
@@ -147,5 +157,41 @@ export async function deleteCalendarAction(_prev: ActionState, fd: FormData): Pr
   return run(async () => {
     const removed = await deleteCalendar(field(fd, "grup_id"), field(fd, "bulan"));
     return removed ? done("Kalender dihapus.") : fail("Kalender tidak ditemukan.");
+  });
+}
+
+// ---------- Private-chat permit list (spec §17.6) ----------
+
+export async function addUserAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const id = userKey(field(fd, "nomor"));
+    if (!id) return fail("Nomor tidak dikenali. Tulis dengan kode negara, mis. 61412345678 atau 6281234567890.");
+    const nama = field(fd, "nama");
+    if (!nama) return fail("Isi namanya, supaya asisten tahu siapa yang bertanya.");
+    const existing = (await readAsisten({ withLogs: false })).users.find((u) => idDigits(u.id) === idDigits(id));
+    await saveUsers([{ id: existing?.id ?? id, nama, grup: existing?.grup ?? [], izin: true, diperbarui_pada: "" }]);
+    return done(existing ? `${nama} sudah ada di daftar; namanya diperbarui dan izinnya dinyalakan.` : `${nama} ditambahkan.`);
+  });
+}
+
+export async function setUserPermitAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const id = field(fd, "id");
+    const izin = field(fd, "izin") === "ya";
+    const user = (await readAsisten({ withLogs: false })).users.find((u) => u.id === id);
+    if (!user) return fail("Tidak ditemukan. Muat ulang halaman.");
+    await saveUsers([{ ...user, izin }]);
+    return done(izin ? "Izin dinyalakan." : "Izin dicabut. Grupnya tidak akan menambahkannya lagi.");
+  });
+}
+
+export async function deleteUserAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => ((await deleteUser(field(fd, "id"))) ? done("Dihapus dari daftar.") : fail("Tidak ditemukan.")));
+}
+
+export async function recordMembersAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const n = await recordGroupMembers(field(fd, "grup_id"));
+    return done(n ? `${n} orang ditambahkan atau diperbarui.` : "Tidak ada anggota baru di riwayat grup ini.");
   });
 }

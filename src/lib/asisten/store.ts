@@ -17,9 +17,11 @@ import {
   type AsistenNote,
   type AsistenSettings,
   type AsistenTab,
+  type AsistenUser,
   chatTabName,
   DEFAULT_RIWAYAT,
   type HistoryMessage,
+  idDigits,
   objectToRow,
   parseArchive,
   parseGroup,
@@ -27,6 +29,7 @@ import {
   parseLog,
   parseNote,
   parseSettings,
+  parseUser,
   rowToObject,
   SETTING_KEYS,
 } from "./schema";
@@ -74,6 +77,8 @@ export interface AsistenData {
   logs: AsistenLogEntry[];
   settings: AsistenSettings;
   calendars: MonthCalendar[];
+  /** The private-chat permit list. */
+  users: AsistenUser[];
 }
 
 const ALL_TABS = Object.values(ASISTEN_TABS);
@@ -98,6 +103,7 @@ export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<As
       .reverse(),
     settings: parseSettings(raw[ASISTEN_TABS.pengaturan] ?? []),
     calendars: parseCalendars(raw[ASISTEN_TABS.kalender] ?? [], todaySydney()),
+    users: (raw[ASISTEN_TABS.pengguna] ?? []).map(parseUser).filter((u): u is AsistenUser => !!u),
   };
 }
 
@@ -123,6 +129,7 @@ export async function registerGroup(id: string, nama = ""): Promise<AsistenGroup
     ditemukan_pada: nowIso(),
     diperbarui_pada: nowIso(),
     tab_chat: "",
+    pribadi: false,
   };
   const b = await getBackend();
   await b.appendRows(ASISTEN_TABS.grup, [objectToRow(ASISTEN_TABS.grup, group)]);
@@ -295,6 +302,38 @@ export async function deleteCalendar(grupId: string, bulan: string): Promise<boo
     .map(({ i }) => i);
   if (idx.length) await b.clearRows(ASISTEN_TABS.kalender, idx);
   return idx.length > 0;
+}
+
+// ---------- Private-chat permit list ----------
+
+const userRow = (u: AsistenUser) => objectToRow(ASISTEN_TABS.pengguna, { ...u, grup: u.grup.join(", "), diperbarui_pada: nowIso() });
+
+/** Add new people and update existing rows (matched by id). */
+export async function saveUsers(users: AsistenUser[]): Promise<void> {
+  if (!users.length) return;
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.pengguna]))[ASISTEN_TABS.pengguna] ?? [];
+  const index = new Map<string, number>();
+  rows.forEach((r, i) => {
+    const u = parseUser(r);
+    if (u && !index.has(idDigits(u.id))) index.set(idDigits(u.id), i);
+  });
+  const fresh: (string | number)[][] = [];
+  for (const u of users) {
+    const i = index.get(idDigits(u.id));
+    if (i === undefined) fresh.push(userRow(u));
+    else await b.updateRow(ASISTEN_TABS.pengguna, i, userRow(u));
+  }
+  if (fresh.length) await b.appendRows(ASISTEN_TABS.pengguna, fresh);
+}
+
+export async function deleteUser(id: string): Promise<boolean> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.pengguna]))[ASISTEN_TABS.pengguna] ?? [];
+  const idx = rows.findIndex((r) => idDigits(parseUser(r)?.id ?? "") === idDigits(id));
+  if (idx < 0) return false;
+  await b.clearRow(ASISTEN_TABS.pengguna, idx);
+  return true;
 }
 
 // ---------- Settings ----------

@@ -358,6 +358,8 @@ export const TEXT = {
     "• *piket* — tampilkan pengumuman piket yang menunggu dicek",
     "• *khotbah* — status jadwal khotbah bulan ini dan depan (dan buat pengumumannya bila lengkap)",
     "• *bantuan* — daftar perintah",
+    "",
+    "Pesan lain dijawab *asisten* (AI): mis. \"rangkum grup Pengurus minggu ini\", \"buatkan pengumuman …\", \"kirim ke grup …\". Awali dengan *asisten* bila pesannya mirip perintah di atas. Pesan ke grup atau orang lain baru dikirim setelah Anda membalas *ya*.",
   ].join("\n"),
 };
 

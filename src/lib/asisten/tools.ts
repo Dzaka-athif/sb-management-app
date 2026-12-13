@@ -15,16 +15,20 @@ import { imageBlock, loadImage } from "./media";
 import { addNote, deleteNote, readArchive, readCalendar, saveCalendar } from "./store";
 import type { AsistenGroup, AsistenNote, HistoryMessage } from "./schema";
 import { searchArchive } from "./address";
+import { type Contact, type Draft, type DraftItem, listJoin, matchByName } from "./private-logic";
 import { sydneyDate } from "../dates";
 import { formatInTimeZone } from "./time";
 
 /**
- * What the assistant can do (spec §17). Every tool reads data or keeps a note;
- * none sends a message anywhere else. The reply itself goes to the group it was
- * asked in.
+ * What the assistant can do (spec §17). In a group every tool reads data or
+ * keeps a note, and the reply goes to that group. In a private chat (§17.6)
+ * the group tools take the group's name, it can read other groups, and
+ * kirim_pesan prepares messages for groups or people, sent only after the
+ * user answers "ya".
  */
 
 export interface ToolContext {
+  /** The group asked in, or the private chat ("pribadi:<digits>"). */
   grupId: string;
   /** The group asked in; its full chat history is searched by cari_riwayat. */
   group?: AsistenGroup;
@@ -39,6 +43,23 @@ export interface ToolContext {
   files: OutFile[];
   /** Pictures in the remembered chat; "[gambar N]" is pictures[N - 1]. */
   pictures: HistoryMessage[];
+  /** Set in a private chat. */
+  private?: PrivateToolContext;
+}
+
+export interface PrivateToolContext {
+  /** Pengurus read every group and may send; others read their own groups and can't send. */
+  pengurus: boolean;
+  /** Groups this chat may read. */
+  groups: AsistenGroup[];
+  /** Recent messages per group. */
+  history: Map<string, { messages: HistoryMessage[] }>;
+  /** Every note, so a group's notes can be shown with it. */
+  allNotes: AsistenNote[];
+  /** People messages can go to. */
+  contacts: Contact[];
+  /** Set by kirim_pesan: sent once the user answers "ya". */
+  draft: Draft | null;
 }
 
 export interface OutFile {
@@ -62,11 +83,54 @@ const MONTH = z
   .regex(/^\d{4}-\d{2}$/)
   .describe('Bulan dalam format YYYY-MM, mis. "2027-01".');
 
+const GRUP = z.string().min(1).max(100).describe("Nama grup (lihat daftar_grup).");
+
 export function buildTools(ctx: ToolContext) {
   let piket: Promise<PiketData> | null = null;
   const data = () => (piket ??= readPiket());
   const mark = (name: string) => {
     if (!ctx.used.includes(name)) ctx.used.push(name);
+  };
+  const priv = ctx.private;
+
+  /** In a private chat the group tools take the group's name as `grup`. */
+  const shape = <T extends z.ZodRawShape>(s: T) => (priv ? z.object({ ...s, grup: GRUP.optional() }) : z.object(s));
+  const grupOf = (args: object) => (args as { grup?: string }).grup?.trim() || "";
+  const inPrivate = (text: string, extra: string) => (priv ? `${text} ${extra}` : text);
+  const groupName = (g: AsistenGroup) => g.nama || g.id;
+
+  function findGroup(name: string, list: AsistenGroup[]): AsistenGroup | string {
+    const byId = list.find((g) => g.id === name);
+    if (byId) return byId;
+    const found = matchByName(name, list, groupName);
+    if (found.length === 1) return found[0];
+    const names = list.map(groupName).join("; ") || "(tidak ada)";
+    if (!found.length) return `Grup "${name}" tidak ditemukan. Grup yang tersedia: ${names}.`;
+    return `"${name}" cocok dengan beberapa grup: ${found.map(groupName).join("; ")}. Tanyakan yang mana.`;
+  }
+
+  /**
+   * The group a tool works on: the group asked in, or in a private chat the
+   * `grup` named (or, when `ownChat`, the private chat itself if none is named).
+   */
+  function scope(args: object, ownChat = false): { grupId: string; group?: AsistenGroup; label: string } | string {
+    if (!priv) return { grupId: ctx.grupId, group: ctx.group, label: "grup ini" };
+    const name = grupOf(args);
+    if (!name) return ownChat ? { grupId: ctx.grupId, label: "chat pribadi ini" } : `Sebutkan grupnya (parameter grup). Grup yang tersedia: ${priv.groups.map(groupName).join("; ") || "(tidak ada)"}.`;
+    const g = findGroup(name, priv.groups);
+    return typeof g === "string" ? g : { grupId: g.id, group: g, label: `grup ${groupName(g)}` };
+  }
+
+  /** "[Sab 12 Des 14:03] Athif: …", numbering pictures into ctx.pictures for lihat_gambar. */
+  const lineOf = (m: HistoryMessage, max = 600) => {
+    let text = m.text.length > max ? `${m.text.slice(0, max)}…` : m.text;
+    if (m.media) {
+      ctx.pictures.push(m);
+      const tag = `[gambar ${ctx.pictures.length}]`;
+      text = !text || text === "[lampiran]" ? tag : `${tag} ${text}`;
+    }
+    const who = m.from === "bot" ? "Asisten" : m.name || m.from;
+    return `[${m.at ? formatInTimeZone(m.at) : ""}] ${who}: ${text}`;
   };
 
   const jadwalKhotbah = betaZodTool({
@@ -146,14 +210,19 @@ export function buildTools(ctx: ToolContext) {
 
   const simpanCatatan = betaZodTool({
     name: "simpan_catatan",
-    description:
+    description: inPrivate(
       "Simpan catatan jangka panjang untuk grup ini (mis. aturan, kebiasaan, informasi tetap) supaya diingat di percakapan berikutnya. Pakai hanya bila diminta mengingat sesuatu, atau bila informasinya jelas akan dibutuhkan lagi. Satu fakta per catatan, singkat.",
-    inputSchema: z.object({ isi: z.string().min(1).max(2000) }),
-    run: async ({ isi }) => {
+      "Di chat pribadi: isi grup untuk catatan sebuah grup; tanpa grup, catatan untuk chat pribadi ini.",
+    ),
+    inputSchema: shape({ isi: z.string().min(1).max(2000) }),
+    run: async (args) => {
       mark("simpan_catatan");
-      const n = await addNote(ctx.grupId, isi, ctx.sender);
+      const sc = scope(args, true);
+      if (typeof sc === "string") return sc;
+      const n = await addNote(sc.grupId, args.isi, ctx.sender);
       ctx.notes.push(n);
-      return `Tersimpan sebagai ${n.id}.`;
+      priv?.allNotes.push(n);
+      return `Tersimpan sebagai ${n.id} (${sc.label}).`;
     },
   });
 
@@ -163,8 +232,10 @@ export function buildTools(ctx: ToolContext) {
     inputSchema: z.object({ id: z.string().min(1) }),
     run: async ({ id }) => {
       mark("hapus_catatan");
-      const note = ctx.notes.find((n) => n.id === id && n.grup_id === ctx.grupId);
-      if (!note) return `Catatan ${id} tidak ada di grup ini (catatan umum hanya bisa dihapus dari website).`;
+      // In a private chat: its own notes, or a note of a group it may read (shown by baca_grup).
+      const mine = (n: AsistenNote) => n.grup_id === ctx.grupId || (!!priv && priv.groups.some((g) => g.id === n.grup_id));
+      const note = [...ctx.notes, ...(priv?.allNotes ?? [])].find((n) => n.id === id && mine(n));
+      if (!note) return `Catatan ${id} tidak ada di ${priv ? "chat ini atau grup yang bisa dibaca" : "grup ini"} (catatan umum hanya bisa dihapus dari website).`;
       await deleteNote(id);
       ctx.notes = ctx.notes.filter((n) => n.id !== id);
       return `Catatan ${id} dihapus.`;
@@ -173,13 +244,17 @@ export function buildTools(ctx: ToolContext) {
 
   const lihatKalender = betaZodTool({
     name: "lihat_kalender",
-    description:
+    description: inPrivate(
       "Isi kalender bulanan grup ini yang sudah tersimpan (judul dan acara per tanggal, dengan warnanya). Pakai sebelum mengubah kalender yang sudah ada, supaya acara lain tidak hilang.",
-    inputSchema: z.object({ bulan: MONTH }),
-    run: async ({ bulan }) => {
+      "Di chat pribadi: isi grup dengan nama grup pemilik kalender.",
+    ),
+    inputSchema: shape({ bulan: MONTH }),
+    run: async (args) => {
       mark("lihat_kalender");
-      const cal = await readCalendar(ctx.grupId, bulan);
-      return cal ? calendarText(cal) : `Belum ada kalender ${bulan} untuk grup ini.`;
+      const sc = scope(args);
+      if (typeof sc === "string") return sc;
+      const cal = await readCalendar(sc.grupId, args.bulan);
+      return cal ? calendarText(cal) : `Belum ada kalender ${args.bulan} untuk ${sc.label}.`;
     },
   });
 
@@ -187,13 +262,15 @@ export function buildTools(ctx: ToolContext) {
     name: "buat_kalender",
     description: [
       "Buat (atau ganti) gambar kalender bulanan grup ini, seperti kalender kegiatan pengurus: tabel Senin-Minggu, tiap tanggal berisi acaranya, kotak tanggal diwarnai menurut warna acara pertama di hari itu.",
-      "Kalender disimpan, lalu gambarnya dikirim ke grup bersama jawabanmu.",
+      priv
+        ? "Di chat pribadi: isi grup dengan nama grup pemilik kalender. Kalender disimpan untuk grup itu dan gambarnya dikirim ke chat pribadi ini; ke grup hanya lewat kirim_pesan."
+        : "Kalender disimpan, lalu gambarnya dikirim ke grup bersama jawabanmu.",
       "Isi SELURUH acara bulan itu setiap kali (alat ini mengganti kalender yang lama); untuk mengubah sebagian, panggil lihat_kalender dulu.",
       "Ambil acara dari permintaan, percakapan grup atau catatan. Tulis acara persis seperti yang diberikan (boleh dengan keterangan dalam kurung, mis. \"Sambung Kelompok Sydney 2 (Khotbah)\").",
       "Beberapa acara di hari yang sama ditulis sebagai entri terpisah, berurutan.",
       "Warna: pakai yang disebut pengguna; bila tidak disebut, beri warna yang sama untuk jenis acara yang sama (biru, hijau, merah, ungu, kuning, oranye, abu) dan konsisten dengan kalender sebelumnya.",
     ].join(" "),
-    inputSchema: z.object({
+    inputSchema: shape({
       bulan: MONTH,
       judul: z.string().max(80).describe('Judul setelah nama bulan, mis. "Sydney 2 (Pengurus)". Pakai judul kalender sebelumnya bila ada.'),
       acara: z
@@ -206,8 +283,11 @@ export function buildTools(ctx: ToolContext) {
         )
         .max(150),
     }),
-    run: async ({ bulan, judul, acara }) => {
+    run: async (args) => {
       mark("buat_kalender");
+      const { bulan, judul, acara } = args;
+      const sc = scope(args);
+      if (typeof sc === "string") return sc;
       const n = daysInMonth(bulan);
       const bad = acara.filter((a) => a.tanggal > n).map((a) => a.tanggal);
       if (bad.length) return `Tanggal ${[...new Set(bad)].join(", ")} tidak ada di bulan ${bulan} (hanya 1-${n}). Perbaiki lalu panggil lagi.`;
@@ -216,19 +296,22 @@ export function buildTools(ctx: ToolContext) {
         acara: a.acara.trim(),
         warna: (a.warna ?? "") as CalendarEvent["warna"],
       }));
-      const cal = { grup_id: ctx.grupId, bulan, judul: judul.trim(), acara: events };
+      const cal = { grup_id: sc.grupId, bulan, judul: judul.trim(), acara: events };
       const png = await renderCalendarPng(cal);
       await saveCalendar(cal);
       // One picture per answer: a second call replaces the first.
       ctx.files = ctx.files.filter((f) => !f.filename.startsWith("kalender-"));
       ctx.files.push({ bytes: png, mime: "image/png", filename: `kalender-${bulan}.png`, label: `gambar kalender ${bulanTahun(bulan)} (${events.length} acara)` });
-      return `Kalender ${bulanTahun(bulan)} tersimpan (${events.length} acara) dan gambarnya akan dikirim bersama jawabanmu. Jawabanmu cukup satu-dua kalimat pengantar; jangan ulangi isi kalender.`;
+      const sent = priv
+        ? `untuk ${sc.label}; gambarnya dikirim ke chat pribadi ini bersama jawabanmu (belum ke grup)`
+        : "dan gambarnya akan dikirim bersama jawabanmu";
+      return `Kalender ${bulanTahun(bulan)} tersimpan (${events.length} acara) ${sent}. Jawabanmu cukup satu-dua kalimat pengantar; jangan ulangi isi kalender.`;
     },
   });
 
   const lihatGambar = betaZodTool({
     name: "lihat_gambar",
-    description: "Buka gambar dari percakapan grup, yang ditandai [gambar N] (mis. kalender desa atau poster yang dikirim sebelumnya).",
+    description: "Buka gambar dari percakapan, yang ditandai [gambar N] (mis. kalender desa atau poster yang dikirim sebelumnya).",
     inputSchema: z.object({ nomor: z.number().int().min(1) }),
     run: async ({ nomor }) => {
       mark("lihat_gambar");
@@ -245,22 +328,26 @@ export function buildTools(ctx: ToolContext) {
     name: "cari_riwayat",
     description: [
       "Cari di seluruh riwayat chat grup ini, termasuk pesan yang jauh lebih lama dari percakapan terbaru yang sudah kamu lihat.",
+      ...(priv ? ["Di chat pribadi: isi grup dengan nama grupnya; untuk sekadar membaca pesan terbaru sebuah grup, pakai baca_grup."] : []),
       "Pakai HANYA bila penanya meminta melihat, mencari atau mengecek pesan lama (mis. \"cek chat bulan lalu\", \"dulu siapa yang bilang …\"), atau jelas merujuk ke sesuatu yang tidak ada di percakapan terbaru.",
       "Isi kata dan/atau rentang tanggal. Hasilnya pesan yang cocok (paling baru di akhir); gambar di hasil diberi nomor dan bisa dibuka dengan lihat_gambar.",
       "Bila tidak ketemu, coba kata lain yang mirip sebelum menyerah.",
     ].join(" "),
-    inputSchema: z.object({
+    inputSchema: shape({
       kata: z.string().max(100).optional().describe("Kata yang dicari; semua kata harus ada. Kosongkan untuk membaca semua pesan di rentang tanggal."),
       pengirim: z.string().max(60).optional().describe("Sebagian nama atau nomor pengirim."),
       dari_tanggal: DATE.optional(),
       sampai_tanggal: DATE.optional(),
       jumlah: z.number().int().min(1).max(150).optional().describe("Paling banyak pesan yang ditampilkan, yang terbaru (bawaan 60)."),
     }),
-    run: async ({ kata, pengirim, dari_tanggal, sampai_tanggal, jumlah }) => {
+    run: async (args) => {
       mark("cari_riwayat");
-      if (!ctx.group) return "Riwayat grup tidak tersedia di sini.";
-      const all = await readArchive(ctx.group);
-      if (!all.length) return "Riwayat lengkap grup ini masih kosong (belum ada pesan tersimpan atau diimpor).";
+      const { kata, pengirim, dari_tanggal, sampai_tanggal, jumlah } = args;
+      const sc = scope(args);
+      if (typeof sc === "string") return sc;
+      if (!sc.group) return "Riwayat grup tidak tersedia di sini.";
+      const all = await readArchive(sc.group);
+      if (!all.length) return `Riwayat lengkap ${sc.label} masih kosong (belum ada pesan tersimpan atau diimpor).`;
       const dayOf = (iso: string) => sydneyDate(new Date(iso));
       const { total, found } = searchArchive(all, { kata, pengirim, dari: dari_tanggal, sampai: sampai_tanggal, jumlah: jumlah ?? 60 }, dayOf);
       const span = `Riwayat tersimpan: ${all.length} pesan, ${dayOf(all[0].at)} s.d. ${dayOf(all.at(-1)!.at)}.`;
@@ -269,15 +356,7 @@ export function buildTools(ctx: ToolContext) {
       let size = 0;
       // Newest first until the budget is used, then back in order.
       for (let i = found.length - 1; i >= 0; i--) {
-        const m = found[i];
-        let text = m.text.length > 600 ? `${m.text.slice(0, 600)}…` : m.text;
-        if (m.media) {
-          ctx.pictures.push(m);
-          const tag = `[gambar ${ctx.pictures.length}]`;
-          text = !text || text === "[lampiran]" ? tag : `${tag} ${text}`;
-        }
-        const who = m.from === "bot" ? "Asisten" : m.name || m.from;
-        const line = `[${formatInTimeZone(m.at)}] ${who}: ${text}`;
+        const line = lineOf(found[i]);
         if (size + line.length > SEARCH_MAX_CHARS && lines.length) break;
         lines.push(line);
         size += line.length;
@@ -288,18 +367,104 @@ export function buildTools(ctx: ToolContext) {
     },
   });
 
-  return [
-    jadwalKhotbah,
-    pengumumanKhotbah,
-    piketBerikutnya,
-    berhalangan,
-    simpanCatatan,
-    hapusCatatan,
-    cariRiwayat,
-    lihatGambar,
-    lihatKalender,
-    buatKalender,
-  ];
+  const common = [jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
+  return priv ? [...common, ...privateTools(priv)] : common;
+
+  // ---------- Only in a private chat (spec §17.6) ----------
+
+  function privateTools(p: PrivateToolContext) {
+    const daftarGrup = betaZodTool({
+      name: "daftar_grup",
+      description: "Daftar grup WhatsApp yang bisa kamu baca dari chat pribadi ini, dengan jumlah pesan terbaru yang diingat dan kapan terakhir ada pesan.",
+      inputSchema: z.object({}),
+      run: async () => {
+        mark("daftar_grup");
+        if (!p.groups.length) return "Tidak ada grup yang bisa dibaca dari chat ini.";
+        return p.groups
+          .map((g) => {
+            const h = p.history.get(g.id)?.messages ?? [];
+            const last = h.at(-1)?.at;
+            const notes = p.allNotes.filter((n) => n.grup_id === g.id).length;
+            return `- ${groupName(g)}${g.aktif ? "" : " (asisten tidak aktif di grup ini)"}: ${h.length} pesan terbaru diingat${last ? `, terakhir ${formatInTimeZone(last)}` : ""}${notes ? `, ${notes} catatan` : ""}`;
+          })
+          .join("\n");
+      },
+    });
+
+    const bacaGrup = betaZodTool({
+      name: "baca_grup",
+      description:
+        "Baca percakapan terbaru sebuah grup, dengan petunjuk dan catatan grup itu. Pakai untuk merangkum, mengecek apa yang dibahas, atau mengambil konteks dari beberapa grup sekaligus (panggil sekali per grup). Untuk pesan yang lebih lama, pakai cari_riwayat.",
+      inputSchema: z.object({ grup: GRUP, jumlah: z.number().int().min(1).max(100).optional().describe("Jumlah pesan terbaru (bawaan 40).") }),
+      run: async ({ grup, jumlah }) => {
+        mark("baca_grup");
+        const g = findGroup(grup, p.groups);
+        if (typeof g === "string") return g;
+        const h = (p.history.get(g.id)?.messages ?? []).slice(-(jumlah ?? 40));
+        const notes = p.allNotes.filter((n) => n.grup_id === g.id);
+        return [
+          `Grup ${groupName(g)}${g.aktif ? "" : " (asisten tidak aktif di grup ini; pesannya tidak diingat)"}.`,
+          g.instruksi ? `Petunjuk pengurus untuk grup ini:\n${g.instruksi}` : "",
+          notes.length ? `Catatan grup ini:\n${notes.map((n) => `- [${n.id}] ${n.isi}`).join("\n")}` : "",
+          h.length ? `Percakapan terbaru (${h.length} pesan, paling lama di atas):\n${h.map((m) => lineOf(m, 1500)).join("\n")}` : "Belum ada pesan terbaru yang diingat.",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+      },
+    });
+
+    const kirimPesan = betaZodTool({
+      name: "kirim_pesan",
+      description: [
+        "Siapkan pesan untuk dikirim dari nomor asisten ke satu atau beberapa grup, atau ke seseorang (penyewa, pengurus, pengguna asisten) lewat chat pribadi.",
+        "Pesan BELUM terkirim: sistem menampilkan teksnya dan tujuannya, lalu baru mengirim setelah penanya membalas \"ya\".",
+        "Memanggil lagi mengganti draf sebelumnya; pakai ini juga untuk merevisi draf.",
+        "Pakai hanya bila penanya jelas meminta mengirim / meneruskan / mengumumkan ke grup atau orang lain.",
+      ].join(" "),
+      inputSchema: z.object({
+        tujuan: z.array(z.string().min(1).max(100)).min(1).max(10).describe("Nama grup atau nama orang, satu per tujuan."),
+        teks: z.string().min(1).max(4000).describe("Teks yang dikirim, persis seperti yang akan dibaca penerima."),
+        kalender: z
+          .object({ grup: GRUP.describe("Grup pemilik kalender."), bulan: MONTH })
+          .optional()
+          .describe("Lampirkan gambar kalender yang sudah tersimpan (buat dulu dengan buat_kalender)."),
+      }),
+      run: async ({ tujuan, teks, kalender }) => {
+        mark("kirim_pesan");
+        if (!p.pengurus) return "Hanya pengurus yang bisa mengirim pesan lewat asisten. Sampaikan bahwa teksnya bisa disalin dan dikirim sendiri.";
+        let attach: DraftItem["kalender"];
+        if (kalender) {
+          const g = findGroup(kalender.grup, p.groups);
+          if (typeof g === "string") return g;
+          const cal = await readCalendar(g.id, kalender.bulan);
+          if (!cal) return `Belum ada kalender ${kalender.bulan} untuk grup ${groupName(g)}. Buat dulu dengan buat_kalender.`;
+          attach = { grup_id: g.id, bulan: kalender.bulan, label: `gambar kalender ${bulanTahun(kalender.bulan)}` };
+        }
+        const items: DraftItem[] = [];
+        const problems: string[] = [];
+        for (const t of tujuan) {
+          const groups = p.groups.find((g) => g.id === t) ? [p.groups.find((g) => g.id === t)!] : matchByName(t, p.groups, groupName);
+          const people = matchByName(t, p.contacts, (c) => c.nama);
+          if (groups.length === 1 && !people.length) {
+            items.push({ to: groups[0].id, label: `Grup ${groupName(groups[0])}`, teks, ...(attach ? { kalender: attach } : {}) });
+          } else if (people.length === 1 && !groups.length) {
+            items.push({ to: people[0].no, label: `${people[0].nama} (${people[0].peran})`, teks, ...(attach ? { kalender: attach } : {}) });
+          } else if (!groups.length && !people.length) {
+            problems.push(`"${t}" tidak ditemukan sebagai grup atau kontak.`);
+          } else {
+            const options = [...groups.map((g) => `grup ${groupName(g)}`), ...people.map((c) => `${c.nama} (${c.peran})`)];
+            problems.push(`"${t}" cocok dengan beberapa tujuan: ${options.slice(0, 8).join("; ")}.`);
+          }
+        }
+        if (problems.length) return `Draf belum dibuat. ${problems.join(" ")} Tanyakan tujuan yang dimaksud. Grup: ${p.groups.map(groupName).join("; ")}.`;
+        const seen = new Set<string>();
+        p.draft = { items: items.filter((i) => !seen.has(i.to) && !!seen.add(i.to)), dibuat_pada: new Date().toISOString() };
+        return `Draf ke ${listJoin(p.draft.items.map((i) => i.label))} siap. Sistem menampilkan teks lengkapnya di bawah jawabanmu dan menanyakan "ya/tidak", jadi jangan ulangi teksnya; cukup satu kalimat singkat.`;
+      },
+    });
+
+    return [daftarGrup, bacaGrup, kirimPesan];
+  }
 }
 
 /** Next month as "YYYY-MM", for the context line ("bulan depan"). */

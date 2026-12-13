@@ -87,6 +87,16 @@ export function parseLanguage(text: string): "id" | "en" | null {
  * `mode penyewa` / `mode admin`: lets a number that is both an admin and a
  * renter switch which side of the bot it talks to (§5.2). Null if not a switch.
  */
+/**
+ * "asisten, rangkum grup X" → "rangkum grup X": a private message meant for the
+ * assistant even if it looks like a command (spec §17.6). Null when it doesn't
+ * start with the call word.
+ */
+export function parseAsistenPrefix(input: string): string | null {
+  const re = /^\s*@?asisten(?![\p{L}\p{N}])[\s,.:!?-]*/iu;
+  return re.test(input) ? input.replace(re, "").trim() : null;
+}
+
 export function parseModeSwitch(input: string): "penyewa" | "admin" | "admin2" | null {
   const t = input.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "");
   if (/^mode (penyewa|tenant|renter)$/.test(t)) return "penyewa";
