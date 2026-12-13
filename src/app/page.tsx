@@ -15,13 +15,14 @@ import { buildOverview } from "@/lib/view";
 export const metadata = { title: { absolute: "Sabilillah Sydney" } };
 
 /**
- * Landing page: a short chooser. One column, a heading with today's date (Masehi
- * and Hijriah), then one row per section carrying that section's live status,
- * and a pointer for renters who land here instead of on their own page.
+ * Landing page: a short chooser on the shell's left edge. A heading with today's date (Masehi
+ * and Hijriah), a pointer for renters who land here instead of on their own
+ * page, then one row per section with its live status: under the title on a
+ * phone, in a column of its own from 768px, as on the overview.
  */
 export default function HomePage() {
   return (
-    <div className="max-w-2xl sm:pt-2">
+    <div className="sm:pt-2">
       <h1 className="display text-[2.25rem] text-balance sm:text-[3.3rem]">
         Assalamualaikum wr wb.
       </h1>
@@ -32,6 +33,17 @@ export default function HomePage() {
       </div>
       <p className="mt-4 text-pretty text-ink-2">
         Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, piket masjid, atau asisten WhatsApp.
+      </p>
+
+      <p className="mt-1.5 text-pretty text-ink-2">
+        Penyewa? Status Anda ada di link dari pesan WhatsApp, atau lihat{" "}
+        <Link
+          href="/sb-management"
+          className="-my-2.5 inline-block py-2.5 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+        >
+          ringkasan sewa
+        </Link>
+        .
       </p>
 
       <ul className="mt-8 border-t-[1.5px] border-ink">
@@ -68,17 +80,6 @@ export default function HomePage() {
           adminOnly
         />
       </ul>
-
-      <p className="mt-8 text-[0.92rem] text-pretty text-muted">
-        Penyewa? Status Anda ada di link dari pesan WhatsApp, atau lihat{" "}
-        <Link
-          href="/sb-management"
-          className="-my-2.5 inline-block py-2.5 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
-        >
-          ringkasan sewa
-        </Link>
-        .
-      </p>
     </div>
   );
 }
@@ -99,7 +100,7 @@ function Door({
   href: string;
   title: string;
   description: string;
-  /** The section's live state: the figure that matters, then a quiet note. */
+  /** The section's live state: the figure that matters, then a quiet note. Brings its own top margin for the phone layout. */
   status: ReactNode;
   adminOnly?: boolean;
 }) {
@@ -107,34 +108,36 @@ function Door({
     <li>
       <Link
         href={href}
-        className="group block border-b border-line py-6 transition-[border-color,box-shadow] hover:border-ink focus-visible:border-ink focus-visible:shadow-[inset_0_-2px_0_var(--color-ink)] focus-visible:outline-none! sm:py-7"
+        className="group block border-b border-line py-6 transition-[border-color,box-shadow] hover:border-ink focus-visible:border-ink focus-visible:shadow-[inset_0_-2px_0_var(--color-ink)] focus-visible:outline-none! sm:py-7 md:grid md:grid-cols-[minmax(0,1fr)_17rem] md:items-center md:gap-x-10 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]"
       >
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="display inline-flex items-center gap-2 text-[1.9rem] sm:text-[2.2rem]">
-            {title}
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-5 text-muted transition-[color,transform] duration-300 ease-(--ease-out-expo) group-hover:translate-x-1 group-hover:text-ink group-focus-visible:translate-x-1 group-focus-visible:text-ink motion-reduce:transition-none"
-              aria-hidden="true"
-            >
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
+        <span className="block min-w-0">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="display inline-flex items-center gap-2 text-[1.9rem] sm:text-[2.2rem]">
+              {title}
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-5 text-muted transition-[color,transform] duration-300 ease-(--ease-out-expo) group-hover:translate-x-1 group-hover:text-ink group-focus-visible:translate-x-1 group-focus-visible:text-ink motion-reduce:transition-none"
+                aria-hidden="true"
+              >
+                <path d="M3 8h10M9 4l4 4-4 4" />
+              </svg>
+            </span>
+          </span>
+          <span className="mt-1.5 block text-pretty text-ink-2">
+            {description}
+            {adminOnly ? (
+              <Suspense fallback={null}>
+                <AdminOnlyTag />
+              </Suspense>
+            ) : null}
           </span>
         </span>
-        <span className="mt-1.5 block text-pretty text-ink-2">
-          {description}
-          {adminOnly ? (
-            <Suspense fallback={null}>
-              <AdminOnlyTag />
-            </Suspense>
-          ) : null}
-        </span>
-        <span className="mt-4 block">{status}</span>
+        {status}
       </Link>
     </li>
   );
@@ -183,7 +186,7 @@ function Status({
   const color =
     tone === "late" ? "text-late" : tone === "ok" ? "text-ok" : "text-ink";
   return (
-    <span className="block">
+    <span className="mt-4 block md:mt-0">
       <span
         className={`flex items-center gap-1.5 text-[0.85rem] font-medium ${tone === "ink" ? "text-muted" : color}`}
       >
@@ -204,7 +207,7 @@ function Status({
 function StatusBlank({ tall = false }: { tall?: boolean }) {
   return (
     <span
-      className={`block ${tall ? "h-[4.5rem]" : "h-[3.6rem]"}`}
+      className={`mt-4 block md:mt-0 ${tall ? "h-[4.5rem]" : "h-[3.6rem]"}`}
       aria-hidden="true"
     />
   );
@@ -235,7 +238,7 @@ async function RentStatus() {
             className="size-2 rounded-full border-2 border-current"
             aria-hidden="true"
           />
-          Belum dibayar
+          Belum dibayar, semua penyewa
         </>
       }
       figure={formatMoney(owed)}
@@ -269,7 +272,7 @@ async function PiketStatus() {
         .catch(() => null)
     : null;
   return (
-    <span className="flex items-center gap-4">
+    <span className="mt-4 flex items-center gap-4 md:mt-0">
       <DateTile date={next.tanggal} />
       <span className="block min-w-0">
         <span className="block text-[0.85rem] font-medium text-muted">
@@ -288,12 +291,29 @@ async function PiketStatus() {
   );
 }
 
+/**
+ * What can be asked, as it is written in the group: for visitors who are not
+ * signed in (the figures are for pengurus). An example, never a made-up number.
+ */
+function AsistenExample() {
+  return (
+    <span className="mt-4 block md:mt-0">
+      <span className="block text-[0.85rem] font-medium text-muted">
+        Contoh pertanyaan di grup
+      </span>
+      <span className="mt-0.5 block text-[1.15rem] font-semibold text-balance text-ink">
+        “Asisten, siapa khotib Jumat ini?”
+      </span>
+    </span>
+  );
+}
+
 /** For a signed-in pengurus: how many groups the assistant is active in, and today's answers. */
 async function AsistenStatus() {
   await connection();
-  if (!(await isAdmin())) return <StatusBlank />;
+  if (!(await isAdmin())) return <AsistenExample />;
   const data = await readAsisten().catch(() => null);
-  if (!data) return <StatusBlank />;
+  if (!data) return <AsistenExample />;
   const active = data.groups.filter((g) => g.aktif);
   const today = active.reduce((n, g) => n + answersToday(data.logs, g.id), 0);
   return (
