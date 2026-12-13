@@ -35,7 +35,7 @@ import {
   rowToObject,
   SETTING_KEYS,
 } from "./schema";
-import { infoFor, isStandIn, standInChatTab } from "./group-info";
+import { infoFor, isStandIn, standInChatTab, withLiveSince } from "./group-info";
 
 /**
  * Data of the group assistant (spec §17). Its tabs live in its own Google
@@ -255,17 +255,32 @@ export async function importArchive(group: AsistenGroup, messages: HistoryMessag
 
 /** Add a group to AsistenInfoGrup with just its name; the pengurus fills in the rest in the Sheet. */
 export async function addGroupInfo(nama: string): Promise<GroupInfo> {
-  const info: GroupInfo = { nama, nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "" };
+  const info: GroupInfo = { nama, nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "", chat_sampai: "" };
   const b = await getBackend();
   await b.appendRows(ASISTEN_TABS.info, [objectToRow(ASISTEN_TABS.info, { ...info, nama_lain: "" })]);
   return info;
 }
 
+const setInfoChatTab = (nama: string, tab: string) => setInfoCell(nama, "tab_chat", tab);
+/** What the chat tab holds (shown to the assistant); see GroupInfo.chat_sampai. */
+export const setInfoChatSpan = (nama: string, text: string) => setInfoCell(nama, "chat_sampai", text);
+
+/**
+ * Write "live sejak …" in the group's AsistenInfoGrup row, once. The time is
+ * the first live message in the chat tab, so a row linked later is right too.
+ */
+export async function noteLiveSince(group: AsistenGroup, info: GroupInfo | undefined, at: string): Promise<void> {
+  if (!info || withLiveSince(info.chat_sampai, at) === null) return;
+  const first = (await readArchive(group)).find((m) => m.sumber === "wa")?.at ?? at;
+  const text = withLiveSince(info.chat_sampai, first);
+  if (text) await setInfoChatSpan(info.nama, text);
+}
+
 /** Only this cell is written: the rest of the row is the pengurus's own text. */
-async function setInfoChatTab(nama: string, tab: string): Promise<void> {
+async function setInfoCell(nama: string, column: "tab_chat" | "chat_sampai", value: string): Promise<void> {
   const { b, idx } = await findRow(ASISTEN_TABS.info, nama);
   if (idx < 0) throw new Error(`"${nama}" tidak ada di tab ${ASISTEN_TABS.info}.`);
-  await b.updateCells(ASISTEN_TABS.info, idx, [{ col: ASISTEN_COLUMNS[ASISTEN_TABS.info].indexOf("tab_chat"), value: tab }]);
+  await b.updateCells(ASISTEN_TABS.info, idx, [{ col: ASISTEN_COLUMNS[ASISTEN_TABS.info].indexOf(column), value }]);
 }
 
 // ---------- Long-term notes ----------

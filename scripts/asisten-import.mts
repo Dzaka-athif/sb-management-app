@@ -15,6 +15,10 @@
  * assistant doesn't have to be in the group. `--nama` with an unknown name adds
  * it to AsistenInfoGrup; an unknown file name is skipped.
  *
+ * `--sampai` says when the chats were exported; it goes in the group's
+ * `chat_sampai`, so the assistant knows what it can't have seen. Without it,
+ * the time of the last message in the file is used.
+ *
  * `--env` names a file with GOOGLE_SERVICE_ACCOUNT_JSON and ASISTEN_SHEET_ID;
  * kept apart from .env.local so `next dev` doesn't write to the real sheet.
  * Safe to run again: messages already there are skipped, and so is anything
@@ -26,10 +30,10 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import type { AsistenGroup, HistoryMessage } from "../src/lib/asisten/schema";
 
-const USAGE = 'Pakai: pnpm asisten:import --env .env.asisten [--nama "Nama grup" | --grup <id>@g.us] [--dry-run] <ekspor.txt|.zip> [file lain …]';
+const USAGE = 'Pakai: pnpm asisten:import --env .env.asisten [--nama "Nama grup" | --grup <id>@g.us] [--sampai "13 Des 2026 14.31 AEDT"] [--dry-run] <ekspor.txt|.zip> [file lain …]';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { env: { type: "string" }, grup: { type: "string" }, file: { type: "string" }, nama: { type: "string" }, "dry-run": { type: "boolean" } },
+  options: { env: { type: "string" }, grup: { type: "string" }, file: { type: "string" }, nama: { type: "string" }, sampai: { type: "string" }, "dry-run": { type: "boolean" } },
 });
 const dryRun = !!values["dry-run"];
 const files = [...(values.file ? [values.file] : []), ...positionals].map((f) => path.resolve(f.replace(/^~(?=\/)/, process.env.HOME ?? "~")));
@@ -49,6 +53,7 @@ if (values.env) {
 const { chatFileIn, parseWhatsAppExport } = await import("../src/lib/asisten/export-parse");
 const { sydneyDate } = await import("../src/lib/dates");
 const { env } = await import("../src/lib/env");
+const { stampInTimeZone } = await import("../src/lib/asisten/time");
 const store = await import("../src/lib/asisten/store");
 const info = await import("../src/lib/asisten/group-info");
 
@@ -73,7 +78,7 @@ async function target(file: string): Promise<{ group: AsistenGroup; note: string
   if (values.grup) {
     const known = groups.find((g) => g.id === values.grup);
     if (known) return { group: known, note: "" };
-    if (dryRun) return { group: { ...info.standIn({ nama: values.nama ?? "", nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "" }), id: values.grup }, note: "grup baru, akan ditambahkan (nonaktif)" };
+    if (dryRun) return { group: { ...info.standIn({ nama: values.nama ?? "", nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "", chat_sampai: "" }), id: values.grup }, note: "grup baru, akan ditambahkan (nonaktif)" };
     return { group: await store.registerGroup(values.grup, values.nama ?? ""), note: "grup baru, ditambahkan (nonaktif)" };
   }
   const name = values.nama?.trim() || info.groupNameFromExportFile(path.basename(file));
@@ -89,7 +94,7 @@ async function target(file: string): Promise<{ group: AsistenGroup; note: string
   }
   if (values.nama) {
     if (!dryRun) await store.addGroupInfo(name);
-    const blank = { nama: name, nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "" };
+    const blank = { nama: name, nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "", chat_sampai: "" };
     return { group: info.standIn(blank), note: `baru, ${dryRun ? "akan ditambahkan" : "ditambahkan"} ke tab AsistenInfoGrup` };
   }
   console.log(`  Dilewati: "${name}" belum ada di tab AsistenInfoGrup. Tulis nama itu di kolom nama_lain grupnya, lalu jalankan lagi.`);
@@ -122,6 +127,13 @@ async function importFile(file: string): Promise<boolean> {
   }
   const r = await store.importArchive(group, messages);
   console.log(`  Ditambahkan ${r.added} pesan ke tab "${group.tab_chat}"; ${r.skipped} dilewati${r.skipped ? ` (sudah ada${r.liveFrom ? `, atau sejak bot aktif ${sydneyDate(new Date(r.liveFrom))}` : ""})` : ""}.`);
+  const { infos } = await store.readAsisten({ withLogs: false });
+  const row = info.isStandIn(group.id) ? infos.find((i) => i.nama === group.nama) : info.infoFor(group, infos);
+  if (row) {
+    const until = values.sampai?.trim() || `${stampInTimeZone(messages.at(-1)!.at)} (pesan terakhir)`;
+    await store.setInfoChatSpan(row.nama, info.withImportedUntil(row.chat_sampai, until));
+    console.log(`  Dicatat di AsistenInfoGrup: chat sampai ${until}.`);
+  }
   return true;
 }
 

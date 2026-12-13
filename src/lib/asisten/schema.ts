@@ -29,7 +29,7 @@ export const ASISTEN_COLUMNS = {
   /** People who may use the assistant in a private chat (besides ADMIN_PHONES and the extra pengurus ids). */
   [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada"],
   /** What each WhatsApp group is for, written by hand; also groups the assistant isn't in (spec §17.7). */
-  [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat"],
+  [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat", "chat_sampai"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
 
 /** Who may give the assistant requests in a group. */
@@ -83,6 +83,13 @@ export interface GroupInfo {
   id_grup: string;
   /** Tab with an imported chat, until the group's own AsistenGrup row takes it over. */
   tab_chat: string;
+  /**
+   * What the chat tab holds, as text: until when the import is complete, then
+   * since when messages come in live, e.g. "13 Des 2026 14.31 AEDT; pesan
+   * langsung (live) sejak 20 Des 2026 09.00 AEDT". Set by imports and by the
+   * first live message (see `chatSpan`), editable by hand.
+   */
+  chat_sampai: string;
 }
 
 /** One message of a group's short-term memory. */
@@ -248,12 +255,14 @@ export function parseGroupInfo(row: Cell[]): GroupInfo | null {
   if (!nama) return null;
   return {
     nama,
-    nama_lain: list(o.nama_lain),
+    // Not split on commas: WhatsApp names have them ("KHOTBAH , MUADZIN & piket JUMATAN").
+    nama_lain: str(o.nama_lain).split(/[;\n]/).map((s) => s.trim()).filter(Boolean),
     ringkasan: str(o.ringkasan),
     anggota: str(o.anggota),
     pengumuman: str(o.pengumuman),
     id_grup: str(o.id_grup),
     tab_chat: str(o.tab_chat),
+    chat_sampai: str(o.chat_sampai),
   };
 }
 

@@ -627,10 +627,11 @@ Only one question waits at a time: when the assistant makes a draft it clears th
 **Why.** The pengurus work with many groups (piket, jamaah, pengajar, interstate, …). The assistant should know who an announcement is for before its number has joined the group, or even if it never does.
 
 **Tab `AsistenInfoGrup`**, one row per group, edited by hand in the assistant's Sheet:
-- `nama` (the key), `nama_lain` (comma-separated: the exact WhatsApp name, short forms)
+- `nama` (the key), `nama_lain` (separated by `;` or a new line, because WhatsApp names can have commas: the exact WhatsApp name, short forms)
 - `ringkasan`, `anggota`, `pengumuman` (what is usually announced there, when, in what style)
 - `id_grup`: the WhatsApp id. Optional: while it's empty, a group in `AsistenGrup` whose name equals `nama` or one of `nama_lain` is linked.
 - `tab_chat`: filled in by an import; don't edit.
+- `chat_sampai`: what the chat tab holds, as text: "13 Des 2026 14.31 AEDT; pesan langsung (live) sejak 20 Des 2026 09.00 AEDT". An import sets the first half from `--sampai`, else from the last message in the file. The first live message that is remembered adds the second half, once; later imports keep it. The assistant sees both and knows that messages in between may be missing. It isn't moved forward by every message, and a group switched off for a while leaves a gap it doesn't show.
 
 **Who sees it** (`group-info.ts`):
 - A pengurus's private chat gets every row with each request.
@@ -639,4 +640,4 @@ Only one question waits at a time: when the assistant makes a draft it clears th
 
 **Groups the assistant hasn't joined** ("stand-ins", pengurus only): `daftar_grup`, `baca_grup` and `cari_riwayat` work on an imported chat, and the answer says up to which date it goes. `kirim_pesan` refuses (the text is given in the answer, to copy), and so do notes and calendars, because they are stored by WhatsApp id.
 
-**Importing their chats.** `pnpm asisten:import --env .env.asisten "WhatsApp Chat - "*.zip` takes several files. Each goes to the group with exactly that name (`nama`, `nama_lain` or the name in `AsistenGrup`); an unknown name is skipped, because a chat in the wrong group is hard to undo. `--nama "…"` picks or adds the group for one file. The tab is called "Chat · <nama>". When the assistant joins and the group is linked before its first remembered message, it carries on in the same tab; if it already has its own tab, run the import again and the messages go there.
+**Importing their chats.** `pnpm asisten:import --env .env.asisten "WhatsApp Chat - "*.zip` takes several files. Each goes to the group with exactly that name (`nama`, `nama_lain` or the name in `AsistenGrup`; a "- with media" / "- without media" ending of the file name is ignored); an unknown name is skipped, because a chat in the wrong group is hard to undo. `--nama "…"` picks or adds the group for one file. The tab is called "Chat · <nama>". When the assistant joins and the group is linked before its first remembered message, it carries on in the same tab; if it already has its own tab, run the import again and the messages go there.

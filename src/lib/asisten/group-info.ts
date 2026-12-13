@@ -5,6 +5,7 @@
  */
 import { fold } from "./private-logic";
 import { type AsistenGroup, chatTabSafe, type GroupInfo } from "./schema";
+import { stampInTimeZone } from "./time";
 
 const STAND_IN = "info:";
 
@@ -43,12 +44,33 @@ export function standInChatTab(nama: string): string {
   return `Chat · ${chatTabSafe(nama)}`;
 }
 
+const LIVE = /(?:pesan langsung\s*)?\(?live\)? sejak .*$/i;
+
+/** The two halves of `chat_sampai`: the import's end, and "pesan langsung (live) sejak …". */
+export function chatSpan(text: string): { until: string; live: string } {
+  const live = LIVE.exec(text);
+  return { until: (live ? text.slice(0, live.index) : text).replace(/[;,\s]+$/, "").trim(), live: live?.[0].trim() ?? "" };
+}
+
+/** `chat_sampai` after an import: the live half stays. */
+export function withImportedUntil(text: string, until: string): string {
+  return [until.trim(), chatSpan(text).live].filter(Boolean).join("; ");
+}
+
+/** `chat_sampai` once live messages come in, or null when it already says since when. */
+export function withLiveSince(text: string, iso: string): string | null {
+  const { until, live } = chatSpan(text);
+  return live ? null : [until, `pesan langsung (live) sejak ${stampInTimeZone(iso)}`].filter(Boolean).join("; ");
+}
+
 /** One group's row as text for the prompt, without its name. */
 export function infoText(i: GroupInfo): string {
+  const { until, live } = chatSpan(i.chat_sampai);
   return [
     i.ringkasan,
     i.anggota ? `Anggota: ${i.anggota}` : "",
     i.pengumuman ? `Pengumuman: ${i.pengumuman}` : "",
+    until || live ? `Chat tersimpan: ${[until ? `impor lengkap sampai ${until}` : "", live].filter(Boolean).join("; ")}` : "",
     i.nama_lain.length ? `Disebut juga: ${i.nama_lain.join("; ")}` : "",
   ]
     .filter(Boolean)
@@ -75,7 +97,7 @@ export function groupsNamed(name: string, groups: AsistenGroup[], infos: GroupIn
 
 /** "WhatsApp Chat - Piket Jumatan.zip" / "WhatsApp Chat with Interstate.txt" / "Chat WhatsApp dengan …" → the group's name. */
 export function groupNameFromExportFile(filename: string): string {
-  const base = filename.normalize("NFC").replace(/\.(zip|txt)$/i, "").replace(/\s*\(\d+\)$/, "");
+  const base = filename.normalize("NFC").replace(/\.(zip|txt)$/i, "").replace(/\s*\(\d+\)$/, "").replace(/\s*-\s*with(?:out)? media$/i, "");
   const m = /^(?:whatsapp chat|chat whatsapp)\s*(?:-|with|dengan)\s*(.+)$/i.exec(base);
   return m ? m[1].trim() : "";
 }

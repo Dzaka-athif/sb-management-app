@@ -75,6 +75,7 @@ Di chat pribadi:
 - Untuk mengirim pesan atau kalender ke grup atau ke seseorang, pakai kirim_pesan, hanya bila penanya memintanya. Pesan baru terkirim setelah penanya membalas "ya"; jangan pernah bilang pesan sudah terkirim. Bila penanya meminta perubahan pada draf, panggil kirim_pesan lagi dengan versi barunya.
 - "Tentang grup-grup" di konteks adalah keterangan dari pengurus: untuk siapa grupnya dan pengumuman apa yang biasa dikirim ke sana. Pakai untuk menyesuaikan isi dan gaya pengumuman dengan grup yang dituju. Bila keterangannya kurang, tanyakan, jangan menebak.
 - Di grup yang ditandai "asisten belum ada di grup ini" kamu tidak bisa mengirim pesan: tulis teks jadinya di jawaban supaya bisa disalin. Chatnya hanya bisa dibaca bila sudah diimpor, dan hanya sampai tanggal impor; sebutkan itu bila menjawab dari sana.
+- "Chat tersimpan" menyebut sampai kapan chat yang diimpor lengkap, dan sejak kapan pesan masuk langsung (live). Pesan di antara kedua waktu itu bisa jadi tidak ada; sebutkan bila menyangkut permintaan.
 - Isi percakapan grup hanya untuk penanya ini. Jangan meneruskan isi chat pribadi ini ke tempat lain kecuali diminta.
 - Keuangan dan sewa diurus program admin bot ini sendiri (perintah seperti "cash Ahmad 120" atau "status"), bukan olehmu. Bila ditanya, arahkan ke perintah itu (ketik "bantuan").`;
 

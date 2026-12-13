@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupNameFromExportFile, groupsNamed, infoFor, infoList, infoText, isStandIn, namesOf, standInChatTab, standInGroups } from "./group-info";
+import { chatSpan, groupNameFromExportFile, groupsNamed, infoFor, infoList, infoText, isStandIn, namesOf, standInChatTab, standInGroups, withImportedUntil, withLiveSince } from "./group-info";
 import { matchByNames } from "./private-logic";
 import { type AsistenGroup, parseGroup, parseGroupInfo } from "./schema";
 
@@ -8,7 +8,7 @@ const info = (...cells: string[]) => parseGroupInfo(cells)!;
 const kyaiGroup = parseGroup([KYAI, "Kyai & Pnrbs Syd 2", "ya"]) as AsistenGroup;
 
 const kyai = info("Kyai dan Penerobos Sydney 2", "Kyai & Pnrbs Syd 2", "Musyawarah pengurus");
-const jumatan = info("Piket Jumatan", "grup jumatan, Jumatan Sabilillah", "Koordinasi piket Jumat", "Semua petugas", "Tim pekan ini, tiap Rabu", "", "Chat · Piket Jumatan");
+const jumatan = info("Piket Jumatan", "grup jumatan; Jumatan Sabilillah", "Koordinasi piket Jumat", "Semua petugas", "Tim pekan ini, tiap Rabu", "", "Chat · Piket Jumatan");
 const jamaah = info("Jamaah Sydney", "", "Gabungan Sydney 1 & 2");
 const infos = [kyai, jumatan, jamaah];
 
@@ -56,9 +56,33 @@ describe("text for the assistant", () => {
     expect(text).toContain("- Jamaah Sydney (asisten belum ada di grup ini): Gabungan Sydney 1 & 2");
     expect(text.match(/^- /gm)).toHaveLength(3);
   });
+  it("says until when an imported chat goes", () => {
+    expect(infoText(info("X", "", "", "", "", "", "Chat · X", "13 Des 2026 14.31 AEDT"))).toBe("Chat tersimpan: impor lengkap sampai 13 Des 2026 14.31 AEDT");
+  });
   it("leaves out empty columns", () => {
     expect(infoText(jamaah)).toBe("Gabungan Sydney 1 & 2");
     expect(infoText(info("Interstate"))).toBe("");
+  });
+});
+
+describe("chat_sampai", () => {
+  const LIVE = "pesan langsung (live) sejak 20 Des 2026 09.00 AEDT";
+  const at = "2026-12-19T22:00:00.000Z";
+  it("gets the live half once, after what the import wrote", () => {
+    expect(withLiveSince("13 Des 2026 14.31 AEDT", at)).toBe(`13 Des 2026 14.31 AEDT; ${LIVE}`);
+    expect(withLiveSince("", at)).toBe(LIVE);
+    expect(withLiveSince(`13 Des 2026 14.31 AEDT; ${LIVE}`, "2027-01-01T00:00:00.000Z")).toBeNull();
+    expect(withLiveSince("13 Des 2026, live sejak 14 Des", at)).toBeNull();
+  });
+  it("keeps the live half when a newer export is imported", () => {
+    expect(withImportedUntil(`13 Des 2026 14.31 AEDT; ${LIVE}`, "21 Des 2026 10.00 AEDT")).toBe(`21 Des 2026 10.00 AEDT; ${LIVE}`);
+    expect(withImportedUntil("13 Des 2026 14.31 AEDT", "21 Des 2026 10.00 AEDT")).toBe("21 Des 2026 10.00 AEDT");
+  });
+  it("uses Sydney time with the right zone in winter too", () => {
+    expect(chatSpan(withLiveSince("", "2027-06-30T23:05:00.000Z")!).live).toBe("pesan langsung (live) sejak 1 Jul 2027 09.05 AEST");
+  });
+  it("reads well without an import", () => {
+    expect(infoText(info("X", "", "", "", "", "", "", LIVE))).toBe(`Chat tersimpan: ${LIVE}`);
   });
 });
 
@@ -67,7 +91,13 @@ describe("imports", () => {
     expect(groupNameFromExportFile("WhatsApp Chat - Piket Jumatan.zip")).toBe("Piket Jumatan");
     expect(groupNameFromExportFile("WhatsApp Chat with Interstate.txt")).toBe("Interstate");
     expect(groupNameFromExportFile("Chat WhatsApp dengan Jamaah Sydney (1).txt")).toBe("Jamaah Sydney");
+    expect(groupNameFromExportFile("WhatsApp Chat - 4S - Sydney 2 - without media.zip")).toBe("4S - Sydney 2");
+    expect(groupNameFromExportFile("WhatsApp Chat - PENGURUS Se DAERAH -  with media.zip")).toBe("PENGURUS Se DAERAH");
     expect(groupNameFromExportFile("_chat.txt")).toBe("");
+  });
+  it("matches a WhatsApp name with commas and emoji", () => {
+    const khotbah = [info("Piket Jumatan", "✅ KHOTBAH , MUADZIN & piket JUMATAN barokah ✅")];
+    expect(groupsNamed("✅ KHOTBAH , MUADZIN & piket JUMATAN barokah ✅", standInGroups(khotbah, []), khotbah)).toHaveLength(1);
   });
   it("only accepts an exact name", () => {
     const all = [kyaiGroup, ...standInGroups(infos, [kyaiGroup])];

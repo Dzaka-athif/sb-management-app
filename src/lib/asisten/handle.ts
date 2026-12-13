@@ -9,7 +9,7 @@ import type { OutFile } from "./tools";
 import { type AsistenGroup, type AsistenNote, type AsistenSettings, type GroupInfo, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
 import { infoFor } from "./group-info";
 import { membersToRecord } from "./private-logic";
-import { addLog, answersToday, archiveMessages, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
+import { addLog, answersToday, archiveMessages, noteLiveSince, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
 import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
 import { downloadMedia } from "../whatsapp/client";
 
@@ -70,6 +70,7 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
   const keep = async (messages: HistoryMessage[]) => {
     if (group.riwayat <= 0) return;
     await Promise.all([pushHistory(grupId, messages, group.riwayat), archiveMessages(group, messages, "wa")]);
+    await noteLiveSince(group, infoFor(group, data.infos), incoming.at).catch((err) => console.error("[asisten] live note not written", grupId, err));
   };
 
   const ask = addressedTo({ text, mentions: m.mentions, quotedFrom: m.quotedFrom }, data.settings);
