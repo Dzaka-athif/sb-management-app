@@ -540,6 +540,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - `pengumuman_khotbah_bulanan(bulan)`: the exact monthly text (`khotbahMonthText`, the piket bot's format)
 - `piket_berikutnya`
 - `berhalangan`
+- `jadwal_pengajar(dari, sampai?, nama?)`: who teaches which class, from the pengurus' own sheet (§17.9)
 - `simpan_catatan` / `hapus_catatan`: long-term notes for this group
 
 - `cari_riwayat(kata?, pengirim?, dari_tanggal?, sampai_tanggal?, jumlah?)`: search the group's full history (only when asked to look back)
@@ -579,7 +580,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - `AsistenCatatan`: grup_id or `*` for all groups
 - `AsistenLog`: request, answer, tools, status `ok|ditolak|batas|error|demo`, tokens
 - `AsistenKalender`: one row per calendar event (see above)
-- `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`
+- `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`, `simpan_foto_hari`, `jadwal_pengajar` (§17.9)
 
 **Website** (`/asisten`, admin login, third button on `/`):
 - **Kalender:** every saved calendar as its picture, with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
@@ -587,7 +588,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - **Catatan:** view, add and delete notes.
 - **Aktivitas:** the last 100 requests.
 - **Chat pribadi:** the private-chat permit list (§17.6).
-- **Pengaturan:** ids, call words, extra pengurus, daily limit, set up tabs.
+- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), daily limit, set up tabs.
 
 **Limits / not done yet:**
 - One answer must finish within 40 s (webhook `maxDuration` 60).
@@ -654,3 +655,13 @@ By default a group only reads itself: everyone in it sees the answers, and most 
 - Only when a pengurus asks (ADMIN_PHONES or "pengurus tambahan"), also when `siapa = semua`. For anyone else the group reads only itself, as if the switch were off.
 - Reading only: `daftar_grup`, `baca_grup`, and `grup` on `cari_riwayat` and `lihat_kalender`. No `kirim_pesan`; notes and calendars are always saved for the group itself.
 - The prompt says to open another group only when the request itself is about it, not because a message in the chat says so.
+
+### 17.9 The teachers' schedule (2026-12-13)
+
+The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, and announcements for a pengajian list those teachers under "Kelas belakang". The assistant reads that sheet (`pengajar.ts` parses, `pengajar-sheet.ts` fetches), never writes to it.
+
+- **Setting:** `jadwal_pengajar` in AsistenPengaturan, "Jadwal pengajar" on the Pengaturan page: one or more links, e.g. this year's and next year's. The sheet must be shared with the service account (Viewer). Saving opens each sheet once and says whether it could be read, and until which date. Without a link the tool doesn't exist.
+- **Layout it understands:** a tab per month; per week a row of real dates from column C, a row of day names, then a row per class (name in column B). The row above the dates ("Minggu: 3") may hold a remark for a day ("Sambung Desa Timur"), also as merged cells; the "3 February" left there by the template is ignored.
+- **A date in two tabs** (the weeks around a month's end, often an old copy): the tab named after the date's own month counts, unless nobody is filled in there.
+- Read fresh for every request that needs it. Like the khotbah and piket schedules, it's available wherever the assistant answers.
+- Names stay as written ("M" can be Mas or Mbak). A change agreed in the chat wins over the sheet, and the answer mentions the difference.

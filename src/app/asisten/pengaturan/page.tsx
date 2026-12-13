@@ -4,6 +4,7 @@ import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { Card, FormCard, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
 import { mentionTokens } from "@/lib/asisten/address";
+import { serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -58,6 +59,14 @@ async function Settings() {
               hint={`Selain ADMIN_PHONES (${env.adminContacts.map((c) => c.name || c.phone).join(", ") || "belum diisi"}). Untuk pengurus yang di grup muncul sebagai LID. Pisahkan dengan koma.`}
             >
               <input name="pengirim_tambahan" defaultValue={s.pengirimTambahan.join(", ")} className={inputCls} />
+            </Field>
+            <Field
+              label="Jadwal pengajar"
+              optional
+              className="wrap-anywhere"
+              hint={`Link Google Sheet jadwal pengajar, untuk menjawab siapa yang mengajar dan mengisi "Kelas belakang" di pengumuman. Hanya dibaca. Bagikan sheetnya ke ${serviceAccountEmail() || "service account"} sebagai Viewer. Boleh lebih dari satu (mis. tahun ini dan tahun depan), pisahkan dengan koma.`}
+            >
+              <textarea name="jadwal_pengajar" rows={2} defaultValue={s.jadwalPengajar.join(",\n")} className={`${inputCls} break-all`} placeholder="https://docs.google.com/spreadsheets/d/…" />
             </Field>
             <Field label="Batas jawaban per grup per hari" hint="Pengaman biaya dan spam.">
               <input type="number" name="batas_harian" min={1} max={500} defaultValue={s.batasHarian} className={`${inputCls} max-w-40`} />

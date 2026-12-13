@@ -37,6 +37,8 @@ export interface AgentInput {
    * Set in a private chat (spec §17.6): `group` is then a stand-in for the
    * chat itself (id "pribadi:<digits>"), `history` the private conversation.
    */
+  /** Links of the teachers' schedule sheets, from the settings (spec §17.9). */
+  jadwalPengajar: string[];
   private?: PrivateAgentInput;
   /** Set when a pengurus asks in a group that may read the others (spec §17.8). */
   reads?: GroupReadContext;
@@ -84,7 +86,7 @@ Di chat pribadi:
 const HOW = `Cara bekerja:
 - Bacalah percakapan grup terbaru yang diberikan. Pesan-pesan sebelum permintaan sering berisi konteks yang dimaksud (mis. "buatkan pengumuman dari info di atas").
 - Percakapan yang diberikan hanya pesan-pesan terakhir. Seluruh riwayat grup tersimpan dan bisa dicari dengan cari_riwayat, tetapi pakai alat itu hanya bila penanya meminta melihat atau mencari pesan lama, atau jelas merujuk ke sesuatu yang tidak ada di percakapan terbaru. Sebutkan tanggal pesan yang kamu kutip.
-- Untuk data jadwal khotbah, piket dan berhalangan, selalu pakai alat yang tersedia. Jangan mengarang nama, tanggal atau angka. Bila datanya tidak ada, katakan begitu.
+- Untuk data jadwal khotbah, jadwal pengajar, piket dan berhalangan, selalu pakai alat yang tersedia. Jangan mengarang nama, tanggal atau angka. Bila datanya tidak ada, katakan begitu.
 - Untuk pengumuman bulanan jadwal khotbah, panggil pengumuman_khotbah_bulanan lalu tulis teksnya persis seperti hasil alat itu, tanpa diubah. Bila ada Jumat yang belum lengkap, tambahkan satu baris singkat di bawahnya untuk admin.
 - Untuk pengumuman lain, ikuti gaya pengumuman yang terlihat di percakapan atau catatan grup: dibuka "Assalamualaikum wr wb", isi yang jelas, ditutup dengan doa/terima kasih singkat.
 - Gambar di percakapan ditandai [gambar N]. Bila permintaan menyangkut gambar (mis. "dari kalender di atas"), buka dengan lihat_gambar. Gambar yang dikirim bersama permintaan sudah terlampir.
@@ -144,6 +146,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
     used,
     files: [],
     pictures: pictures(input.history),
+    jadwalPengajar: input.jadwalPengajar,
     ...(input.private ? { private: { ...input.private, draft: null } } : input.reads ? { reads: input.reads } : {}),
   };
   const tools = buildTools(ctx);

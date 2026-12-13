@@ -404,6 +404,7 @@ export async function saveSettings(s: AsistenSettings): Promise<void> {
     [SETTING_KEYS.pengirimTambahan, s.pengirimTambahan.join(", "), "Nomor/LID selain ADMIN_PHONES yang boleh memberi perintah di grup \"admin\"."],
     [SETTING_KEYS.batasHarian, String(s.batasHarian), "Jawaban paling banyak per grup per hari."],
     [SETTING_KEYS.simpanFotoHari, String(s.simpanFotoHari), "Foto grup disimpan sekian hari di Vercel Blob; teksnya tetap di tab Chat."],
+    [SETTING_KEYS.jadwalPengajar, s.jadwalPengajar.join(", "), "Link Google Sheet jadwal pengajar (dibaca saja)."],
   ];
   for (const [key, value, note] of values) {
     const idx = rows.findIndex((r) => String(r[0] ?? "").trim().toLowerCase() === key);

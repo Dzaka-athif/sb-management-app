@@ -17,6 +17,8 @@ import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./sch
 import { infoFor, infoText, isStandIn, namesOf } from "./group-info";
 import { searchArchive } from "./address";
 import { type Contact, type Draft, type DraftItem, listJoin, matchByName, matchByNames } from "./private-logic";
+import { MAX_HARI, parsePengajar, pengajarText, spreadsheetId } from "./pengajar";
+import { readPengajarSheet } from "./pengajar-sheet";
 import { sydneyDate } from "../dates";
 import { formatInTimeZone } from "./time";
 
@@ -44,6 +46,8 @@ export interface ToolContext {
   files: OutFile[];
   /** Pictures in the remembered chat; "[gambar N]" is pictures[N - 1]. */
   pictures: HistoryMessage[];
+  /** Links of the teachers' schedule sheets (spec §17.9). */
+  jadwalPengajar?: string[];
   /** Set in a private chat. */
   private?: PrivateToolContext;
   /** Set in a group that may read the others (spec §17.8): reading only, nothing is sent or saved elsewhere. */
@@ -227,6 +231,35 @@ export function buildTools(ctx: ToolContext) {
     },
   });
 
+  const pengajarIds = (ctx.jadwalPengajar ?? []).map(spreadsheetId).filter(Boolean);
+  let pengajar: Promise<ReturnType<typeof parsePengajar>> | null = null;
+  const readPengajar = () => (pengajar ??= Promise.all(pengajarIds.map(readPengajarSheet)).then((s) => parsePengajar(s.flatMap((x) => x.tabs))));
+
+  const jadwalPengajar = betaZodTool({
+    name: "jadwal_pengajar",
+    description: [
+      "Jadwal pengajar kelas (Generus GP dan A-D, Cabe Rawit A-D, Balita, English Class, Saringan, dan materi kelompok) per tanggal, langsung dari Google Sheet jadwal pengajar yang diisi pengurus. Pakai untuk pertanyaan siapa yang mengajar, dan setiap kali membuat pengumuman pengajian atau sambung yang punya bagian kelas (\"Kelas belakang\").",
+      "Untuk pengumuman: ikuti susunan pengumuman pengajian terakhir di grup. Bila tidak ada di percakapan terbaru, cari contohnya dengan cari_riwayat (kata \"kelas belakang\"). Kelas Generus, Cabe Rawit dan Balita yang belum diisi ditulis TBA; baris kelompok, Nasehat, Saringan dan English Class hanya disebut bila ada isinya.",
+      "Tulis nama seperti di jadwal. Singkatan \"M\" bisa berarti Mas atau Mbak, dan \"T\" Tante: jangan ditebak, biarkan seperti di jadwal kecuali percakapan atau catatan menyebut sapaannya. Isi yang bukan nama orang (mis. \"teks\") juga dibiarkan; tanyakan bila perlu.",
+      "Jadwal bisa berubah lewat chat: bila di percakapan ada penggantian pengajar yang lebih baru, pakai itu dan sebutkan bedanya dengan jadwal. Alat ini hanya membaca; perubahan jadwal dilakukan pengurus di sheetnya.",
+    ].join(" "),
+    inputSchema: z.object({
+      dari: z.string().describe(`Tanggal pertama, YYYY-MM-DD.`),
+      sampai: z.string().optional().describe(`Tanggal terakhir, YYYY-MM-DD, paling banyak ${MAX_HARI} hari. Kosong = hanya tanggal pertama.`),
+      nama: z.string().max(60).optional().describe("Hanya kelas yang diajar orang ini, mis. \"Yunus\"."),
+    }),
+    run: async ({ dari, sampai, nama }) => {
+      mark("jadwal_pengajar");
+      try {
+        return pengajarText(await readPengajar(), dari, sampai || dari, nama);
+      } catch (err) {
+        pengajar = null;
+        console.error("Jadwal pengajar tidak terbaca", err);
+        return "Sheet jadwal pengajar sedang tidak bisa dibuka. Katakan begitu dan jangan mengarang nama; pengurus bisa memeriksa linknya di halaman Pengaturan asisten.";
+      }
+    },
+  });
+
   const simpanCatatan = betaZodTool({
     name: "simpan_catatan",
     description: inPrivate(
@@ -387,7 +420,7 @@ export function buildTools(ctx: ToolContext) {
   });
 
   const common = [jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
-  return [...common, ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv)] : [])];
+  return [...common, ...(pengajarIds.length ? [jadwalPengajar] : []), ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv)] : [])];
 
   // ---------- Other groups: in a private chat (spec §17.6), or a group that may read them all (§17.8) ----------
 

@@ -85,6 +85,7 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
   try {
     const result = await runAgent({
       group: chat,
+      jadwalPengajar: data.settings.jadwalPengajar,
       history,
       notes: data.notes.filter((n) => n.grup_id === chatId || n.grup_id === "*"),
       senderName: name,

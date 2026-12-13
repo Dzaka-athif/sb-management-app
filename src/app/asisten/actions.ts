@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
 import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
+import { parsePengajar, spreadsheetId } from "@/lib/asisten/pengajar";
+import { readPengajarSheet, serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
 import { editUser } from "@/lib/asisten/private-logic";
 import { DEFAULT_RIWAYAT, MAX_RIWAYAT, findUser, idDigits, userKey } from "@/lib/asisten/schema";
 import {
@@ -23,6 +25,7 @@ import {
 import { requireAdmin } from "@/lib/auth";
 import { getBotSession, setBotSession } from "@/lib/db/store";
 import { infoFor } from "@/lib/asisten/group-info";
+import { tanggalPanjang } from "@/lib/piket/messages";
 import { currentGateway } from "@/lib/gateway";
 import { createDemoGateway } from "@/lib/gateway/demo";
 import { REFRESH_WAIT_MINUTES, type RefreshGuard, registerWithGateway } from "@/lib/gateway/register-group";
@@ -150,20 +153,36 @@ export async function deleteNoteAction(_prev: ActionState, fd: FormData): Promis
   return run(async () => ((await deleteNote(field(fd, "id"))) ? done("Catatan dihapus.") : fail("Catatan tidak ditemukan.")));
 }
 
+/** Open the schedule once on saving, so a sheet that isn't shared shows up here and not in a group. */
+async function checkPengajar(link: string, i: number, all: string[]): Promise<string> {
+  try {
+    const { judul, tabs } = await readPengajarSheet(spreadsheetId(link));
+    const days = [...parsePengajar(tabs).keys()].sort();
+    if (!days.length) return `Jadwal pengajar "${judul}" terbuka, tetapi susunannya tidak dikenali: tidak ada baris tanggal.`;
+    return `Jadwal pengajar "${judul}" terbaca, sampai ${tanggalPanjang(days[days.length - 1])}.`;
+  } catch (err) {
+    console.error("Jadwal pengajar tidak terbaca", err);
+    return `Jadwal pengajar${all.length > 1 ? ` (link ke-${i + 1})` : ""} belum bisa dibuka. Bagikan sheetnya ke ${serviceAccountEmail() || "service account"} sebagai Viewer, lalu simpan lagi.`;
+  }
+}
+
 export async function saveSettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const batas = Number(field(fd, "batas_harian"));
     if (!Number.isFinite(batas) || batas < 1 || batas > 500) return fail("Batas harian harus 1 sampai 500.");
     const foto = Number(field(fd, "simpan_foto_hari"));
     if (!Number.isFinite(foto) || foto < 1 || foto > 3650) return fail("Simpan foto harus 1 sampai 3650 hari.");
+    const jadwalPengajar = list(field(fd, "jadwal_pengajar"));
+    if (jadwalPengajar.some((l) => !spreadsheetId(l))) return fail("Link jadwal pengajar tidak dikenali. Salin link Google Sheet-nya dari browser.");
     await saveSettings({
       identitas: list(field(fd, "identitas")).map(idDigits).filter(Boolean),
       kataPanggil: list(field(fd, "kata_panggil")).map((w) => w.toLowerCase().replace(/^@/, "")),
       pengirimTambahan: list(field(fd, "pengirim_tambahan")).map(idDigits).filter(Boolean),
       batasHarian: Math.round(batas),
       simpanFotoHari: Math.round(foto),
+      jadwalPengajar,
     });
-    return done("Pengaturan disimpan.");
+    return done(["Pengaturan disimpan.", ...(await Promise.all(jadwalPengajar.map(checkPengajar)))].join("\n"));
   });
 }
 

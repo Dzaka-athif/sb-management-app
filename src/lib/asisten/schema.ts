@@ -149,6 +149,8 @@ export interface AsistenSettings {
   batasHarian: number;
   /** Photos from groups are kept this many days in Blob storage (the text stays in the chat tab). */
   simpanFotoHari: number;
+  /** Links of the teachers' schedule sheets (spec §17.9), e.g. this year's and next year's. */
+  jadwalPengajar: string[];
 }
 
 export const DEFAULT_SETTINGS: AsistenSettings = {
@@ -157,6 +159,7 @@ export const DEFAULT_SETTINGS: AsistenSettings = {
   pengirimTambahan: [],
   batasHarian: 40,
   simpanFotoHari: 180,
+  jadwalPengajar: [],
 };
 
 /** Recent messages the assistant reads with every request; older ones only through cari_riwayat. */
@@ -366,6 +369,7 @@ export const SETTING_KEYS = {
   pengirimTambahan: "pengirim_tambahan",
   batasHarian: "batas_harian",
   simpanFotoHari: "simpan_foto_hari",
+  jadwalPengajar: "jadwal_pengajar",
 } as const;
 
 export function parseSettings(rows: Cell[][]): AsistenSettings {
@@ -381,6 +385,7 @@ export function parseSettings(rows: Cell[][]): AsistenSettings {
     pengirimTambahan: has(SETTING_KEYS.pengirimTambahan) ? list(kv.get(SETTING_KEYS.pengirimTambahan)).map(idDigits).filter(Boolean) : DEFAULT_SETTINGS.pengirimTambahan,
     batasHarian: Math.max(1, Math.round(num(kv.get(SETTING_KEYS.batasHarian), DEFAULT_SETTINGS.batasHarian))),
     simpanFotoHari: Math.max(1, Math.round(num(kv.get(SETTING_KEYS.simpanFotoHari), DEFAULT_SETTINGS.simpanFotoHari))),
+    jadwalPengajar: has(SETTING_KEYS.jadwalPengajar) ? list(kv.get(SETTING_KEYS.jadwalPengajar)) : DEFAULT_SETTINGS.jadwalPengajar,
   };
 }
 

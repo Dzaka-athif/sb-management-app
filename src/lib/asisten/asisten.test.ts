@@ -88,7 +88,7 @@ describe("schema", () => {
       ["identitas_bot", "0400 000 000, 123456789012345@lid"],
       ["batas_harian", "10"],
     ]);
-    expect(s).toEqual({ identitas: ["61400000000", "123456789012345"], kataPanggil: ["asisten"], pengirimTambahan: [], batasHarian: 10, simpanFotoHari: 180 });
+    expect(s).toEqual({ identitas: ["61400000000", "123456789012345"], kataPanggil: ["asisten"], pengirimTambahan: [], batasHarian: 10, simpanFotoHari: 180, jadwalPengajar: [] });
   });
 });
 

@@ -166,6 +166,7 @@ async function answer(
       group,
       info: a.info,
       reads: a.reads,
+      jadwalPengajar: a.settings.jadwalPengajar,
       history: a.history,
       notes: a.notes.filter((n) => n.grup_id === group.id || n.grup_id === "*"),
       senderName: a.senderName,
