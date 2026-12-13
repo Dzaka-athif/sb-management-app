@@ -7,6 +7,7 @@ import { transcript } from "./address";
 import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./schema";
 import { infoList, infoText } from "./group-info";
 import { pictures } from "./address";
+import { TooLongError } from "./long-answer";
 import { imageBlock, type LoadedImage } from "./media";
 import { buildTools, type GroupReadContext, monthAfter, type OutFile, type PrivateToolContext, type ToolContext } from "./tools";
 import { type Draft, draftPreview } from "./private-logic";
@@ -17,8 +18,11 @@ import { type Draft, draftPreview } from "./private-logic";
  */
 
 const MODEL = "claude-opus-5-5";
-/** The webhook function may run 60 s in all: the whole answer, every tool round included, gets 40 s, leaving room for the Sheet writes and the send. */
-const DEADLINE_MS = 40_000;
+/**
+ * The webhook functions may run 300 s (their `maxDuration`): the whole answer, every tool round included, gets
+ * 200 s, leaving room for the Sheet writes and the send. Searching a year of chat takes a minute or more.
+ */
+const DEADLINE_MS = 200_000;
 
 export interface AgentInput {
   group: AsistenGroup;
@@ -152,6 +156,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   const tools = buildTools(ctx);
   const image = input.image ?? null;
 
+  const signal = AbortSignal.timeout(DEADLINE_MS);
   const runner = client.beta.messages.toolRunner(
     {
       model: MODEL,
@@ -170,18 +175,22 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
           ],
         },
       ],
-      max_iterations: 6,
+      max_iterations: 10,
     },
-    { signal: AbortSignal.timeout(DEADLINE_MS) },
+    { signal },
   );
 
   let inputTokens = 0;
   let outputTokens = 0;
   let final: Anthropic.Beta.BetaMessage | null = null;
-  for await (const message of runner) {
-    inputTokens += message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
-    outputTokens += message.usage.output_tokens;
-    final = message;
+  try {
+    for await (const message of runner) {
+      inputTokens += message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
+      outputTokens += message.usage.output_tokens;
+      final = message;
+    }
+  } catch (err) {
+    throw signal.aborted ? new TooLongError() : err;
   }
 
   let text = "";

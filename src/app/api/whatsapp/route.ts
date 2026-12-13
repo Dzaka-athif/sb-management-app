@@ -6,8 +6,8 @@ import { alertFailedSend, describeIncoming, handleIncoming, type IncomingMessage
 import { verifySignature } from "@/lib/whatsapp/signature";
 import { rememberBusinessAccountId } from "@/lib/whatsapp/templates";
 
-/** Screenshot → AI → Sheet work runs after the response; allow time for it. */
-export const maxDuration = 60;
+/** Screenshot → AI → Sheet work, and the assistant's answers (up to 200 s), run after the response; allow time for it. */
+export const maxDuration = 300;
 
 /** Meta webhook verification handshake. */
 export async function GET(request: Request) {

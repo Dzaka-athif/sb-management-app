@@ -8,6 +8,7 @@ import { type LoadedImage, loadImage } from "./media";
 import type { GroupReadContext, OutFile } from "./tools";
 import { type AsistenGroup, type AsistenNote, type AsistenSettings, type GroupInfo, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
 import { infoFor, otherGroups } from "./group-info";
+import { failureText, withNotice } from "./long-answer";
 import { membersToRecord } from "./private-logic";
 import { addLog, answersToday, archiveMessages, noteLiveSince, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
 import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
@@ -34,7 +35,6 @@ export type GroupOutcome = "registered" | "inactive" | "duplicate" | "remembered
 
 const REFUSED = "Maaf, di grup ini asisten hanya menerima permintaan dari pengurus.";
 const LIMIT = "Maaf, batas jawaban asisten untuk grup ini hari ini sudah tercapai. Insya Alloh besok bisa lagi.";
-const FAILED = "Maaf, asisten sedang ada gangguan. Coba ulangi sebentar lagi.";
 
 export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): Promise<GroupResult> {
   const grupId = m.groupId;
@@ -162,7 +162,8 @@ async function answer(
   const { group } = a;
   const dari = `${a.senderName}${a.incoming.from && a.incoming.from !== "simulasi" ? ` (${a.incoming.from})` : ""}`;
   try {
-    const result = await runAgent({
+    const image = a.image ?? (a.imageUrl ? await loadImage(a.imageUrl) : null);
+    const result = await withNotice((text) => gateway.sendText(group.id, text), () => runAgent({
       group,
       info: a.info,
       reads: a.reads,
@@ -173,8 +174,8 @@ async function answer(
       senderId: a.incoming.from,
       request: a.request,
       today: todaySydney(),
-      image: a.image ?? (a.imageUrl ? await loadImage(a.imageUrl) : null),
-    });
+      image,
+    }));
     await sendReply(gateway, group.id, result.text, result.files);
     const labels = result.files.map((f) => f.label);
     const remembered = [result.text, ...labels.map((l) => `[${l}]`)].filter(Boolean).join("\n");
@@ -195,9 +196,10 @@ async function answer(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[asisten] answer failed", group.id, err);
-    await gateway.sendText(group.id, FAILED).catch(() => {});
+    const reply = failureText(err);
+    await gateway.sendText(group.id, reply).catch(() => {});
     await addLog({ grup_id: group.id, dari, permintaan: a.request, jawaban: message, alat: "", status: "error", token_masuk: 0, token_keluar: 0 }).catch(() => {});
-    return { outcome: "error", reply: FAILED };
+    return { outcome: "error", reply };
   }
 }
 

@@ -6,8 +6,8 @@ import { createDemoGateway } from "@/lib/gateway/demo";
 import { parseFonnteWebhook, type FonnteWebhookBody } from "@/lib/gateway/fonnte-parse";
 import { processGatewayIncoming } from "@/lib/gateway/inbound";
 
-/** Screenshot → AI → Sheet work runs after the response; allow time for it. */
-export const maxDuration = 60;
+/** Screenshot → AI → Sheet work, and the assistant's answers (up to 200 s), run after the response; allow time for it. */
+export const maxDuration = 300;
 
 /**
  * Fonnte webhook (spec §16), the backup provider. Set it in Fonnte → device →

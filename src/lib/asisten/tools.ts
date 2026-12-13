@@ -91,7 +91,7 @@ const DATE = z
   .describe("Tanggal YYYY-MM-DD.");
 
 /** Characters of found messages handed back at once (the rest are summarised by count). */
-const SEARCH_MAX_CHARS = 24_000;
+const SEARCH_MAX_CHARS = 45_000;
 
 const MONTH = z
   .string()
@@ -103,6 +103,14 @@ const GRUP = z.string().min(1).max(100).describe("Nama grup (lihat daftar_grup).
 export function buildTools(ctx: ToolContext) {
   let piket: Promise<PiketData> | null = null;
   const data = () => (piket ??= readPiket());
+  // A group's whole chat can be 10,000 rows (2 to 3 s): read it once per answer, however many searches there are.
+  const archives = new Map<string, ReturnType<typeof readArchive>>();
+  const archive = (g: AsistenGroup) => {
+    const read = archives.get(g.id) ?? readArchive(g);
+    archives.set(g.id, read);
+    read.catch(() => archives.delete(g.id));
+    return read;
+  };
   const mark = (name: string) => {
     if (!ctx.used.includes(name)) ctx.used.push(name);
   };
@@ -384,6 +392,7 @@ export function buildTools(ctx: ToolContext) {
       "Pakai HANYA bila penanya meminta melihat, mencari atau mengecek pesan lama (mis. \"cek chat bulan lalu\", \"dulu siapa yang bilang …\"), atau jelas merujuk ke sesuatu yang tidak ada di percakapan terbaru.",
       "Isi kata dan/atau rentang tanggal. Hasilnya pesan yang cocok (paling baru di akhir); gambar di hasil diberi nomor dan bisa dibuka dengan lihat_gambar.",
       "Bila tidak ketemu, coba kata lain yang mirip sebelum menyerah.",
+      "Untuk rentang panjang (berbulan-bulan), cari dengan kata yang khas dan jumlah 150, dan lakukan beberapa pencarian sekaligus.",
     ].join(" "),
     inputSchema: readShape({
       kata: z.string().max(100).optional().describe("Kata yang dicari; semua kata harus ada. Kosongkan untuk membaca semua pesan di rentang tanggal."),
@@ -398,7 +407,7 @@ export function buildTools(ctx: ToolContext) {
       const sc = scope(args, { standIns: true });
       if (typeof sc === "string") return sc;
       if (!sc.group) return "Riwayat grup tidak tersedia di sini.";
-      const all = await readArchive(sc.group);
+      const all = await archive(sc.group);
       if (!all.length) return `Riwayat lengkap ${sc.label} masih kosong (belum ada pesan tersimpan atau diimpor).`;
       const dayOf = (iso: string) => sydneyDate(new Date(iso));
       const { total, found } = searchArchive(all, { kata, pengirim, dari: dari_tanggal, sampai: sampai_tanggal, jumlah: jumlah ?? 60 }, dayOf);
@@ -455,7 +464,7 @@ export function buildTools(ctx: ToolContext) {
         if (typeof g === "string") return g;
         if (isStandIn(g.id)) {
           const about = p.infos.find((i) => i.nama === g.nama);
-          const old = await readArchive(g);
+          const old = await archive(g);
           const last = old.at(-1);
           return [
             `Grup ${g.nama} (asisten belum ada di grup ini).`,

@@ -7,8 +7,8 @@ import { updateWaDelivery, updateWaDeliveryForBroadcast } from "@/lib/db/store";
 import { alertFailedSend } from "@/lib/whatsapp/handler";
 import { parseKirimiWebhook, verifyKirimiSignature, type KirimiWebhookBody } from "@/lib/gateway/kirimi-parse";
 
-/** Screenshot → AI → Sheet work runs after the response; allow time for it. */
-export const maxDuration = 60;
+/** Screenshot → AI → Sheet work, and the assistant's answers (up to 200 s), run after the response; allow time for it. */
+export const maxDuration = 300;
 
 /**
  * Kirimi webhook (spec §16). Add it on dash.kirimi.id → Akun WhatsApp → Detail

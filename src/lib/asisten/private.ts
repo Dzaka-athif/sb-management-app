@@ -10,6 +10,7 @@ import { sendReply } from "./handle";
 import type { LoadedImage } from "./media";
 import { type Contact, DRAFT_TTL_MINUTES, type Draft, type DraftItem, draftPreview, type PrivateAccess, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
 import { infoFor, standInGroups } from "./group-info";
+import { failureText, withNotice } from "./long-answer";
 import { type AsistenGroup, type HistoryMessage, idDigits, privateChatId } from "./schema";
 import { addLog, answersToday, archiveMessages, pushHistory, readAsisten, readCalendar } from "./store";
 import type { OutFile } from "./tools";
@@ -26,7 +27,6 @@ import type { OutFile } from "./tools";
 const PRIVATE_RIWAYAT = 40;
 
 const LIMIT = "Maaf, batas jawaban asisten untuk hari ini sudah tercapai. Insya Alloh besok bisa lagi.";
-const FAILED = "Maaf, asisten sedang ada gangguan. Coba ulangi sebentar lagi.";
 
 const draftKey = (from: string) => `${idDigits(from)}#asisten-draf`;
 
@@ -83,7 +83,8 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
   const peran = access.pengurus ? "pengurus" : `anggota grup ${groups.map((g) => g.nama || g.id).join(", ") || "-"}`;
 
   try {
-    const result = await runAgent({
+    const known = access.pengurus ? await contacts(data.users) : [];
+    const result = await withNotice((text) => sendText(req.from, text), () => runAgent({
       group: chat,
       jadwalPengajar: data.settings.jadwalPengajar,
       history,
@@ -101,10 +102,10 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
         infos: access.pengurus ? data.infos : data.infos.filter((i) => groups.some((g) => infoFor(g, data.infos) === i)),
         history: data.history,
         allNotes: data.notes,
-        contacts: access.pengurus ? await contacts(data.users) : [],
+        contacts: known,
         pendingDraft: pending,
       },
-    });
+    }));
     if (result.text || result.files.length) await replyPrivately(req.from, result.text, result.files);
     const draft = result.draft ?? null;
     if (draft) {
@@ -121,7 +122,7 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
     ]);
   } catch (err) {
     console.error("[asisten] private answer failed", chatId, err);
-    await sendText(req.from, FAILED).catch(() => {});
+    await sendText(req.from, failureText(err)).catch(() => {});
     await addLog({ grup_id: chatId, dari: name, permintaan: req.text, jawaban: err instanceof Error ? err.message : String(err), alat: "", status: "error", token_masuk: 0, token_keluar: 0 }).catch(() => {});
   }
 }

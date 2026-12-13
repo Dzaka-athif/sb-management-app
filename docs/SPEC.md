@@ -591,7 +591,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), daily limit, set up tabs.
 
 **Limits / not done yet:**
-- One answer must finish within 40 s (webhook `maxDuration` 60).
+- One answer must finish within 200 s (webhook `maxDuration` 300, the most Vercel Hobby allows with fluid compute). After 35 s the chat gets one "masih saya cari" message; an answer that runs out of time asks to narrow the question instead of repeating it (`long-answer.ts`).
 - Photos are only looked at when they come with a request (or just before it); otherwise they are remembered as "[lampiran]".
 - The bot doesn't see its own replies' message ids, so "reply to the bot" only works if Kirimi passes the quoted sender.
 - Next tools to add: draft/approve piket announcements from the group, mark someone berhalangan.
