@@ -4,8 +4,8 @@ import { applyOldDebtPayments } from "./history";
 import { HOUSES, type HistoryState, type HistoryWeek, type Frequency, type House, type PaymentMethod, type PaymentPurpose, type Renter, type Room, type Snapshot } from "./types";
 
 /**
- * Public view models. These are passed to Client Components and rendered on
- * public pages, so they must NEVER contain phone numbers or receipt links.
+ * View models for the overview. They are passed to Client Components, so they
+ * must NEVER contain phone numbers or receipt links.
  */
 export interface PublicRenterRow {
   id: string;
@@ -61,7 +61,7 @@ function recentWeeks(r: Renter, s: StatusResult, snap: Snapshot, history: Histor
   return weeks.filter((w) => w.start <= mondayOf(today)).slice(-RECENT_WEEKS);
 }
 
-/** One approved payment, as listed under "Terkumpul bulan ini" on the public overview. */
+/** One approved payment, as listed under "Terkumpul bulan ini" on the overview. */
 export interface PublicPaymentRow {
   id: string;
   penyewaId: string;
@@ -72,6 +72,9 @@ export interface PublicPaymentRow {
   metode: PaymentMethod;
   untuk: PaymentPurpose;
 }
+
+/** A row plus the renter page it opens. The page adds it, as making the private link needs the server's secret. */
+export type Linked<T> = T & { href: string };
 
 export interface HouseSummary {
   key: House | "Semua";

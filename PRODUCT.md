@@ -10,7 +10,7 @@ web
 
 - **Renters** of Rumah Sabilillah's rooms in Sydney (houses SB3 and SB7): mostly Indonesian, many older, almost always on a phone. They open their own status page from a link in a WhatsApp message (reminder or receipt) to see whether they are paid up, what is due next and their payment history. Some read English instead of Indonesian.
 - **Pengurus (admins)**: one or two committee members (currently Athif) who record payments, check transfer proofs, manage renters and rooms, and watch reminders and the WhatsApp log. They work on phone and laptop equally.
-- **Ringkasan (overview) readers**: pengurus and renters look at the public overview of all renters' status.
+- **Ringkasan (overview) readers**: pengurus, signed in. Renters see only their own page (since 2026-12-14).
 
 ## Product Purpose
 
@@ -22,7 +22,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 
 ## Operating Context
 
-- Renters arrive from WhatsApp links (reminders, receipts, status replies), on small phones, often without logging in. The public pages are reachable by link without a password.
+- Renters arrive from WhatsApp links (reminders, receipts, status replies), on small phones, often without logging in. A renter's own page opens from their private link without a password; everything with other people's names needs the admin login.
 - Admins move between WhatsApp (approval cards, alerts) and the admin area; the Google Sheet is the database and is still opened directly sometimes.
 - Rent is per person per week (e.g. $60, $80, $100), billed weekly, fortnightly or monthly; weeks run Monday to Sunday. A week can be paid, partly paid, unpaid, waived (keringanan), or not charged because the renter was away.
 - Old debt (tunggakan lama) is tracked separately from current rent and paid in instalments (cicilan); moved-out renters can still owe it.
@@ -33,7 +33,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 
 - Next.js App Router on Vercel; Google Sheets as the database; WhatsApp Cloud API; Claude reads transfer screenshots.
 - Interface language is Bahasa Indonesia; renter messages can be English per renter. Money in AUD ($).
-- Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: public overview `/sb-management`, public renter page `/sb-management/penyewa/[id]`, admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Piket & Pengumuman (admin only) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). `/login`.
+- Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: overview `/sb-management` (admin login), a renter's own page `/sb-management/penyewa/<code>` (private link, no login), admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Piket & Pengumuman (admin only) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). `/login`.
 - Terms in use: Penyewa (renter), Kamar (room), Lunas (paid), Belum dibayar (unpaid), Sebagian (partial), Terlambat (late), Tunggakan (arrears), Tunggakan lama (old debt), Cicilan (instalment), Kuitansi (receipt), Pengingat (reminder), Pengurus (committee), Keluar (moved out).
 
 ## Brand Commitments

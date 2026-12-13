@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifyToken } from "./lib/auth-token";
 
 /**
- * Optimistic redirect for admin pages (Rumah Sabilillah admin, the whole piket section and the assistant). Real authorization happens again in
+ * Optimistic redirect for admin pages (the Rumah Sabilillah overview and admin, the whole piket section and the assistant).
+ * A renter's own page (/sb-management/penyewa/<code>) stays open: its link is the key. Real authorization happens again in
  * every admin page and Server Action via `requireAdmin()`.
  */
 export async function proxy(request: NextRequest) {
@@ -18,5 +19,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/sb-management/admin/:path*", "/announcements/:path*", "/announcements", "/asisten/:path*", "/asisten"],
+  matcher: ["/sb-management", "/sb-management/admin/:path*", "/announcements/:path*", "/announcements", "/asisten/:path*", "/asisten"],
 };

@@ -116,7 +116,7 @@ export interface TemplateFallback {
   name: string;
   lang: "id" | "en";
   params: string[];
-  /** Value for the template's link button, e.g. the renter id in .../penyewa/{{1}}. */
+  /** Value for the template's link button, e.g. the renter's link code in .../penyewa/{{1}}. */
   urlParam?: string;
   /** Payloads for the template's quick-reply buttons, in button order (come back as `button.payload`). */
   quickReplies?: string[];

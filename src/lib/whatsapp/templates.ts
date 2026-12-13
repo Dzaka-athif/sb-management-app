@@ -139,6 +139,9 @@ const BODY_EDITS: Partial<Record<string, (text: string) => string>> = {
   kuitansi_pembayaran: (t) => t.replace("Alhamdulillah, pembayaran sebesar", "Pembayaran sebesar").replace("Alhamdulillah, your payment", "Your payment"),
 };
 
+/** A made-up link code, for the example Meta asks for. */
+const EXAMPLE_CODE = "3f9a1c7e5b2d8046af13c9e7";
+
 function linkButton(name: string, language: string) {
   const link = name in TEMPLATE_LINKS ? TEMPLATE_LINKS[name as TemplateName] : null;
   const text = link?.text[language as Lang] ?? link?.text.id;
@@ -151,7 +154,7 @@ function linkButton(name: string, language: string) {
         type: "URL",
         text,
         url: `${base}${link.path}`,
-        ...(link.path.includes("{{1}}") ? { example: [`${base}${link.path.replace("{{1}}", "P-MWCOGPP55ZI")}`] } : {}),
+        ...(link.path.includes("{{1}}") ? { example: [`${base}${link.path.replace("{{1}}", EXAMPLE_CODE)}`] } : {}),
       },
     ],
   };
@@ -195,7 +198,7 @@ export async function syncTemplateTexts(): Promise<{ name: string; language: str
               ...c,
               buttons: (c.buttons ?? []).map((b) =>
                 b.type === "URL"
-                  ? { type: "URL", text: b.text, url, ...(url.includes("{{1}}") ? { example: [url.replace("{{1}}", "P-MWCOGPP55ZI")] } : {}) }
+                  ? { type: "URL", text: b.text, url, ...(url.includes("{{1}}") ? { example: [url.replace("{{1}}", EXAMPLE_CODE)] } : {}) }
                   : b,
               ),
             }

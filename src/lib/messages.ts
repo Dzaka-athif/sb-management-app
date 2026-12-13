@@ -402,7 +402,7 @@ export const TEMPLATE_TEXT: Record<TemplateName, Partial<Record<Lang, string>>> 
   },
 };
 
-/** Each template's link button. `path` is under PUBLIC_BASE_URL; "{{1}}" is the renter id. */
+/** Each template's link button. `path` is under PUBLIC_BASE_URL; "{{1}}" is the renter's private link code (renter-link.ts). */
 export const TEMPLATE_LINKS: Record<TemplateName, { text: Partial<Record<Lang, string>>; path: string }> = {
   pengingat_sewa: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/sb-management/penyewa/{{1}}" },
   kuitansi_pembayaran: { text: { id: "Lihat status sewa", en: "View rent status" }, path: "/sb-management/penyewa/{{1}}" },

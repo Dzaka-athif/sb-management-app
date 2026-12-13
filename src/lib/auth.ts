@@ -5,11 +5,9 @@ import { connection } from "next/server";
 import { createToken, SESSION_COOKIE, SESSION_DAYS, verifyToken } from "./auth-token";
 import { env } from "./env";
 
-/** Secret used to sign sessions. Falls back to a dev-only value in demo mode. */
+/** Secret used to sign sessions. */
 export function sessionSecret(): string {
-  if (env.sessionSecret) return env.sessionSecret;
-  if (process.env.NODE_ENV !== "production") return "dev-only-session-secret";
-  return "";
+  return env.sessionSecret;
 }
 
 /** Admin password; in local demo mode without ADMIN_PASSWORD it is "admin". */

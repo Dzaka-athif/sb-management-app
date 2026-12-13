@@ -42,7 +42,7 @@ v1 delivers:
    - lets the admin record cash payments with a short command and sends the renter a receipt;
    - sends polite, automatic reminders when a renter is late — so the reminder comes from "the system", not from a younger person.
 2. **Google Sheets as the database**, including an auto-generated weekly grid the admin already knows.
-3. **A website** (Bahasa Indonesia) showing every renter's status publicly, plus an admin area.
+3. **A website** (Bahasa Indonesia) where each renter sees their own status from a private link, plus an admin area with everyone's.
 
 ### Language
 All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is in English for development.)
@@ -52,7 +52,7 @@ All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is i
 - Online payment (card, PayID integration) — renters still transfer or pay cash
 - Bond / deposit, utilities, one-off charges
 - Rate history (see §4.6)
-- Multiple admins / roles (single admin; management only views the public site)
+- Multiple admins / roles (single admin; management gets payment messages on WhatsApp)
 
 ---
 
@@ -240,14 +240,17 @@ Example message (template, Indonesian):
 
 Hosted on **Vercel**, custom domain from **Namecheap** (subdomain TBD, Q4 — e.g. `sewa.<domain>`).
 
-### 7.1 Public pages (no login)
-Visible to everyone, including renters and upper management. **Phone numbers and screenshots are never shown.**
+### 7.1 Overview and renter pages
+Until 2026-12-14 both were public, with full names. Now the overview needs the admin login, and each renter page opens only from that renter's private link. **Phone numbers and screenshots are never shown on either.** The landing page `/` stays public and shows totals only, never names.
 
-- **`/` Ringkasan (overview)**
+- **`/sb-management` Ringkasan (overview), admin login**
   - Summary cards: active renters, number late, total overdue, collected this month (per house and overall). This is the view for upper management.
   - Renter table: name, house, room, weekly rate, frequency, paid up to, overdue amount, status badge (green Lunas / red Terlambat / yellow Menunggu).
   - Filter by house (SB3 / SB7), status; search by name.
-- **`/penyewa/[id]` renter detail**
+- **`/sb-management/penyewa/<code>` renter detail, no login**
+  - `<code>` is made from the renter id with `SESSION_SECRET` (HMAC, 24 hex digits; `src/lib/renter-code.ts`), so it can't be guessed and nothing is stored. Changing `SESSION_SECRET` gives every renter a new link; one renter's link can't be changed on its own.
+  - Shows the first name only, since a link can be forwarded, and has no links to the rest of the section. A signed-in admin (who gets here from the overview) also sees the full name, "‹ Ringkasan" and "Kelola di admin"
+  - Old links carried the renter id. They, and any unknown code, open a page that explains how to get a new link (send `status` to the bot). A signed-in admin is sent on to the renter's new link
   - Status block (same as the bot's `status` reply)
   - Weekly grid: each Monday–Sunday week coloured paid / partly paid / unpaid / free
   - Payment history (date, amount, method)

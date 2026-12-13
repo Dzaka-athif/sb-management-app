@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { formatDateShort, formatMoney } from "@/lib/format";
-import type { PublicPaymentRow, PublicRenterRow } from "@/lib/view";
+import type { Linked, PublicPaymentRow, PublicRenterRow } from "@/lib/view";
 import { StripLegend } from "./WeekStrip";
 import { NO_FILTERS, OverviewTable, type HouseFilter, type OverviewFilters, type OverviewFocus } from "./OverviewTable";
 
@@ -19,7 +19,7 @@ export interface OverviewTotals {
 }
 
 /**
- * The public overview: the totals and the renter table under them.
+ * The overview (admin login): the totals and the renter table under them.
  * Each total is a shortcut: it filters the table to the renters behind the
  * figure, or (money collected) opens the list of payments that add up to it.
  */
@@ -29,9 +29,9 @@ export function OverviewBoard({
   monthPayments,
   monthLabel,
 }: {
-  rows: PublicRenterRow[];
+  rows: Linked<PublicRenterRow>[];
   totals: OverviewTotals;
-  monthPayments: PublicPaymentRow[];
+  monthPayments: Linked<PublicPaymentRow>[];
   monthLabel: string;
 }) {
   const [filters, setFilters] = useState<OverviewFilters>(NO_FILTERS);
@@ -277,7 +277,7 @@ function CollectedPanel({
   rule?: boolean;
   ref?: React.Ref<HTMLElement>;
   className: string;
-  payments: PublicPaymentRow[];
+  payments: Linked<PublicPaymentRow>[];
   houses: OverviewTotals["houses"];
   monthLabel: string;
   onClose: () => void;
@@ -317,7 +317,7 @@ function CollectedPanel({
         {shown.map((p) => (
           <li key={p.id}>
             <Link
-              href={`/sb-management/penyewa/${p.penyewaId}`}
+              href={p.href}
               className="group grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-3 hover:bg-well/60 active:bg-well sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
             >
               <span className="tabular text-[0.92rem] text-ink-2">{formatDateShort(p.tanggal)}</span>

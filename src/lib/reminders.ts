@@ -13,6 +13,7 @@ import {
   planReminders,
   type SkippedReminder,
 } from "./reminders-plan";
+import { linkCode } from "./renter-link";
 import type { Renter } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
@@ -21,18 +22,18 @@ export { isDigestDay, isOldDebtReminderDay, planOldDebtReminders, planReminders,
 /** The approved reminder template, used when the renter's 24-hour window is closed. */
 function reminderFallback(renter: Renter, status: StatusResult) {
   const name = env.waTemplates.reminder;
-  return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status), urlParam: renter.id } : null;
+  return name ? { name, lang: langOf(renter), params: reminderTemplateParams(renter, status), urlParam: linkCode(renter) } : null;
 }
 
 function reminderLink(renter: Renter) {
-  return templateLink("pengingat_sewa", langOf(renter), env.publicBaseUrl, renter.id);
+  return templateLink("pengingat_sewa", langOf(renter), env.publicBaseUrl, linkCode(renter));
 }
 
 /** Send one old-debt reminder (template when the 24-hour window is closed) and log it. */
 async function sendOldDebtReminder(renter: Renter, old: OldDebt, today: DateStr, how: string): Promise<{ ok: boolean; error: string }> {
   const name = env.waTemplates.oldDebtReminder;
-  const fallback = name ? { name, lang: langOf(renter), params: oldDebtReminderParams(renter, old), urlParam: renter.id } : null;
-  const link = templateLink("pengingat_tunggakan_lama", langOf(renter), env.publicBaseUrl, renter.id);
+  const fallback = name ? { name, lang: langOf(renter), params: oldDebtReminderParams(renter, old), urlParam: linkCode(renter) } : null;
+  const link = templateLink("pengingat_tunggakan_lama", langOf(renter), env.publicBaseUrl, linkCode(renter));
   let ok = false;
   let error = "";
   try {

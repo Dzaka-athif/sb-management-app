@@ -33,6 +33,7 @@ import {
 } from "../payments";
 import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
+import { renterPath } from "../renter-link";
 import { mentionsOldDebt, movedOutOldDebtPart, oldDebtPartFromMessage, recentSplittablePayment, recentTexts } from "../split";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
 import { loadMediaId } from "../asisten/media";
@@ -247,7 +248,7 @@ function roomLabel(snap: Snapshot, renter: Renter): string {
 }
 
 function renterLink(renter: Renter): string {
-  return `${env.publicBaseUrl}/sb-management/penyewa/${encodeURIComponent(renter.id)}`;
+  return `${env.publicBaseUrl}${renterPath(renter)}`;
 }
 
 async function notifyAdmins(text: string): Promise<void> {

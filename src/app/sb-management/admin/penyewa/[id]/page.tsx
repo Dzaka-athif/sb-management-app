@@ -12,6 +12,7 @@ import { computeStatus } from "@/lib/billing/engine";
 import { readHistory, readSnapshot } from "@/lib/db/store";
 import { todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
+import { renterPath } from "@/lib/renter-link";
 import { roomLabel } from "@/lib/view";
 import { env } from "@/lib/env";
 import {
@@ -64,8 +65,8 @@ async function Detail({ params }: { params: PageProps<"/sb-management/admin/peny
               <Link href={`/sb-management/admin/catat?penyewa=${renter.id}`} className={`${buttonCls("primary")} w-full sm:w-auto`}>
                 Catat pembayaran
               </Link>
-              <Link href={`/sb-management/penyewa/${renter.id}`} className={buttonCls("secondary")}>
-                Lihat halaman publik
+              <Link href={renterPath(renter)} className={buttonCls("secondary")}>
+                Lihat halaman penyewa
               </Link>
               {renter.no_wa && status.overdue > 0 && !status.movedOut ? (
                 <ActionForm

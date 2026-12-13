@@ -1,10 +1,11 @@
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { OverviewBoard } from "@/components/OverviewBoard";
 import { DateLine, PageTitle, Skeleton } from "@/components/ui";
+import { requireAdmin } from "@/lib/auth";
 import { getAllHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { monthName } from "@/lib/format";
+import { renterPath } from "@/lib/renter-link";
 import { buildOverview } from "@/lib/view";
 
 export default function HomePage() {
@@ -23,7 +24,7 @@ export default function HomePage() {
 }
 
 async function Overview() {
-  await connection();
+  await requireAdmin();
   const [snap, history] = await Promise.all([getSnapshotCached(), getAllHistoryCached()]);
   const today = todaySydney();
   const { rows, summaries, monthPayments } = buildOverview(snap, today, history);
@@ -39,8 +40,8 @@ async function Overview() {
         Status sewa
       </PageTitle>
       <OverviewBoard
-        rows={rows}
-        monthPayments={monthPayments}
+        rows={rows.map((r) => ({ ...r, href: renterPath(r) }))}
+        monthPayments={monthPayments.map((p) => ({ ...p, href: renterPath({ id: p.penyewaId }) }))}
         monthLabel={`${monthName(Number(today.slice(5, 7)) - 1)} ${today.slice(0, 4)}`}
         totals={{
           overdue: all.totalOverdue,

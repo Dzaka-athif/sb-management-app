@@ -33,12 +33,16 @@ const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string;
   asisten: { href: "/asisten", title: "Asisten WhatsApp", sub: "Grup · Kalender · Catatan", mark: "AS" },
 };
 
+/** A renter's own page, opened from their private link. The header offers no way to the admin-only rest; a signed-in pengurus gets that on the page itself. */
+function isRenterPage(pathname: string) {
+  return pathname.startsWith("/sb-management/penyewa/");
+}
+
 /**
  * Pages that sit under another page. On a phone the header's top-left (where a
  * thumb looks for "back") leads to that page, by name, instead of the brand.
  */
 function parentOf(pathname: string): { href: string; label: string } | null {
-  if (/^\/sb-management\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management", label: "Ringkasan" };
   if (/^\/sb-management\/admin\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management/admin/penyewa", label: "Semua penyewa" };
   return null;
 }
@@ -52,7 +56,7 @@ export function SiteHeader() {
   );
 }
 
-// The page before this one in the tab (client navigations), so "‹ Ringkasan"
+// The page before this one in the tab (client navigations), so "‹ Semua penyewa"
 // can step back to it, with its scroll position, instead of opening it afresh.
 let currentPath: string | null = null;
 let previousPath: string | null = null;
@@ -68,8 +72,8 @@ function SiteHeaderActive() {
   return <SiteHeaderInner pathname={pathname} />;
 }
 
-/** "‹ Ringkasan": the browser's back when that is where you came from, else a plain link (a renter from WhatsApp). */
-function ParentLink({ parent }: { parent: { href: string; label: string } }) {
+/** "‹ Semua penyewa": the browser's back when that is where you came from, else a plain link. */
+export function ParentLink({ parent, className = "" }: { parent: { href: string; label: string }; className?: string }) {
   const router = useRouter();
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (previousPath !== parent.href || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -80,7 +84,7 @@ function ParentLink({ parent }: { parent: { href: string; label: string } }) {
     <Link
       href={parent.href}
       onClick={onClick}
-      className="-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-md pr-2 pl-0.5 text-[1rem] font-semibold text-ink sm:hidden"
+      className={`-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-md pr-2 pl-0.5 font-semibold text-ink ${className}`}
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-[1.1rem]" aria-hidden="true">
         <path d="M10 3 5 8l5 5" />
@@ -108,12 +112,12 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
   const brand = SECTION_BRAND[section];
   const parent = parentOf(pathname);
   const items =
-    section === "sb"
+    section === "sb" && !isRenterPage(pathname)
       ? [
           {
             href: "/sb-management",
             label: "Ringkasan",
-            active: pathname === "/sb-management" || pathname.startsWith("/sb-management/penyewa"),
+            active: pathname === "/sb-management",
           },
           { href: "/sb-management/admin", label: "Admin", active: pathname.startsWith("/sb-management/admin") },
         ]
@@ -121,10 +125,10 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
   return (
     <div className="mx-auto flex h-16 max-w-6xl items-center justify-start gap-2 px-4 sm:justify-between sm:px-6">
       <div className="flex min-w-0 items-center gap-1">
-        {parent ? <ParentLink parent={parent} /> : null}
+        {parent ? <ParentLink parent={parent} className="text-[1rem] sm:hidden" /> : null}
         {section !== "home" ? (
           // The site's own mark, then a slash before the section, so it reads as where you are, not as "back".
-          // (On a phone, a page under another shows "‹ Ringkasan" here instead.)
+          // (On a phone, a page under another shows "‹ Semua penyewa" here instead.)
           <span className={`${parent ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-2.5 pr-2`}>
             <Link href="/" className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label="Beranda Sabilillah Sydney">
               <CalendarMark text="SS" className="h-[2.1rem] w-[1.9rem]" />
@@ -134,7 +138,7 @@ function SiteHeaderInner({ pathname }: { pathname: string }) {
             </span>
           </span>
         ) : null}
-        <Link href={brand.href} className={`group min-h-11 min-w-0 items-center gap-3 rounded-md ${parent || items.length ? "hidden sm:flex" : "flex"}`}>
+        <Link href={isRenterPage(pathname) ? "/" : brand.href} className={`group min-h-11 min-w-0 items-center gap-3 rounded-md ${parent || items.length ? "hidden sm:flex" : "flex"}`}>
           <CalendarMark text={brand.mark} className="h-[2.1rem] w-[1.9rem]" />
           <span className={`flex min-w-0 flex-col leading-tight ${items.length ? "max-[459px]:sr-only" : ""}`}>
             <span className="truncate text-[0.98rem] font-semibold tracking-[-0.01em]">{brand.title}</span>

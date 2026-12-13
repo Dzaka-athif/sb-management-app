@@ -142,8 +142,9 @@ export const env = {
   get adminPassword() {
     return process.env.ADMIN_PASSWORD || "";
   },
+  /** Signs admin sessions and renters' private links. Dev-only value outside production; "" (nothing works) when production has none. */
   get sessionSecret() {
-    return process.env.SESSION_SECRET || "";
+    return process.env.SESSION_SECRET || (process.env.NODE_ENV !== "production" ? "dev-only-session-secret" : "");
   },
   get anthropicApiKey() {
     return process.env.ANTHROPIC_API_KEY || "";

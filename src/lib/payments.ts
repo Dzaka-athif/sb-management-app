@@ -6,6 +6,7 @@ import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
 import { fillTemplate, langOf, markReceiptUpdated, receiptTemplateParams, renterText, statusLine, templateLink } from "./messages";
 import { regenerateRekap } from "./rekap";
+import { linkCode } from "./renter-link";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
@@ -55,8 +56,8 @@ async function sendReceipt(
   if (opts.updated) text = markReceiptUpdated(text, lang);
   let sent = false;
   if (renter.no_wa) {
-    const fallback = env.waTemplates.receipt ? { name: env.waTemplates.receipt, lang, params, urlParam: renter.id } : null;
-    const r = await sendNotice(renter.no_wa, text, fallback, templateLink("kuitansi_pembayaran", lang, env.publicBaseUrl, renter.id));
+    const fallback = env.waTemplates.receipt ? { name: env.waTemplates.receipt, lang, params, urlParam: linkCode(renter) } : null;
+    const r = await sendNotice(renter.no_wa, text, fallback, templateLink("kuitansi_pembayaran", lang, env.publicBaseUrl, linkCode(renter)));
     sent = r.ok;
   }
   return { text, sent, after };
@@ -98,8 +99,8 @@ function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: P
   const name = env.waTemplates.paymentInfo;
   return {
     body: fillTemplate("info_pembayaran", "id", params),
-    fallback: name ? { name, lang: "id" as const, params, urlParam: renter.id } : null,
-    link: templateLink("info_pembayaran", "id", env.publicBaseUrl, renter.id),
+    fallback: name ? { name, lang: "id" as const, params, urlParam: linkCode(renter) } : null,
+    link: templateLink("info_pembayaran", "id", env.publicBaseUrl, linkCode(renter)),
   };
 }
 

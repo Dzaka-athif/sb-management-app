@@ -36,14 +36,8 @@ export default function HomePage() {
       </p>
 
       <p className="mt-1.5 text-pretty text-ink-2">
-        Penyewa? Status Anda ada di link dari pesan WhatsApp, atau lihat{" "}
-        <Link
-          href="/sb-management"
-          className="-my-2.5 inline-block py-2.5 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
-        >
-          ringkasan sewa
-        </Link>
-        .
+        Penyewa? Buka link pribadi di pesan WhatsApp Anda, atau balas pesan itu dengan kata <b className="font-semibold text-ink">status</b> untuk
+        mendapat link baru.
       </p>
 
       <ul className="mt-8 border-t-[1.5px] border-ink">
@@ -51,6 +45,7 @@ export default function HomePage() {
           href="/sb-management"
           title="Rumah Sabilillah"
           description="Status sewa SB3 & SB7, pembayaran dan admin penyewa."
+          adminOnly
           status={
             <Suspense fallback={<StatusBlank />}>
               <RentStatus />

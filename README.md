@@ -1,6 +1,6 @@
 # SB Management App — Rumah Sabilillah
 
-Rent tracking for the SB3 and SB7 houses: a public status website (Bahasa Indonesia), an admin area, a WhatsApp bot that reads transfer screenshots with Claude, and polite automatic reminders. Google Sheets is the database.
+Rent tracking for the SB3 and SB7 houses: a status page for each renter behind a private link (Bahasa Indonesia), an admin area, a WhatsApp bot that reads transfer screenshots with Claude, and polite automatic reminders. Google Sheets is the database.
 
 The full specification lives in [docs/SPEC.md](docs/SPEC.md). Read it first.
 

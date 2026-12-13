@@ -6,7 +6,7 @@ import type { DisplayStatus } from "@/lib/billing/engine";
 import { mondayOf } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { FREQUENCY_LABEL } from "@/lib/types";
-import type { PublicRenterRow } from "@/lib/view";
+import type { Linked, PublicRenterRow } from "@/lib/view";
 import { inputCls, selectCls } from "./styles";
 import { StatusBadge } from "./ui";
 import { MiniStrip } from "./WeekStrip";
@@ -142,12 +142,10 @@ export function OverviewTable({
   rows,
   filters,
   onChange,
-  basePath = "/sb-management/penyewa",
 }: {
-  rows: PublicRenterRow[];
+  rows: Linked<PublicRenterRow>[];
   filters: OverviewFilters;
   onChange: (next: OverviewFilters) => void;
-  basePath?: string;
 }) {
   const { house, status, query, focus } = filters;
   const setHouse = (h: HouseFilter) => onChange({ ...filters, house: h });
@@ -253,7 +251,7 @@ export function OverviewTable({
           <ul className="divide-y divide-line border-t-[1.5px] border-ink md:hidden">
             {filtered.map((r) => (
               <li key={r.id}>
-                <Link href={`${basePath}/${r.id}`} className="-mx-1 block rounded-[4px] px-1 py-4 active:bg-well">
+                <Link href={r.href} className="-mx-1 block rounded-[4px] px-1 py-4 active:bg-well">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -298,7 +296,7 @@ export function OverviewTable({
                     <RoomCode r={r} />
                   </td>
                   <td className="px-3 py-3.5">
-                    <Link href={`${basePath}/${r.id}`} className="font-semibold after:absolute after:inset-0 group-hover:underline">
+                    <Link href={r.href} className="font-semibold after:absolute after:inset-0 group-hover:underline">
                       {r.nama}
                     </Link>
                     <div className="mt-0.5 text-[0.85rem] text-muted">
