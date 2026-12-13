@@ -159,7 +159,7 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
             <input type="checkbox" name="aktif" defaultChecked={g.aktif} className={`mt-0.5 ${checkboxCls}`} />
             <span>
               <span className="block font-medium text-ink">Aktif di grup ini</span>
-              <span className="block text-sm text-muted">Mengingat pesan grup dan menjawab bila dipanggil.</span>
+              <span className="block text-sm text-muted">Mengingat pesan grup dan menjawab bila dipanggil. Di Fonnte, grup baru didaftarkan otomatis saat disimpan.</span>
             </span>
           </label>
           <label className="flex items-start gap-3 sm:col-span-2">
@@ -171,7 +171,7 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
               </span>
             </span>
           </label>
-          <Field label="Nama grup">
+          <Field label="Nama grup" hint="Kosongkan untuk memakai nama grup di WhatsApp (lewat Fonnte). Nama yang sama dengan AsistenInfoGrup menghubungkan keterangan dan chat yang diimpor.">
             <input name="nama" defaultValue={g.nama} className={inputCls} />
           </Field>
           <Field label="Siapa yang boleh meminta">

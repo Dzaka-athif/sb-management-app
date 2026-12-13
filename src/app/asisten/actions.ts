@@ -19,7 +19,11 @@ import {
   updateGroup,
 } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
+import { getBotSession, setBotSession } from "@/lib/db/store";
+import { infoFor } from "@/lib/asisten/group-info";
+import { currentGateway } from "@/lib/gateway";
 import { createDemoGateway } from "@/lib/gateway/demo";
+import { REFRESH_WAIT_MINUTES, type RefreshGuard, registerWithGateway } from "@/lib/gateway/register-group";
 
 export interface ActionState {
   ok: boolean;
@@ -46,16 +50,48 @@ async function run(fn: () => Promise<ActionState>): Promise<ActionState> {
   }
 }
 
+/** When Fonnte's group list was last updated, in the session tab so every server instance sees it. */
+const REFRESH_KEY = "gateway#daftar-grup";
+const refreshGuard: RefreshGuard = {
+  last: async () => (await getBotSession<{ at: string }>(REFRESH_KEY))?.at ?? null,
+  mark: (at) => setBotSession(REFRESH_KEY, { at }, REFRESH_WAIT_MINUTES),
+};
+
 export async function saveGroupAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const id = field(fd, "id");
     const riwayat = Number(field(fd, "riwayat") || DEFAULT_RIWAYAT);
     if (!Number.isFinite(riwayat) || riwayat < 0 || riwayat > MAX_RIWAYAT) return fail(`Jumlah pesan yang diingat harus 0 sampai ${MAX_RIWAYAT}.`);
     const pribadi = fd.get("pribadi") === "on";
-    const before = (await readAsisten({ withLogs: false })).groups.find((g) => g.id === id);
+    const data = await readAsisten({ withLogs: false });
+    const before = data.groups.find((g) => g.id === id);
+    const aktif = fd.get("aktif") === "on";
+    let nama = field(fd, "nama");
+
+    // An active group must be known to the gateway, or replies fail ("invalid group id"). Before saving, so the
+    // group has its name when the first message links it to AsistenInfoGrup.
+    const reg = aktif && before ? await registerWithGateway(await currentGateway(), id, refreshGuard) : null;
+    const extra: string[] = [];
+    let problem = "";
+    if (reg) {
+      const nameOf = (gid: string) => reg.groups.find((g) => g.id === gid && g.name && g.name !== gid)?.name ?? "";
+      if (!nama && nameOf(id)) {
+        nama = nameOf(id);
+        extra.push(`Nama diambil dari WhatsApp: ${nama}.`);
+      }
+      // The list names every group the number is in: fill in the others still without one.
+      for (const g of data.groups) if (g.id !== id && !g.nama && nameOf(g.id)) await updateGroup(g.id, { nama: nameOf(g.id) });
+      if (reg.state === "registered") extra.push("Grup didaftarkan ke Fonnte.");
+      const manual = "Asisten mengingat pesan di grup ini, tetapi mungkin belum bisa membalas. Perbarui daftar grup di dasbor Fonnte";
+      if (reg.state === "wait") problem = `${manual}, atau simpan lagi ${reg.minutes} menit lagi (daftarnya baru saja diperbarui).`;
+      if (reg.state === "failed") problem = `Pendaftaran grup ke gateway gagal: ${reg.error}. ${manual}, atau coba simpan lagi nanti.`;
+      const info = infoFor({ id, nama }, data.infos);
+      if (info && !before?.aktif) extra.push(`Terhubung dengan "${info.nama}" di AsistenInfoGrup.`);
+    }
+
     const ok = await updateGroup(id, {
-      nama: field(fd, "nama"),
-      aktif: fd.get("aktif") === "on",
+      nama,
+      aktif,
       siapa: field(fd, "siapa") === "semua" ? "semua" : "admin",
       riwayat: Math.round(riwayat),
       instruksi: field(fd, "instruksi").slice(0, 2000),
@@ -66,9 +102,10 @@ export async function saveGroupAction(_prev: ActionState, fd: FormData): Promise
     // Switched on: everyone already seen writing in the group gets the permit now; the rest as they write.
     if (pribadi && !before?.pribadi) {
       const n = await recordGroupMembers(id);
-      return done(`Tersimpan. ${n} anggota dari riwayat grup ini ditambahkan ke daftar Chat pribadi; anggota lain ditambahkan saat mereka menulis di grup.`);
+      extra.push(`${n} anggota dari riwayat grup ini ditambahkan ke daftar Chat pribadi; anggota lain ditambahkan saat mereka menulis di grup.`);
     }
-    return done("Tersimpan.");
+    const saved = ["Tersimpan.", ...extra].join(" ");
+    return problem ? fail(`${saved}\n${problem}`) : done(saved);
   });
 }
 

@@ -488,6 +488,11 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - **Only the active provider answers incoming messages.** The same WhatsApp number can be linked to both (WhatsApp allows several linked devices); both webhooks then receive every message, and the inactive one ignores it, so nobody gets two replies. Kirimi's delivery ticks (`message.sent/ack/failed`) are still recorded whichever is active.
 - Each provider's `status()` says `reachable: false` when the provider's own server is down (no JSON envelope, 5xx, timeout), as opposed to a logged-out number. The console then says "Server … sedang mati" and links to the switch instead of "scan ulang QR".
 - Fonnte now also sends files from bytes (multipart `file`, Super/Advanced/Ultra packages, so the admin gets proof screenshots there too) and paced broadcasts (comma-separated `target`, `delay: "30-60"`).
+- **New groups on Fonnte** (`register-group.ts`). Messages from a new group arrive at once, but Fonnte refuses to send there ("invalid group id") until its group list is updated. Saving a group as active on `/asisten` does that:
+  - It reads the list (`/get-whatsapp-group`, harmless). Only if the group is missing does it call `/fetch-group`, which updates every group the number is in. Fonnte warns that overusing that call can get the number banned, so it runs at most once per 15 minutes (kept in the session tab, `gateway#daftar-grup`), never on a timer or an incoming message, and not when the list or the last update can't be read.
+  - A group without a name gets its WhatsApp name, and so do other unnamed groups on the list. That name links it to AsistenInfoGrup (§17.7).
+  - If it fails, the group is still saved as active (it remembers, but may not be able to answer) and the page says to update the list in Fonnte's dashboard or save again later.
+  - Kirimi has no such list, so nothing happens there.
 - Fonnte in groups: the assistant (§17) answers its call word; tags and replies to its messages may not be recognised (Fonnte's webhook has no mention or quoted fields). Group payload field names are logged to check.
 
 **Not done yet / to verify with a real Fonnte device:**
@@ -507,7 +512,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 **What it is.** The bot's number can be added to any WhatsApp group (through Kirimi, §16; Meta's API can't join groups). In a group that the admin has switched on, the assistant remembers recent messages as context. When someone tags it, starts a message with a call word ("asisten, …"), or replies to one of its messages, it answers in the group with Claude (`claude-opus-5-5`, effort medium, server-side refusal fallback on).
 
 **Flow** (`src/lib/asisten/handle.ts`, called from `processGatewayIncoming` for every group message):
-1. Unknown group → added to `AsistenGroup`, switched **off**. Nothing else happens until the admin turns it on at `/asisten`.
+1. Unknown group → added to `AsistenGroup`, switched **off**. Nothing else happens until the admin turns it on at `/asisten`. Turning it on also registers it with Fonnte (§16).
 2. Off → ignored (not remembered).
 3. On, not addressed → added to the group's short-term memory (the last `riwayat` messages, default 30, max 80; 0 = none). A redelivered message id is skipped.
 4. Addressed → checks, then an answer:

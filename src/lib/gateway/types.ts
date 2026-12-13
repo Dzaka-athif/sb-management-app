@@ -42,6 +42,8 @@ export interface Gateway {
   broadcast?(numbers: string[], message: string, label: string): Promise<GatewaySendResult>;
   status(): Promise<GatewayStatus>;
   listGroups(): Promise<GatewayGroup[]>;
+  /** Fonnte only: have it reload the number's groups. Sparingly (ban risk), see `register-group.ts`. */
+  refreshGroups?(): Promise<{ ok: boolean; error?: string }>;
 }
 
 /** One incoming message, normalised from the gateway's webhook. */

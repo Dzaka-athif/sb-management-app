@@ -85,12 +85,19 @@ export function createFonnteGateway(token: string): Gateway {
       }
     },
     async listGroups(): Promise<GatewayGroup[]> {
-      // Fonnte returns nothing until its group list was updated once (dashboard, or /fetch-group: sparingly, ban risk).
+      // Fonnte returns nothing until its group list was updated once (dashboard, or refreshGroups below).
       const d = await call("/get-whatsapp-group");
+      // An outage isn't an empty list.
+      if (!d.httpStatus || d.httpStatus >= 500) throw new Error(`Fonnte: ${errOf(d)}`);
       if (!okOf(d)) return [];
       return ((d.data as { id?: string; name?: string }[] | undefined) ?? [])
         .filter((g) => g.id)
         .map((g) => ({ id: String(g.id), name: String(g.name ?? g.id) }));
+    },
+    async refreshGroups() {
+      // Updates the list for every group the number is in. Fonnte: only after joining a group, overuse can get the number banned.
+      const d = await call("/fetch-group", undefined, 45_000);
+      return okOf(d) ? { ok: true } : { ok: false, error: `Fonnte: ${errOf(d)}` };
     },
   };
 }
