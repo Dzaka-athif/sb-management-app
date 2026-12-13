@@ -35,7 +35,10 @@ import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { mentionsOldDebt, movedOutOldDebtPart, oldDebtPartFromMessage, recentSplittablePayment, recentTexts } from "../split";
 import { FREQUENCY_LABEL, type Frequency, type Payment, type PaymentMethod, type Renter, type Room, type Snapshot } from "../types";
-import { parseAmount, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
+import { loadMediaId } from "../asisten/media";
+import { answerDraft, handlePrivateMessage, pendingDraft, readPrivateAccess } from "../asisten/private";
+import type { PrivateAccess } from "../asisten/private-logic";
+import { parseAmount, parseAsistenPrefix, parseCommand, parseModeSwitch, parseRenterCash, type Command } from "./commands";
 import { downloadMedia, insideWindow, isOutsideWindow, markRead, sendButtons, sendNotice, sendTemplate, sendText, uploadMedia } from "./client";
 
 /** Subset of the Cloud API webhook message object that the bot uses. */
@@ -104,8 +107,53 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
 
   const snap = await readSnapshot();
   const renter = findRenterByPhone(snap, from);
-  if (!renter) return handleUnknown(msg);
+  // People on the assistant's permit list (spec §17.6): everything goes to the assistant, except that a
+  // renter keeps the renter flows and reaches the assistant by starting with "asisten".
+  if (!renter) return (await tryAsisten(msg)) ? undefined : handleUnknown(msg);
+  if (asistenCalled(msg) !== null && (await tryAsisten(msg, renter.nama))) return;
   return handleRenter(msg, renter, snap);
+}
+
+// ---------------------------------------------------------------------------
+// The assistant in a private chat (spec §17.6)
+
+const PENGURUS: PrivateAccess = { allowed: true, pengurus: true, groups: [] };
+
+/** The request when a message starts with "asisten" (text or picture caption), else null. */
+function asistenCalled(msg: IncomingMessage): string | null {
+  const text = textOf(msg) ?? imageOf(msg)?.caption ?? "";
+  return parseAsistenPrefix(text);
+}
+
+/** Hand a private message to the assistant. `request` defaults to the whole text, minus a leading "asisten". */
+async function toAsisten(msg: IncomingMessage, access: PrivateAccess, opts: { request?: string; name?: string } = {}): Promise<void> {
+  const image = imageOf(msg);
+  const raw = textOf(msg) ?? image?.caption ?? "";
+  const request = opts.request ?? parseAsistenPrefix(raw) ?? raw.trim();
+  // "ya" / "tidak" answers a draft the assistant is waiting on.
+  if (!image) {
+    const cmd = parseCommand(request, todaySydney());
+    if ((cmd.type === "yes" || cmd.type === "no") && (await pendingDraft(msg.from))) return answerDraft(msg.from, cmd.type === "yes");
+  }
+  const loaded = image ? await loadMediaId(image.id).catch(() => null) : null;
+  if (image && !loaded && !request) {
+    await sendText(msg.from, "Gambarnya tidak bisa dibuka. Kirim sebagai foto (JPG/PNG), bukan dokumen, lalu coba lagi.");
+    return;
+  }
+  await handlePrivateMessage({ from: msg.from, id: msg.id, name: opts.name, text: request, image: loaded }, access);
+}
+
+/** For numbers that aren't admins: use the assistant if they're on its permit list. */
+async function tryAsisten(msg: IncomingMessage, name?: string): Promise<boolean> {
+  if (msg.interactive || msg.button) return false;
+  if (!textOf(msg) && !imageOf(msg)) return false;
+  const access = await readPrivateAccess(msg.from).catch((err) => {
+    console.error("asisten: permit check failed", err);
+    return null;
+  });
+  if (!access?.allowed) return false;
+  await toAsisten(msg, access, { name });
+  return true;
 }
 
 /**
@@ -121,6 +169,7 @@ async function handleNotifyOnly(msg: IncomingMessage): Promise<void> {
     await sendText(msg.from, TEXT.notifyHelp);
     return;
   }
+  if (await tryAsisten(msg)) return;
   await sendText(msg.from, `${TEXT.notifyIntro}\n\n${TEXT.notifyHelp}`);
 }
 
@@ -170,6 +219,8 @@ async function handleAdminNumber(msg: IncomingMessage): Promise<void> {
 
   const isButton = !!(msg.interactive || msg.button);
   if (!isButton) {
+    // "asisten …" reaches the assistant in every mode.
+    if (asistenCalled(msg) !== null) return toAsisten(msg, PENGURUS);
     const mode = await getBotSession<ModeSession>(modeKey(from));
     if (mode?.mode === "admin2") return handleNotifyOnly(msg);
     if (mode?.mode === "penyewa") {
@@ -677,6 +728,8 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
   if (buttonId) return handleAdminButton(from, buttonId);
 
   const text = textOf(msg);
+  // Pictures go to the assistant (e.g. a calendar to copy); the admin program has no use for them.
+  if (!text && imageOf(msg)) return toAsisten(msg, PENGURUS);
   if (!text) {
     await sendText(from, TEXT.adminHelp);
     return;
@@ -689,6 +742,8 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
   const session = await getBotSession<AdminSession>(from);
 
   if (session && (await continueAdminSession(from, session, cmd, today))) return;
+
+  // What the admin program doesn't know goes to the assistant (spec §17.6), so admins just write to it.
 
   switch (cmd.type) {
     case "cash":
@@ -707,18 +762,17 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
     }
     case "status":
       return adminStatus(from, cmd.name, today);
+    case "help":
+      await sendText(from, TEXT.adminHelp);
+      return;
     case "yes":
     case "no":
     case "number":
     case "amount":
-      await sendText(from, "Tidak ada perintah yang sedang menunggu jawaban.\n\n" + TEXT.adminHelp);
-      return;
-    case "help":
     case "unknown":
     case "frequency":
     case "language":
-      await sendText(from, TEXT.adminHelp);
-      return;
+      return toAsisten(msg, PENGURUS);
   }
 }
 

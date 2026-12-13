@@ -4,9 +4,10 @@ import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls, selectCls } from "@/components/styles";
 import { FormCard, Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
-import type { AsistenNote } from "@/lib/asisten/schema";
+import { type AsistenNote, idDigits, isPrivateChatId } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { addNoteAction, deleteNoteAction } from "../actions";
 
 export const metadata = { title: "Catatan" };
@@ -26,7 +27,15 @@ async function Notes() {
   await requireAdmin();
   await connection();
   const data = await readAsisten({ withLogs: false });
-  const name = (id: string) => (id === "*" ? "Semua grup" : data.groups.find((g) => g.id === id)?.nama || id);
+  const name = (id: string) => {
+    if (id === "*") return "Semua grup";
+    if (isPrivateChatId(id)) {
+      const digits = id.slice("pribadi:".length);
+      const who = data.users.find((u) => idDigits(u.id) === digits)?.nama || env.contactNames.get(digits) || digits;
+      return `Chat pribadi ${who}`;
+    }
+    return data.groups.find((g) => g.id === id)?.nama || id;
+  };
   const byGroup = new Map<string, AsistenNote[]>();
   for (const n of data.notes) byGroup.set(n.grup_id, [...(byGroup.get(n.grup_id) ?? []), n]);
   const order = [...byGroup.keys()].sort((a, b) => (a === "*" ? -1 : b === "*" ? 1 : name(a).localeCompare(name(b))));

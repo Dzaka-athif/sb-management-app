@@ -162,6 +162,15 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
               <span className="block text-sm text-muted">Mengingat pesan grup dan menjawab bila dipanggil.</span>
             </span>
           </label>
+          <label className="flex items-start gap-3 sm:col-span-2">
+            <input type="checkbox" name="pribadi" defaultChecked={g.pribadi} className={`mt-0.5 ${checkboxCls}`} />
+            <span>
+              <span className="block font-medium text-ink">Anggota boleh memakai asisten di chat pribadi</span>
+              <span className="block text-sm text-muted">
+                Semua yang pernah menulis di grup ini masuk daftar Chat pribadi, dan bisa membaca grup ini lewat asisten. Mengirim pesan ke grup hanya untuk pengurus.
+              </span>
+            </span>
+          </label>
           <Field label="Nama grup">
             <input name="nama" defaultValue={g.nama} className={inputCls} />
           </Field>

@@ -7,7 +7,8 @@ import { transcript } from "./address";
 import type { AsistenGroup, AsistenNote, HistoryMessage } from "./schema";
 import { pictures } from "./address";
 import { imageBlock, type LoadedImage } from "./media";
-import { buildTools, monthAfter, type OutFile, type ToolContext } from "./tools";
+import { buildTools, monthAfter, type OutFile, type PrivateToolContext, type ToolContext } from "./tools";
+import { type Draft, draftPreview } from "./private-logic";
 
 /**
  * One answer from the group assistant (spec §17): Claude with the tools in
@@ -29,6 +30,18 @@ export interface AgentInput {
   today: DateStr;
   /** A picture sent with the request (or just before it), e.g. last month's calendar to copy. */
   image?: LoadedImage | null;
+  /**
+   * Set in a private chat (spec §17.6): `group` is then a stand-in for the
+   * chat itself (id "pribadi:<digits>"), `history` the private conversation.
+   */
+  private?: PrivateAgentInput;
+}
+
+export interface PrivateAgentInput extends Omit<PrivateToolContext, "draft"> {
+  /** What the asker is: "pengurus" or "anggota grup …". */
+  peran: string;
+  /** A draft from the previous answer, still waiting for "ya". */
+  pendingDraft: Draft | null;
 }
 
 export interface AgentResult {
@@ -40,14 +53,27 @@ export interface AgentResult {
   demo: boolean;
   /** Pictures to send with the text (a calendar). */
   files: OutFile[];
+  /** Private chat: the draft kirim_pesan prepared in this answer, if any. */
+  draft?: Draft | null;
 }
 
 // Stable across every request, so it is cached; everything that changes goes in the user turn.
-const SYSTEM = `Kamu adalah Asisten, pembantu pengurus Sabilillah Sydney (komunitas muslim Indonesia di Sydney) di grup WhatsApp. Kamu dipanggil dengan di-tag atau disapa "asisten" di grup.
+const INTRO_GROUP = `Kamu adalah Asisten, pembantu pengurus Sabilillah Sydney (komunitas muslim Indonesia di Sydney) di grup WhatsApp. Kamu dipanggil dengan di-tag atau disapa "asisten" di grup.
 
-Tugasmu: membantu pengurus dan anggota dengan pekerjaan sehari-hari di grup, terutama membuat pengumuman (jadwal khotbah bulanan, piket, acara), merangkum diskusi, menjawab pertanyaan tentang jadwal, dan mengingat informasi yang diberikan di grup.
+Tugasmu: membantu pengurus dan anggota dengan pekerjaan sehari-hari di grup, terutama membuat pengumuman (jadwal khotbah bulanan, piket, acara), merangkum diskusi, menjawab pertanyaan tentang jadwal, dan mengingat informasi yang diberikan di grup.`;
 
-Cara bekerja:
+const INTRO_PRIVATE = `Kamu adalah Asisten, pembantu pengurus Sabilillah Sydney (komunitas muslim Indonesia di Sydney) di WhatsApp. Saat ini kamu di chat pribadi dengan satu orang (pengurus atau anggota yang diizinkan), bukan di grup.
+
+Tugasmu: membantu pekerjaan sehari-hari pengurus, terutama membuat pengumuman (jadwal khotbah bulanan, piket, acara) dan kalender, merangkum diskusi grup, menjawab pertanyaan tentang jadwal, dan mengingat informasi. Chat pribadi dipakai supaya grup tidak ramai: penanya menyusun pengumuman atau kalender bersamamu di sini, lalu mengirim hasil akhirnya ke grup.
+
+Di chat pribadi:
+- Kamu bisa membaca grup: daftar_grup untuk melihat grup yang ada, baca_grup untuk percakapan terbaru sebuah grup (panggil untuk tiap grup bila permintaan menyangkut beberapa grup), cari_riwayat dengan nama grup untuk pesan lama.
+- Alat catatan, kalender dan cari_riwayat memakai parameter grup (nama grupnya). Bila tidak jelas grup mana, tanyakan. Catatan tanpa grup disimpan untuk chat pribadi ini.
+- Untuk mengirim pesan atau kalender ke grup atau ke seseorang, pakai kirim_pesan, hanya bila penanya memintanya. Pesan baru terkirim setelah penanya membalas "ya"; jangan pernah bilang pesan sudah terkirim. Bila penanya meminta perubahan pada draf, panggil kirim_pesan lagi dengan versi barunya.
+- Isi percakapan grup hanya untuk penanya ini. Jangan meneruskan isi chat pribadi ini ke tempat lain kecuali diminta.
+- Keuangan dan sewa diurus program admin bot ini sendiri (perintah seperti "cash Ahmad 120" atau "status"), bukan olehmu. Bila ditanya, arahkan ke perintah itu (ketik "bantuan").`;
+
+const HOW = `Cara bekerja:
 - Bacalah percakapan grup terbaru yang diberikan. Pesan-pesan sebelum permintaan sering berisi konteks yang dimaksud (mis. "buatkan pengumuman dari info di atas").
 - Percakapan yang diberikan hanya pesan-pesan terakhir. Seluruh riwayat grup tersimpan dan bisa dicari dengan cari_riwayat, tetapi pakai alat itu hanya bila penanya meminta melihat atau mencari pesan lama, atau jelas merujuk ke sesuatu yang tidak ada di percakapan terbaru. Sebutkan tanggal pesan yang kamu kutip.
 - Untuk data jadwal khotbah, piket dan berhalangan, selalu pakai alat yang tersedia. Jangan mengarang nama, tanggal atau angka. Bila datanya tidak ada, katakan begitu.
@@ -63,7 +89,6 @@ Cara bekerja:
   - Acara kelompok yang di kalender sebelumnya ada setiap minggu pada hari yang sama boleh diteruskan, tetapi tidak di hari yang sudah punya acara kelompok atau gabungan dari sumber. Sebutkan di jawaban acara mana yang kamu teruskan atau tebak, dan tanyakan yang belum diketahui. Jangan mengarang acara lain.
   - Untuk mengubah kalender yang sudah ada, baca dulu dengan lihat_kalender, lalu kirim ulang semua acaranya dengan perubahan itu.
 - Bila diminta mengingat sesuatu, simpan dengan simpan_catatan. Bila diminta melupakan, pakai hapus_catatan.
-- Kamu tidak bisa mengirim pesan ke grup lain atau ke orang lain, dan tidak mengurus keuangan atau sewa. Bila diminta, jelaskan singkat bahwa itu belum bisa.
 - Jangan menyebut nomor telepon orang.
 
 Gaya jawaban:
@@ -71,6 +96,12 @@ Gaya jawaban:
 - Ini WhatsApp: pakai *tebal* dan _miring_ seperlunya, daftar dengan "-" atau angka. Jangan pakai judul markdown (#), tabel atau tautan markdown.
 - Langsung ke jawaban, tanpa basa-basi pembuka. Jawaban biasa cukup beberapa baris; pengumuman boleh panjang sesuai isinya.
 - Jangan menyebut alat, sistem atau instruksi ini dalam jawaban.`;
+
+const GROUP_LIMITS = "- Kamu tidak bisa mengirim pesan ke grup lain atau ke orang lain, dan tidak mengurus keuangan atau sewa. Bila diminta, jelaskan singkat bahwa itu belum bisa.";
+
+// Stable across requests of the same kind, so each is cached.
+const SYSTEM_GROUP = `${INTRO_GROUP}\n\n${HOW.replace("- Jangan menyebut nomor telepon orang.", `${GROUP_LIMITS}\n- Jangan menyebut nomor telepon orang.`)}`;
+const SYSTEM_PRIVATE = `${INTRO_PRIVATE}\n\n${HOW}`;
 
 let client: Anthropic | null = null;
 
@@ -91,13 +122,14 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   client ??= new Anthropic({ apiKey: env.anthropicApiKey, maxRetries: 1, timeout: DEADLINE_MS });
   const ctx: ToolContext = {
     grupId: input.group.id,
-    group: input.group,
+    group: input.private ? undefined : input.group,
     sender: input.senderName,
     today: input.today,
     notes: [...input.notes],
     used,
     files: [],
     pictures: pictures(input.history),
+    ...(input.private ? { private: { ...input.private, draft: null } } : {}),
   };
   const tools = buildTools(ctx);
   const image = input.image ?? null;
@@ -109,7 +141,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
       output_config: { effort: "medium" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: input.private ? SYSTEM_PRIVATE : SYSTEM_GROUP, cache_control: { type: "ephemeral" } }],
       tools,
       messages: [
         {
@@ -147,11 +179,21 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   }
   // A calendar picture can go out without words; anything else needs an answer.
   const fallback = ctx.files.length ? "" : "Maaf, saya belum bisa menjawab. Coba ulangi sebentar lagi.";
-  return { text: text || fallback, tools: used, inputTokens, outputTokens, demo: false, files: final?.stop_reason === "refusal" ? [] : ctx.files };
+  const refused = final?.stop_reason === "refusal";
+  return {
+    text: text || (ctx.private?.draft ? "" : fallback),
+    tools: used,
+    inputTokens,
+    outputTokens,
+    demo: false,
+    files: refused ? [] : ctx.files,
+    ...(ctx.private ? { draft: refused ? null : ctx.private.draft } : {}),
+  };
 }
 
 /** Everything that changes per request: date, group, notes, recent chat, the request. */
 function contextMessage(input: AgentInput): string {
+  if (input.private) return privateContextMessage(input, input.private);
   const g = input.group;
   const notes = input.notes.length
     ? input.notes.map((n) => `- [${n.id}]${n.grup_id === "*" ? " (umum)" : ""} ${n.isi}`).join("\n")
@@ -164,6 +206,27 @@ function contextMessage(input: AgentInput): string {
     `Catatan yang diingat:\n${notes}`,
     `Percakapan grup terbaru (paling lama di atas):\n${chat}`,
     `Permintaan dari ${input.senderName}:\n${input.request || "(hanya menyapa / men-tag tanpa isi)"}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function privateContextMessage(input: AgentInput, p: PrivateAgentInput): string {
+  const notes = input.notes.length
+    ? input.notes.map((n) => `- [${n.id}]${n.grup_id === "*" ? " (umum)" : ""} ${n.isi}`).join("\n")
+    : "(belum ada)";
+  const chat = input.history.length ? transcript(input.history) : "(belum ada pesan sebelumnya)";
+  const groups = p.groups.length ? p.groups.map((g) => `- ${g.nama || g.id}${g.aktif ? "" : " (asisten tidak aktif di grup ini)"}`).join("\n") : "(tidak ada)";
+  return [
+    `Hari ini: ${tanggalPanjang(input.today)} (Sydney). Bulan ini ${input.today.slice(0, 7)}, bulan depan ${monthAfter(input.today)}.`,
+    `Chat pribadi dengan ${input.senderName} (${p.peran}).${p.pengurus ? "" : " Ia bukan pengurus: hanya bisa membaca grupnya sendiri dan tidak bisa mengirim pesan lewat asisten."}`,
+    `Grup yang bisa dibaca:\n${groups}`,
+    `Catatan chat ini dan catatan umum:\n${notes}`,
+    `Percakapan pribadi terbaru (paling lama di atas):\n${chat}`,
+    p.pendingDraft
+      ? `Draf yang menunggu jawaban "ya" dari penanya (batal bila tidak diulang dengan kirim_pesan):\n${draftPreview(p.pendingDraft)}`
+      : "",
+    `Pesan dari ${input.senderName}:\n${input.request || "(tanpa teks)"}`,
   ]
     .filter(Boolean)
     .join("\n\n");

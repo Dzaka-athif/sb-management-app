@@ -530,7 +530,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
   - If the group's recent messages are empty, it fills them with the newest imported ones.
   - Photos aren't in such an export.
 
-**Tools** (`tools.ts`). None of them sends a message anywhere else.
+**Tools** (`tools.ts`). In a group none of them sends a message anywhere else (private chats: §17.6).
 - `jadwal_khotbah(bulan)`
 - `pengumuman_khotbah_bulanan(bulan)`: the exact monthly text (`khotbahMonthText`, the piket bot's format)
 - `piket_berikutnya`
@@ -567,7 +567,8 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - Weekly kelompok events from last month are carried over, but not to days that already have a kelompok/gabungan event from a source, and the reply says what was carried over. Ask for the rest; never invent events. Stored in `AsistenKalender` (grup_id, bulan, judul, tanggal, acara, warna, diperbarui_pada; one row per event, editable by hand).
 
 **Data.** The tabs live in the assistant's own Sheet (`ASISTEN_SHEET_ID`, shared with the service account as Editor). It's separate so that chat history isn't visible to everyone who works on piket. Without it they go in the piket Sheet, and without either in `.data/asisten-demo.json`.
-- `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada
+- `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada, tab_chat, pribadi (§17.6)
+- `AsistenPengguna`: the private-chat permit list (§17.6)
 - `AsistenRiwayat`: one row per group, `pesan_json` = last N messages
 - `AsistenCatatan`: grup_id or `*` for all groups
 - `AsistenLog`: request, answer, tools, status `ok|ditolak|batas|error|demo`, tokens
@@ -579,10 +580,43 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - **Grup:** gateway and AI status, each group's settings, "Coba asisten" (asks from the website; the answer is shown there and doesn't touch group memory), and adding a group by id.
 - **Catatan:** view, add and delete notes.
 - **Aktivitas:** the last 100 requests.
+- **Chat pribadi:** the private-chat permit list (§17.6).
 - **Pengaturan:** ids, call words, extra pengurus, daily limit, set up tabs.
 
 **Limits / not done yet:**
 - One answer must finish within 40 s (webhook `maxDuration` 60).
 - Photos are only looked at when they come with a request (or just before it); otherwise they are remembered as "[lampiran]".
 - The bot doesn't see its own replies' message ids, so "reply to the bot" only works if Kirimi passes the quoted sender.
-- Next tools to add: draft/approve piket announcements from the group, post to another group (with a confirmation step), mark someone berhalangan.
+- Next tools to add: draft/approve piket announcements from the group, mark someone berhalangan.
+
+### 17.6 The assistant in a private chat (2026-12-13)
+
+**Why.** Working out an announcement or a calendar takes several rounds, and in a group every round is a message everyone gets (the bot can't delete its own messages: neither Kirimi nor Fonnte offers it). So the assistant also answers in a private chat with the bot's number, reads the groups from there, and posts only the final result to the groups or people it's asked to.
+
+**Who may use it** (`private-logic.ts` `privateAccess`):
+- *Pengurus:* ADMIN_PHONES and "pengurus tambahan" (Pengaturan). They read every known group and may send messages.
+- *Permit list* (`AsistenPengguna`: id, nama, grup, izin, diperbarui_pada). A group marked **pribadi** ("Anggota boleh memakai asisten di chat pribadi", e.g. Kyai dan Penerobos) puts everyone seen writing in it on the list: those in its chat tab and recent messages when the box is ticked, and the rest as they write (only while the group is active). People can also be added by number on `/asisten/pribadi`.
+  - Ids are numbers, or `<digits>@lid` when WhatsApp hides the number in the group (Kirimi maps most senders to their number via `senderAlt`). Matching is by digits.
+  - "Cabut izin" keeps the row with `izin = tidak`, so the group doesn't add the person again.
+  - They may read only the groups they were seen in, and can't send: `kirim_pesan` refuses and they're told to copy the text.
+- Anyone else keeps the existing flows (renter menu, "nomor belum terdaftar").
+
+**Routing a private message** (`whatsapp/handler.ts`). The admin program answers what it knows; the assistant gets the rest.
+
+| Sender | Admin program | Assistant |
+|---|---|---|
+| Admin number | buttons; `cash`/`transfer`/`status`/`piket`/`khotbah`/`bantuan`; `mode …`; a reply to an open admin question (cash pick/confirm, edit amount) | everything else, including pictures, `ya`/`tidak`/numbers with no admin question open, and anything starting with "asisten" (in every mode) |
+| Notify-only pengurus | `status`, `bantuan` | everything else, if on the permit list |
+| Renter | the renter menu | messages starting with "asisten", if on the permit list |
+| Unknown number | "belum terdaftar" | everything, if on the permit list |
+
+Only one question waits at a time: when the assistant makes a draft it clears the admin session, so the next `ya` is for the draft. Any other message drops a waiting draft (the assistant sees it in the context and makes it again with `kirim_pesan` if the user is revising).
+
+**The private conversation** (`private.ts`). Memory is the last 40 messages in `AsistenRiwayat` under `pribadi:<digits>` (not archived to a chat tab). Notes without a group are kept under the same key, and the log uses it too. `batas_harian` applies per person. Answers go back on the line the message came in on (Meta or the gateway). Calendar pictures go through `uploadMedia` + `sendImage`, or a link note where the gateway can't upload.
+
+**Tools in a private chat** (`tools.ts`, system prompt `INTRO_PRIVATE`):
+- The group tools (`simpan_catatan`, `hapus_catatan`, `lihat_kalender`, `buat_kalender`, `cari_riwayat`) take `grup` (the group's name). A calendar made here is saved for that group and shown in the private chat only.
+- `daftar_grup`: the groups it may read.
+- `baca_grup(grup, jumlah?)`: a group's recent messages, instructions and notes. It's called once per group to gather context from several.
+- `kirim_pesan(tujuan[], teks, kalender?)`: a **draft** for up to 10 groups or people. People are pengurus, active renters and named people on the permit list, matched by name; an ambiguous name returns the candidates instead. The bot then shows exactly what goes where ("📤 Akan dikirim ke … Balas *ya* …"). The draft is a bot session (`<digits>#asisten-draf`, 60 minutes).
+- On `ya`, each item goes out from the bot's number through the live gateway (`sendReply`; Meta can't post to groups), with the calendar picture if attached. The sender gets ✅/❌ per destination. A message sent to an active group is added to its memory and chat tab. `tidak` cancels. Without a gateway it goes to the demo outbox, and the reply says nothing was really sent.

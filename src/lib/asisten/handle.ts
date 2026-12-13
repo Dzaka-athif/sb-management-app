@@ -7,7 +7,8 @@ import { runAgent } from "./agent";
 import { type LoadedImage, loadImage } from "./media";
 import type { OutFile } from "./tools";
 import { type AsistenGroup, type AsistenNote, type AsistenSettings, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
-import { addLog, answersToday, archiveMessages, pushHistory, readAsisten, registerGroup } from "./store";
+import { membersToRecord } from "./private-logic";
+import { addLog, answersToday, archiveMessages, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
 import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
 import { downloadMedia } from "../whatsapp/client";
 
@@ -48,6 +49,12 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
 
   const history = data.history.get(grupId)?.messages ?? [];
   if (history.some((h) => h.id === m.id)) return { outcome: "duplicate" };
+
+  // Members of a "pribadi" group may use the assistant in a private chat (spec §17.6).
+  if (group.pribadi) {
+    const { add, tag } = membersToRecord(grupId, [{ id: m.from, nama: m.name ?? "" }], data.users);
+    if (add.length || tag.length) await saveUsers([...add, ...tag]).catch((err) => console.error("[asisten] member not recorded", grupId, err));
+  }
 
   const text = (m.text ?? "").trim() || (m.mediaUrl ? "[lampiran]" : "");
   const incoming: HistoryMessage = {
@@ -204,7 +211,7 @@ async function keepPhoto(grupId: string, url: string, history: HistoryMessage[])
 /** WhatsApp shows at most ~1000 characters as a picture caption; longer text goes first as its own message. */
 const CAPTION_MAX = 900;
 
-async function sendReply(gateway: Gateway, to: string, text: string, files: OutFile[]): Promise<void> {
+export async function sendReply(gateway: Gateway, to: string, text: string, files: OutFile[]): Promise<void> {
   const ensure = (r: { ok: boolean; error?: string }) => {
     if (!r.ok) throw new Error(`kirim ke grup gagal: ${r.error ?? "?"}`);
   };
@@ -237,5 +244,22 @@ function isoFrom(ts?: string): string {
 }
 
 function demoGroup(id: string): AsistenGroup {
-  return { id, nama: "Grup percobaan", aktif: true, siapa: "semua", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "" };
+  return { id, nama: "Grup percobaan", aktif: true, siapa: "semua", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "", pribadi: false };
+}
+
+/**
+ * Put everyone seen writing in a group (its chat tab and recent messages) on
+ * the private-chat permit list. Run when a group is marked "pribadi".
+ * Returns how many people were added or newly linked to the group.
+ */
+export async function recordGroupMembers(grupId: string): Promise<number> {
+  const data = await readAsisten({ withLogs: false });
+  const group = data.groups.find((g) => g.id === grupId);
+  if (!group) return 0;
+  const seen = [...(await readArchive(group)), ...(data.history.get(grupId)?.messages ?? [])];
+  const senders = seen.filter((m) => m.from && m.from !== "bot").map((m) => ({ id: m.from, nama: m.name ?? "" }));
+  // Newest name wins: walk newest first.
+  const { add, tag } = membersToRecord(grupId, senders.reverse(), data.users);
+  await saveUsers([...add, ...tag]);
+  return add.length + tag.length;
 }

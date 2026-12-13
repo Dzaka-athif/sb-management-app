@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
-import type { LogStatus } from "@/lib/asisten/schema";
+import { isPrivateChatId, type LogStatus } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 
@@ -33,7 +33,7 @@ async function Activity() {
   await requireAdmin();
   await connection();
   const data = await readAsisten();
-  const name = (id: string) => data.groups.find((g) => g.id === id)?.nama || (id.endsWith("@g.us") ? id : "Grup percobaan");
+  const name = (id: string) => (isPrivateChatId(id) ? "Chat pribadi" : data.groups.find((g) => g.id === id)?.nama || (id.endsWith("@g.us") ? id : "Grup percobaan"));
   const logs = data.logs.slice(0, SHOWN);
   if (!logs.length) return <Notice>Belum ada permintaan.</Notice>;
   const tokensIn = data.logs.reduce((s, l) => s + l.token_masuk, 0);
