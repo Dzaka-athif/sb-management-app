@@ -15,6 +15,7 @@ import { PROVIDER_LABEL, PROVIDERS } from "@/lib/gateway/provider";
 import type { GatewayStatus } from "@/lib/gateway/types";
 import { readOutbox } from "@/lib/gateway/demo";
 import type { CatalogSection } from "@/lib/whatsapp/catalog";
+import { LinkAnnouncement } from "./LinkAnnouncement";
 import { MessageList } from "./MessageList";
 import { MetaTemplateStatus } from "./MetaTemplates";
 import { clearOutboxAction, listGroupsAction, runRemindersViaGatewayAction, sendNewNumberBroadcastAction, setProviderAction, simulateIncomingAction, testSendAction } from "./actions";
@@ -270,6 +271,12 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
           </div>
         </ActionForm>
       </FormCard>
+
+      {sewa ? (
+        <Suspense fallback={<Skeleton rows={2} />}>
+          <LinkAnnouncement via={gwLabel} />
+        </Suspense>
+      ) : null}
 
       {sewa ? (
       <CollapsibleSheet
