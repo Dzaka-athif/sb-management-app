@@ -5,7 +5,9 @@
  */
 import { fold } from "./private-logic";
 import { type AsistenGroup, chatTabSafe, type GroupInfo } from "./schema";
+import type { AsistenData } from "./store";
 import { stampInTimeZone } from "./time";
+import type { GroupReadContext } from "./tools";
 
 const STAND_IN = "info:";
 
@@ -36,7 +38,13 @@ export function standInGroups(infos: GroupInfo[], groups: AsistenGroup[]): Asist
 }
 
 export function standIn(i: GroupInfo): AsistenGroup {
-  return { id: standInId(i.nama), nama: i.nama, aktif: false, siapa: "admin", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: i.tab_chat, pribadi: false };
+  return { id: standInId(i.nama), nama: i.nama, aktif: false, siapa: "admin", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: i.tab_chat, pribadi: false, baca_semua: false };
+}
+
+/** Every group, when this one may read them all and a pengurus asks (spec §17.8). Everyone in the group sees the answer. */
+export function otherGroups(group: AsistenGroup, data: Pick<AsistenData, "groups" | "infos" | "history" | "notes">, pengurus: boolean): GroupReadContext | undefined {
+  if (!group.baca_semua || !pengurus) return undefined;
+  return { groups: data.groups, standIns: standInGroups(data.infos, data.groups), infos: data.infos, history: data.history, allNotes: data.notes };
 }
 
 /** Chat tab of a group without a WhatsApp id. It keeps this name after the assistant joins. */

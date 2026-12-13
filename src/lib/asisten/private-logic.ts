@@ -2,7 +2,7 @@
  * The assistant in a private chat (spec §17.6): who may use it, which groups
  * they may read, and the drafts it prepares for other chats. Pure, for tests.
  */
-import { type AsistenGroup, type AsistenSettings, type AsistenUser, idDigits, userKey } from "./schema";
+import { type AsistenGroup, type AsistenSettings, type AsistenUser, findUser, idDigits, isHiddenId, userKey } from "./schema";
 
 export interface PrivateAccess {
   allowed: boolean;
@@ -26,7 +26,7 @@ export function privateAccess(
 ): PrivateAccess {
   const id = idDigits(from);
   if (!id) return { allowed: false, pengurus: false, groups: [] };
-  const user = users.find((u) => idDigits(u.id) === id);
+  const user = findUser(users, from);
   // A LID's digits are not a phone number, but ADMIN_PHONES may hold an admin's LID too.
   const pengurus = adminPhones.includes(id) || settings.pengirimTambahan.includes(id);
   if (pengurus) return { allowed: true, pengurus: true, nama: user?.nama || undefined, groups: [] };
@@ -54,15 +54,38 @@ export function membersToRecord(
   for (const s of senders) {
     const id = idDigits(s.id);
     if (!id || s.id === "bot" || s.id === "simulasi") continue;
-    const u = users.find((x) => idDigits(x.id) === id);
+    const u = findUser(users, s.id);
     if (!u) {
       const prev = add.get(id);
-      add.set(id, { id: userKey(s.id), nama: prev?.nama || s.nama || "", grup: [groupId], izin: true, diperbarui_pada: "" });
+      add.set(id, { id: userKey(s.id), nama: prev?.nama || s.nama || "", grup: [groupId], izin: true, diperbarui_pada: "", id_wa: "" });
     } else if (!u.grup.includes(groupId) && !tag.has(id)) {
       tag.set(id, { ...u, grup: [...u.grup, groupId], nama: u.nama || s.nama });
     }
   }
   return { add: [...add.values()], tag: [...tag.values()] };
+}
+
+/**
+ * Change someone's name and phone number. The hidden id they were recorded
+ * with moves to `id_wa`, so the group still recognises them. When the number
+ * is already on the list (added by hand), the two rows become one. `row` is
+ * the current id of the row to write, `remove` the row left over. A permit switched off on either row stays off.
+ */
+export function editUser(user: AsistenUser, nama: string, nomor: string, users: AsistenUser[]): { save: AsistenUser; row: string; remove?: string } | { error: string } {
+  const id = userKey(nomor);
+  if (!/^\d{8,13}$/.test(id)) {
+    if (idDigits(nomor) === idDigits(user.id)) return { save: { ...user, nama }, row: user.id };
+    return { error: "Nomor tidak dikenali. Tulis dengan kode negara, mis. 61412345678 atau 6281234567890." };
+  }
+  const id_wa = isHiddenId(user.id) ? user.id : user.id_wa;
+  const other = users.find((u) => u !== user && idDigits(u.id) === id);
+  if (!other) return { save: { ...user, id, id_wa, nama }, row: user.id };
+  if (other.id_wa && id_wa && idDigits(other.id_wa) !== idDigits(id_wa)) return { error: `Nomor itu sudah dipakai ${other.nama || "orang lain"} di daftar ini.` };
+  return {
+    save: { ...other, id, id_wa: id_wa || other.id_wa, nama, grup: [...new Set([...other.grup, ...user.grup])], izin: user.izin && other.izin },
+    row: other.id,
+    remove: user.id,
+  };
 }
 
 // ---------- Finding a group or a person by name ----------

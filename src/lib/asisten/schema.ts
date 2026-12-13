@@ -19,7 +19,7 @@ export const ASISTEN_TABS = {
 export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
 
 export const ASISTEN_COLUMNS = {
-  [ASISTEN_TABS.grup]: ["id", "nama", "aktif", "siapa", "riwayat", "instruksi", "ditemukan_pada", "diperbarui_pada", "tab_chat", "pribadi"],
+  [ASISTEN_TABS.grup]: ["id", "nama", "aktif", "siapa", "riwayat", "instruksi", "ditemukan_pada", "diperbarui_pada", "tab_chat", "pribadi", "baca_semua"],
   [ASISTEN_TABS.riwayat]: ["grup_id", "pesan_json", "diperbarui_pada"],
   [ASISTEN_TABS.catatan]: ["id", "grup_id", "isi", "oleh", "dibuat_pada"],
   [ASISTEN_TABS.log]: ["id", "grup_id", "dari", "permintaan", "jawaban", "alat", "status", "token_masuk", "token_keluar", "dibuat_pada"],
@@ -27,7 +27,7 @@ export const ASISTEN_COLUMNS = {
   /** One row per event; a calendar is all rows with the same grup_id and bulan. */
   [ASISTEN_TABS.kalender]: ["grup_id", "bulan", "judul", "tanggal", "acara", "warna", "diperbarui_pada"],
   /** People who may use the assistant in a private chat (besides ADMIN_PHONES and the extra pengurus ids). */
-  [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada"],
+  [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada", "id_wa"],
   /** What each WhatsApp group is for, written by hand; also groups the assistant isn't in (spec §17.7). */
   [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat", "chat_sampai"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
@@ -53,6 +53,8 @@ export interface AsistenGroup {
   tab_chat: string;
   /** Members of this group (everyone seen writing in it) may use the assistant in a private chat. */
   pribadi: boolean;
+  /** A pengurus asking in this group may have every other group read too (spec §17.8). Everyone here sees the answer. */
+  baca_semua: boolean;
 }
 
 /**
@@ -68,6 +70,11 @@ export interface AsistenUser {
   grup: string[];
   izin: boolean;
   diperbarui_pada: string;
+  /**
+   * The hidden WhatsApp id (LID) they write with in groups, when `id` is their
+   * phone number: a group may show one and a private chat the other.
+   */
+  id_wa: string;
 }
 
 /** What a WhatsApp group is for (spec §17.7). `nama` is the key. */
@@ -245,6 +252,7 @@ export function parseGroup(row: Cell[]): AsistenGroup | null {
     diperbarui_pada: str(o.diperbarui_pada),
     tab_chat: str(o.tab_chat),
     pribadi: yes(o.pribadi),
+    baca_semua: yes(o.baca_semua),
   };
 }
 
@@ -271,7 +279,7 @@ export function parseUser(row: Cell[]): AsistenUser | null {
   const o = rowToObject(ASISTEN_TABS.pengguna, row);
   const id = userKey(str(o.id));
   if (!id) return null;
-  return { id, nama: str(o.nama), grup: list(o.grup), izin: str(o.izin) === "" ? true : yes(o.izin), diperbarui_pada: str(o.diperbarui_pada) };
+  return { id, nama: str(o.nama), grup: list(o.grup), izin: str(o.izin) === "" ? true : yes(o.izin), diperbarui_pada: str(o.diperbarui_pada), id_wa: userKey(str(o.id_wa)) };
 }
 
 /** How a person is kept on the permit list: their number, or "<digits>@lid" so a message can still reach them. */
@@ -279,6 +287,20 @@ export function userKey(id: string): string {
   const d = idDigits(id);
   if (!d) return "";
   return /@lid$/i.test(String(id).trim()) ? `${d}@lid` : d;
+}
+
+/**
+ * A hidden WhatsApp id rather than a phone number. Fonnte sends a LID as bare
+ * digits; those have 14 or more, while the numbers used here have at most 13.
+ */
+export function isHiddenId(id: string): boolean {
+  return /@lid$/i.test(String(id).trim()) || idDigits(id).length >= 14;
+}
+
+/** The person a WhatsApp id belongs to: by number first, else by the hidden id linked to it. */
+export function findUser<T extends Pick<AsistenUser, "id" | "id_wa">>(users: T[], id: string): T | undefined {
+  const d = idDigits(id);
+  return d ? (users.find((u) => idDigits(u.id) === d) ?? users.find((u) => idDigits(u.id_wa) === d)) : undefined;
 }
 
 /** Key of a private chat in the memory, notes and log tabs: "pribadi:<digits>". */

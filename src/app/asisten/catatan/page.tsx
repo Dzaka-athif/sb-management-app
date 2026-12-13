@@ -4,7 +4,7 @@ import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls, selectCls } from "@/components/styles";
 import { FormCard, Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
-import { type AsistenNote, idDigits, isPrivateChatId } from "@/lib/asisten/schema";
+import { type AsistenNote, findUser, isPrivateChatId } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -31,7 +31,7 @@ async function Notes() {
     if (id === "*") return "Semua grup";
     if (isPrivateChatId(id)) {
       const digits = id.slice("pribadi:".length);
-      const who = data.users.find((u) => idDigits(u.id) === digits)?.nama || env.contactNames.get(digits) || digits;
+      const who = findUser(data.users, digits)?.nama || env.contactNames.get(digits) || digits;
       return `Chat pribadi ${who}`;
     }
     return data.groups.find((g) => g.id === id)?.nama || id;

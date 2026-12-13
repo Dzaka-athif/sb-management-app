@@ -46,11 +46,12 @@ export interface ToolContext {
   pictures: HistoryMessage[];
   /** Set in a private chat. */
   private?: PrivateToolContext;
+  /** Set in a group that may read the others (spec §17.8): reading only, nothing is sent or saved elsewhere. */
+  reads?: GroupReadContext;
 }
 
-export interface PrivateToolContext {
-  /** Pengurus read every group and may send; others read their own groups and can't send. */
-  pengurus: boolean;
+/** Groups that can be read besides the one asked in. */
+export interface GroupReadContext {
   /** Groups this chat may read. */
   groups: AsistenGroup[];
   /** Groups the assistant hasn't joined (spec §17.7): known from AsistenInfoGrup, maybe with an imported chat. Pengurus only. */
@@ -61,6 +62,11 @@ export interface PrivateToolContext {
   history: Map<string, { messages: HistoryMessage[] }>;
   /** Every note, so a group's notes can be shown with it. */
   allNotes: AsistenNote[];
+}
+
+export interface PrivateToolContext extends GroupReadContext {
+  /** Pengurus read every group and may send; others read their own groups and can't send. */
+  pengurus: boolean;
   /** People messages can go to. */
   contacts: Contact[];
   /** Set by kirim_pesan: sent once the user answers "ya". */
@@ -97,9 +103,12 @@ export function buildTools(ctx: ToolContext) {
     if (!ctx.used.includes(name)) ctx.used.push(name);
   };
   const priv = ctx.private;
+  const reads: GroupReadContext | undefined = priv ?? ctx.reads;
 
   /** In a private chat the group tools take the group's name as `grup`. */
   const shape = <T extends z.ZodRawShape>(s: T) => (priv ? z.object({ ...s, grup: GRUP.optional() }) : z.object(s));
+  /** For tools that only read: also in a group that may read the others. */
+  const readShape = <T extends z.ZodRawShape>(s: T) => (reads ? z.object({ ...s, grup: GRUP.optional() }) : z.object(s));
   const grupOf = (args: object) => (args as { grup?: string }).grup?.trim() || "";
   const inPrivate = (text: string, extra: string) => (priv ? `${text} ${extra}` : text);
   const groupName = (g: AsistenGroup) => g.nama || g.id;
@@ -107,7 +116,7 @@ export function buildTools(ctx: ToolContext) {
   function findGroup(name: string, list: AsistenGroup[]): AsistenGroup | string {
     const byId = list.find((g) => g.id === name);
     if (byId) return byId;
-    const found = matchByNames(name, list, (g) => namesOf(g, priv?.infos ?? []));
+    const found = matchByNames(name, list, (g) => namesOf(g, reads?.infos ?? []));
     if (found.length === 1) return found[0];
     const names = list.map(groupName).join("; ") || "(tidak ada)";
     if (!found.length) return `Grup "${name}" tidak ditemukan. Grup yang tersedia: ${names}.`;
@@ -118,12 +127,14 @@ export function buildTools(ctx: ToolContext) {
    * The group a tool works on: the group asked in, or in a private chat the
    * `grup` named (or, when `ownChat`, the private chat itself if none is named).
    */
-  function scope(args: object, { ownChat = false, standIns = false } = {}): { grupId: string; group?: AsistenGroup; label: string } | string {
-    if (!priv) return { grupId: ctx.grupId, group: ctx.group, label: "grup ini" };
+  function scope(args: object, { ownChat = false, standIns = false, writes = false } = {}): { grupId: string; group?: AsistenGroup; label: string } | string {
     const name = grupOf(args);
-    if (!name) return ownChat ? { grupId: ctx.grupId, label: "chat pribadi ini" } : `Sebutkan grupnya (parameter grup). Grup yang tersedia: ${priv.groups.map(groupName).join("; ") || "(tidak ada)"}.`;
-    const g = findGroup(name, [...priv.groups, ...priv.standIns]);
+    // From a group, notes and calendars are only ever saved for that group, whatever the call says.
+    if (!reads || (!priv && (writes || !name))) return { grupId: ctx.grupId, group: ctx.group, label: "grup ini" };
+    if (!name) return ownChat ? { grupId: ctx.grupId, label: "chat pribadi ini" } : `Sebutkan grupnya (parameter grup). Grup yang tersedia: ${reads.groups.map(groupName).join("; ") || "(tidak ada)"}.`;
+    const g = findGroup(name, [...reads.groups, ...reads.standIns]);
     if (typeof g !== "string" && isStandIn(g.id) && !standIns) {
+      if (!priv) return `Asisten belum ada di grup ${g.nama}, jadi belum ada kalender yang tersimpan untuk grup itu.`;
       return `Asisten belum ada di grup ${g.nama}, jadi catatan dan kalender untuk grup itu belum bisa disimpan. Keterangan grup itu diisi pengurus di tab AsistenInfoGrup; catatan lain bisa disimpan untuk chat pribadi ini (tanpa parameter grup).`;
     }
     return typeof g === "string" ? g : { grupId: g.id, group: g, label: `grup ${groupName(g)}` };
@@ -225,7 +236,7 @@ export function buildTools(ctx: ToolContext) {
     inputSchema: shape({ isi: z.string().min(1).max(2000) }),
     run: async (args) => {
       mark("simpan_catatan");
-      const sc = scope(args, { ownChat: true });
+      const sc = scope(args, { ownChat: true, writes: true });
       if (typeof sc === "string") return sc;
       const n = await addNote(sc.grupId, args.isi, ctx.sender);
       ctx.notes.push(n);
@@ -256,7 +267,7 @@ export function buildTools(ctx: ToolContext) {
       "Isi kalender bulanan grup ini yang sudah tersimpan (judul dan acara per tanggal, dengan warnanya). Pakai sebelum mengubah kalender yang sudah ada, supaya acara lain tidak hilang.",
       "Di chat pribadi: isi grup dengan nama grup pemilik kalender.",
     ),
-    inputSchema: shape({ bulan: MONTH }),
+    inputSchema: readShape({ bulan: MONTH }),
     run: async (args) => {
       mark("lihat_kalender");
       const sc = scope(args);
@@ -294,7 +305,7 @@ export function buildTools(ctx: ToolContext) {
     run: async (args) => {
       mark("buat_kalender");
       const { bulan, judul, acara } = args;
-      const sc = scope(args);
+      const sc = scope(args, { writes: true });
       if (typeof sc === "string") return sc;
       const n = daysInMonth(bulan);
       const bad = acara.filter((a) => a.tanggal > n).map((a) => a.tanggal);
@@ -336,12 +347,12 @@ export function buildTools(ctx: ToolContext) {
     name: "cari_riwayat",
     description: [
       "Cari di seluruh riwayat chat grup ini, termasuk pesan yang jauh lebih lama dari percakapan terbaru yang sudah kamu lihat.",
-      ...(priv ? ["Di chat pribadi: isi grup dengan nama grupnya; untuk sekadar membaca pesan terbaru sebuah grup, pakai baca_grup."] : []),
+      ...(priv ? ["Di chat pribadi: isi grup dengan nama grupnya; untuk sekadar membaca pesan terbaru sebuah grup, pakai baca_grup."] : reads ? ["Isi grup hanya untuk mencari di grup lain (nama grupnya); tanpa grup = grup ini."] : []),
       "Pakai HANYA bila penanya meminta melihat, mencari atau mengecek pesan lama (mis. \"cek chat bulan lalu\", \"dulu siapa yang bilang …\"), atau jelas merujuk ke sesuatu yang tidak ada di percakapan terbaru.",
       "Isi kata dan/atau rentang tanggal. Hasilnya pesan yang cocok (paling baru di akhir); gambar di hasil diberi nomor dan bisa dibuka dengan lihat_gambar.",
       "Bila tidak ketemu, coba kata lain yang mirip sebelum menyerah.",
     ].join(" "),
-    inputSchema: shape({
+    inputSchema: readShape({
       kata: z.string().max(100).optional().describe("Kata yang dicari; semua kata harus ada. Kosongkan untuk membaca semua pesan di rentang tanggal."),
       pengirim: z.string().max(60).optional().describe("Sebagian nama atau nomor pengirim."),
       dari_tanggal: DATE.optional(),
@@ -376,14 +387,14 @@ export function buildTools(ctx: ToolContext) {
   });
 
   const common = [jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
-  return priv ? [...common, ...privateTools(priv)] : common;
+  return [...common, ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv)] : [])];
 
-  // ---------- Only in a private chat (spec §17.6) ----------
+  // ---------- Other groups: in a private chat (spec §17.6), or a group that may read them all (§17.8) ----------
 
-  function privateTools(p: PrivateToolContext) {
+  function readTools(p: GroupReadContext) {
     const daftarGrup = betaZodTool({
       name: "daftar_grup",
-      description: "Daftar grup WhatsApp yang bisa kamu baca dari chat pribadi ini, dengan jumlah pesan terbaru yang diingat dan kapan terakhir ada pesan.",
+      description: "Daftar grup WhatsApp yang bisa kamu baca dari sini, dengan jumlah pesan terbaru yang diingat dan kapan terakhir ada pesan.",
       inputSchema: z.object({}),
       run: async () => {
         mark("daftar_grup");
@@ -438,7 +449,13 @@ export function buildTools(ctx: ToolContext) {
       },
     });
 
-    const kirimPesan = betaZodTool({
+    return [daftarGrup, bacaGrup];
+  }
+
+  // ---------- Only in a private chat (spec §17.6) ----------
+
+  function sendTool(p: PrivateToolContext) {
+    return betaZodTool({
       name: "kirim_pesan",
       description: [
         "Siapkan pesan untuk dikirim dari nomor asisten ke satu atau beberapa grup, atau ke seseorang (penyewa, pengurus, pengguna asisten) lewat chat pribadi.",
@@ -490,8 +507,6 @@ export function buildTools(ctx: ToolContext) {
         return `Draf ke ${listJoin(p.draft.items.map((i) => i.label))} siap. Sistem menampilkan teks lengkapnya di bawah jawabanmu dan menanyakan "ya/tidak", jadi jangan ulangi teksnya; cukup satu kalimat singkat.`;
       },
     });
-
-    return [daftarGrup, bacaGrup, kirimPesan];
   }
 }
 

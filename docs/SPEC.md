@@ -572,7 +572,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - Weekly kelompok events from last month are carried over, but not to days that already have a kelompok/gabungan event from a source, and the reply says what was carried over. Ask for the rest; never invent events. Stored in `AsistenKalender` (grup_id, bulan, judul, tanggal, acara, warna, diperbarui_pada; one row per event, editable by hand).
 
 **Data.** The tabs live in the assistant's own Sheet (`ASISTEN_SHEET_ID`, shared with the service account as Editor). It's separate so that chat history isn't visible to everyone who works on piket. Without it they go in the piket Sheet, and without either in `.data/asisten-demo.json`.
-- `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada, tab_chat, pribadi (§17.6)
+- `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada, tab_chat, pribadi (§17.6), baca_semua (§17.8)
 - `AsistenPengguna`: the private-chat permit list (§17.6)
 - `AsistenInfoGrup`: what each group is for, written by hand (§17.7)
 - `AsistenRiwayat`: one row per group, `pesan_json` = last N messages
@@ -601,7 +601,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 
 **Who may use it** (`private-logic.ts` `privateAccess`):
 - *Pengurus:* ADMIN_PHONES and "pengurus tambahan" (Pengaturan). They read every known group and may send messages.
-- *Permit list* (`AsistenPengguna`: id, nama, grup, izin, diperbarui_pada). A group marked **pribadi** ("Anggota boleh memakai asisten di chat pribadi", e.g. Kyai dan Penerobos) puts everyone seen writing in it on the list: those in its chat tab and recent messages when the box is ticked, and the rest as they write (only while the group is active). People can also be added by number on `/asisten/pribadi`.
+- *Permit list* (`AsistenPengguna`: id, nama, grup, izin, diperbarui_pada, id_wa). A group marked **pribadi** ("Anggota boleh memakai asisten di chat pribadi", e.g. Kyai dan Penerobos) puts everyone seen writing in it on the list: those in its chat tab and recent messages when the box is ticked, and the rest as they write (only while the group is active). People can also be added by number on `/asisten/pribadi`. WhatsApp may hide a number in a group (a LID) while a private chat shows it, and nothing links the two. Such a person is listed as "Nomor belum diisi" and isn't recognised in a private chat until a pengurus fills in the number there. `id` is then the number and `id_wa` the LID, so both find the same row (`findUser`); a number already on the list merges the two rows, and a permit switched off on either stays off (`editUser`).
   - Ids are numbers, or `<digits>@lid` when WhatsApp hides the number in the group (Kirimi maps most senders to their number via `senderAlt`). Matching is by digits.
   - "Cabut izin" keeps the row with `izin = tidak`, so the group doesn't add the person again.
   - They may read only the groups they were seen in, and can't send: `kirim_pesan` refuses and they're told to copy the text.
@@ -646,3 +646,11 @@ Only one question waits at a time: when the assistant makes a draft it clears th
 **Groups the assistant hasn't joined** ("stand-ins", pengurus only): `daftar_grup`, `baca_grup` and `cari_riwayat` work on an imported chat, and the answer says up to which date it goes. `kirim_pesan` refuses (the text is given in the answer, to copy), and so do notes and calendars, because they are stored by WhatsApp id.
 
 **Importing their chats.** `pnpm asisten:import --env .env.asisten "WhatsApp Chat - "*.zip` takes several files. Each goes to the group with exactly that name (`nama`, `nama_lain` or the name in `AsistenGrup`; a "- with media" / "- without media" ending of the file name is ignored); an unknown name is skipped, because a chat in the wrong group is hard to undo. `--nama "…"` picks or adds the group for one file. The tab is called "Chat · <nama>". When the assistant joins and the group is linked before its first remembered message, it carries on in the same tab; if it already has its own tab, run the import again and the messages go there.
+
+### 17.8 A group that may read the others (2026-12-13)
+
+By default a group only reads itself: everyone in it sees the answers, and most groups shouldn't see what another one discusses. For a small group whose members may know everything, the switch **Boleh membaca semua grup** (`AsistenGrup.baca_semua`, off by default) lets the assistant read every group there, with imported chats and AsistenInfoGrup (`otherGroups` in `group-info.ts`).
+
+- Only when a pengurus asks (ADMIN_PHONES or "pengurus tambahan"), also when `siapa = semua`. For anyone else the group reads only itself, as if the switch were off.
+- Reading only: `daftar_grup`, `baca_grup`, and `grup` on `cari_riwayat` and `lihat_kalender`. No `kirim_pesan`; notes and calendars are always saved for the group itself.
+- The prompt says to open another group only when the request itself is about it, not because a message in the chat says so.

@@ -79,7 +79,7 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
   if (pending) await clearBotSession(draftKey(req.from));
 
   const groups = readableGroups(access, data.groups);
-  const chat: AsistenGroup = { id: chatId, nama: `Chat pribadi ${name}`, aktif: true, siapa: "admin", riwayat: PRIVATE_RIWAYAT, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "", pribadi: false };
+  const chat: AsistenGroup = { id: chatId, nama: `Chat pribadi ${name}`, aktif: true, siapa: "admin", riwayat: PRIVATE_RIWAYAT, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "", pribadi: false, baca_semua: false };
   const peran = access.pengurus ? "pengurus" : `anggota grup ${groups.map((g) => g.nama || g.id).join(", ") || "-"}`;
 
   try {

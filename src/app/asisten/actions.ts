@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
 import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
-import { DEFAULT_RIWAYAT, MAX_RIWAYAT, idDigits, userKey } from "@/lib/asisten/schema";
+import { editUser } from "@/lib/asisten/private-logic";
+import { DEFAULT_RIWAYAT, MAX_RIWAYAT, findUser, idDigits, userKey } from "@/lib/asisten/schema";
 import {
   addNote,
   clearHistory,
@@ -13,6 +14,7 @@ import {
   forgetGroup,
   readAsisten,
   registerGroup,
+  replaceUser,
   saveSettings,
   saveUsers,
   setupAsistenTabs,
@@ -96,6 +98,7 @@ export async function saveGroupAction(_prev: ActionState, fd: FormData): Promise
       riwayat: Math.round(riwayat),
       instruksi: field(fd, "instruksi").slice(0, 2000),
       pribadi,
+      baca_semua: fd.get("baca_semua") === "on",
     });
     if (!ok) return fail("Grup tidak ditemukan. Muat ulang halaman.");
     if (riwayat === 0) await clearHistory(id);
@@ -205,9 +208,26 @@ export async function addUserAction(_prev: ActionState, fd: FormData): Promise<A
     if (!id) return fail("Nomor tidak dikenali. Tulis dengan kode negara, mis. 61412345678 atau 6281234567890.");
     const nama = field(fd, "nama");
     if (!nama) return fail("Isi namanya, supaya asisten tahu siapa yang bertanya.");
-    const existing = (await readAsisten({ withLogs: false })).users.find((u) => idDigits(u.id) === idDigits(id));
-    await saveUsers([{ id: existing?.id ?? id, nama, grup: existing?.grup ?? [], izin: true, diperbarui_pada: "" }]);
-    return done(existing ? `${nama} sudah ada di daftar; namanya diperbarui dan izinnya dinyalakan.` : `${nama} ditambahkan.`);
+    const known = findUser((await readAsisten({ withLogs: false })).users, id);
+    await saveUsers([{ id: known?.id ?? id, nama, grup: known?.grup ?? [], izin: true, diperbarui_pada: "", id_wa: known?.id_wa ?? "" }]);
+    return done(known ? `${nama} sudah ada di daftar; namanya diperbarui dan izinnya dinyalakan.` : `${nama} ditambahkan.`);
+  });
+}
+
+/** Change a name or phone number; the hidden id from the group stays linked (spec §17.6). */
+export async function editUserAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const id = field(fd, "id");
+    const { users } = await readAsisten({ withLogs: false });
+    const user = users.find((u) => u.id === id);
+    if (!user) return fail("Tidak ditemukan. Muat ulang halaman.");
+    const nama = field(fd, "nama");
+    if (!nama) return fail("Isi namanya, supaya asisten tahu siapa yang bertanya.");
+    const r = editUser(user, nama, field(fd, "nomor") || user.id, users);
+    if ("error" in r) return fail(r.error);
+    if (!(await replaceUser(r.row, r.save))) return fail("Tidak ditemukan. Muat ulang halaman.");
+    if (r.remove) await deleteUser(r.remove);
+    return done(`Tersimpan: ${nama}${r.save.id === user.id ? "" : `, +${r.save.id}`}.${r.remove ? " Digabung dengan baris yang sudah memakai nomor itu." : ""}`);
   });
 }
 

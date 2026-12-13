@@ -4,11 +4,11 @@ import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { FormCard, Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
-import { type AsistenUser, idDigits, privateChatId } from "@/lib/asisten/schema";
+import { type AsistenUser, idDigits, isHiddenId, privateChatId } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { addUserAction, deleteUserAction, recordMembersAction, setUserPermitAction } from "../actions";
+import { addUserAction, deleteUserAction, editUserAction, recordMembersAction, setUserPermitAction } from "../actions";
 
 export const metadata = { title: "Chat pribadi" };
 
@@ -69,14 +69,14 @@ async function PrivateChat() {
       ) : null}
 
       <section>
-        <SectionTitle sub="Nomor muncul sebagai LID (angka panjang berakhiran @lid) bila WhatsApp menyembunyikan nomornya di grup. Isi nama supaya asisten dan pengurus tahu siapa itu.">
+        <SectionTitle sub="Di grup, WhatsApp sering menyembunyikan nomor orang, sedangkan di chat pribadi nomornya terlihat. Isi nomor mereka lewat Ubah supaya asisten mengenali mereka di chat pribadi.">
           Boleh memakai asisten ({users.filter((u) => u.izin).length})
         </SectionTitle>
         {users.length ? (
           <Panel className="overflow-hidden">
             <ul className="divide-y divide-line">
               {users.map((u) => (
-                <UserRow key={u.id} user={u} groupName={groupName} lastUsed={lastUsed(data.logs, u)} />
+                <UserRow key={u.id_wa || u.id} user={u} groupName={groupName} lastUsed={lastUsed(data.logs, u)} />
               ))}
             </ul>
           </Panel>
@@ -101,33 +101,60 @@ async function PrivateChat() {
   );
 
   function lastUsed(logs: typeof data.logs, u: AsistenUser): string {
-    const id = privateChatId(u.id);
-    return logs.find((l) => l.grup_id === id)?.dibuat_pada ?? "";
+    const ids = [u.id, u.id_wa].filter(Boolean).map(privateChatId);
+    return logs.find((l) => ids.includes(l.grup_id))?.dibuat_pada ?? "";
   }
 }
 
 function UserRow({ user: u, groupName, lastUsed }: { user: AsistenUser; groupName: (id: string) => string; lastUsed: string }) {
+  const hidden = isHiddenId(u.id);
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 sm:px-6">
-      <div className="min-w-0 flex-1">
-        <p className={`font-medium ${u.izin ? "text-ink" : "text-muted line-through"}`}>{u.nama || "(tanpa nama)"}</p>
-        <p className="mt-0.5 text-sm text-muted">
-          <span className="tabular break-all">{u.id.endsWith("@lid") ? u.id : `+${idDigits(u.id)}`}</span>
-          {u.grup.length ? ` · ${u.grup.map(groupName).join(", ")}` : " · ditambahkan manual"}
-          {lastUsed ? ` · terakhir bertanya ${formatInTimeZone(lastUsed)}` : ""}
-        </p>
-      </div>
-      <div className="flex gap-2">
-        <ActionForm action={setUserPermitAction} submitLabel={u.izin ? "Cabut izin" : "Beri izin"} pendingLabel="…" variant="secondary" layout="button">
-          <input type="hidden" name="id" value={u.id} />
-          <input type="hidden" name="izin" value={u.izin ? "tidak" : "ya"} />
-        </ActionForm>
-        {!u.izin || !u.grup.length ? (
-          <ActionForm action={deleteUserAction} submitLabel="Hapus" pendingLabel="…" variant="secondary" layout="button" confirmText="Hapus dari daftar? Bila ia masih di grup sumber, ia ditambahkan lagi saat menulis di sana (gunakan Cabut izin untuk mencegahnya).">
+    <li>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-3.5 sm:px-6">
+        <div className="min-w-0 flex-1">
+          <p className={`font-medium ${u.izin ? "text-ink" : "text-muted line-through"}`}>{u.nama || "(tanpa nama)"}</p>
+          <p className="mt-0.5 text-sm text-muted">
+            {hidden ? <span className="font-medium text-late-ink">Nomor belum diisi</span> : <span className="tabular break-all">+{idDigits(u.id)}</span>}
+            {u.grup.length ? ` · ${u.grup.map(groupName).join(", ")}` : " · ditambahkan manual"}
+            {lastUsed ? ` · terakhir bertanya ${formatInTimeZone(lastUsed)}` : ""}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <ActionForm action={setUserPermitAction} submitLabel={u.izin ? "Cabut izin" : "Beri izin"} pendingLabel="…" variant="secondary" layout="button">
             <input type="hidden" name="id" value={u.id} />
+            <input type="hidden" name="izin" value={u.izin ? "tidak" : "ya"} />
           </ActionForm>
-        ) : null}
+          {!u.izin || !u.grup.length ? (
+            <ActionForm action={deleteUserAction} submitLabel="Hapus" pendingLabel="…" variant="secondary" layout="button" confirmText="Hapus dari daftar? Bila ia masih di grup sumber, ia ditambahkan lagi saat menulis di sana (gunakan Cabut izin untuk mencegahnya).">
+              <input type="hidden" name="id" value={u.id} />
+            </ActionForm>
+          ) : null}
+        </div>
       </div>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none px-4 pt-1 pb-3.5 sm:px-6">
+          <span className="text-sm font-medium text-ink underline underline-offset-2">
+            <span className="group-open:hidden">{hidden ? "Isi nomor" : "Ubah"}</span>
+            <span className="hidden group-open:inline">Tutup</span>
+          </span>
+        </summary>
+        <div className="border-t border-line bg-well/40 px-4 py-4 sm:px-6">
+          <ActionForm action={editUserAction} submitLabel="Simpan">
+            <input type="hidden" name="id" value={u.id} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nama">
+                <input name="nama" required defaultValue={u.nama} className={inputCls} />
+              </Field>
+              <Field label="Nomor WhatsApp" hint="Dengan kode negara, mis. 61412345678. Periksa lagi: pemilik nomor ini bisa membaca grup di atas.">
+                <input name="nomor" inputMode="tel" required={!hidden} defaultValue={hidden ? "" : idDigits(u.id)} className={inputCls} />
+              </Field>
+            </div>
+            <p className="mt-3 text-sm break-words text-muted">
+              {hidden ? `ID WhatsApp tersembunyi: ${idDigits(u.id)}. Tetap terhubung setelah nomornya diisi.` : u.id_wa ? `Terhubung dengan ID WhatsApp tersembunyi ${idDigits(u.id_wa)}.` : ""}
+            </p>
+          </ActionForm>
+        </div>
+      </details>
     </li>
   );
 }

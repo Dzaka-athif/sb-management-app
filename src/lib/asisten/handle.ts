@@ -5,9 +5,9 @@ import type { Gateway, GatewayIncoming } from "../gateway/types";
 import { addressedTo, recentImageFor } from "./address";
 import { runAgent } from "./agent";
 import { type LoadedImage, loadImage } from "./media";
-import type { OutFile } from "./tools";
+import type { GroupReadContext, OutFile } from "./tools";
 import { type AsistenGroup, type AsistenNote, type AsistenSettings, type GroupInfo, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
-import { infoFor } from "./group-info";
+import { infoFor, otherGroups } from "./group-info";
 import { membersToRecord } from "./private-logic";
 import { addLog, answersToday, archiveMessages, noteLiveSince, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
 import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
@@ -103,6 +103,7 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
   return answer(gateway, {
     group,
     info: infoFor(group, data.infos),
+    reads: otherGroups(group, data, isPengurus(data.settings, m.from)),
     history,
     notes: data.notes,
     settings: data.settings,
@@ -126,6 +127,8 @@ export async function simulateGroupRequest(gateway: Gateway, grupId: string, sen
   return answer(gateway, {
     group,
     info: infoFor(group, data.infos),
+    // Asked from the website, which only admins can open.
+    reads: otherGroups(group, data, true),
     history,
     notes: data.notes,
     settings: data.settings,
@@ -142,6 +145,7 @@ async function answer(
   a: {
     group: AsistenGroup;
     info?: GroupInfo;
+    reads?: GroupReadContext;
     history: HistoryMessage[];
     notes: AsistenNote[];
     settings: AsistenSettings;
@@ -161,6 +165,7 @@ async function answer(
     const result = await runAgent({
       group,
       info: a.info,
+      reads: a.reads,
       history: a.history,
       notes: a.notes.filter((n) => n.grup_id === group.id || n.grup_id === "*"),
       senderName: a.senderName,
@@ -237,7 +242,10 @@ export async function sendReply(gateway: Gateway, to: string, text: string, file
 
 /** "admin" groups: ADMIN_PHONES plus the extra ids in the settings (e.g. a pengurus who appears as a LID). */
 export function mayAsk(group: Pick<AsistenGroup, "siapa">, settings: Pick<AsistenSettings, "pengirimTambahan">, from: string): boolean {
-  if (group.siapa === "semua") return true;
+  return group.siapa === "semua" || isPengurus(settings, from);
+}
+
+export function isPengurus(settings: Pick<AsistenSettings, "pengirimTambahan">, from: string): boolean {
   if (!from.endsWith("@lid") && isAdminPhone(from)) return true;
   const id = idDigits(from);
   return !!id && (settings.pengirimTambahan.includes(id) || env.adminPhones.includes(id));
@@ -250,7 +258,7 @@ function isoFrom(ts?: string): string {
 }
 
 function demoGroup(id: string): AsistenGroup {
-  return { id, nama: "Grup percobaan", aktif: true, siapa: "semua", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "", pribadi: false };
+  return { id, nama: "Grup percobaan", aktif: true, siapa: "semua", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: "", pribadi: false, baca_semua: false };
 }
 
 /**

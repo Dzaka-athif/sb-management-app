@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseAsistenPrefix } from "../whatsapp/commands";
-import { draftPreview, matchByName, membersToRecord, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
-import { type AsistenGroup, type AsistenUser, parseGroup, parseUser, privateChatId, userKey } from "./schema";
+import { draftPreview, editUser, matchByName, membersToRecord, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
+import { type AsistenGroup, type AsistenUser, findUser, isHiddenId, parseGroup, parseUser, privateChatId, userKey } from "./schema";
 
-const user = (id: string, over: Partial<AsistenUser> = {}): AsistenUser => ({ id, nama: "", grup: [], izin: true, diperbarui_pada: "", ...over });
+const user = (id: string, over: Partial<AsistenUser> = {}): AsistenUser => ({ id, nama: "", grup: [], izin: true, diperbarui_pada: "", id_wa: "", ...over });
 const group = (id: string, nama: string): AsistenGroup => ({
   id,
   nama,
@@ -15,6 +15,7 @@ const group = (id: string, nama: string): AsistenGroup => ({
   diperbarui_pada: "",
   tab_chat: "",
   pribadi: false,
+  baca_semua: false,
 });
 
 const KYAI = "1203630001@g.us";
@@ -41,6 +42,45 @@ describe("privateAccess", () => {
   it("refuses someone whose permit was switched off, or who isn't listed", () => {
     expect(privateAccess("6281234567890", settings, [user("6281234567890", { izin: false })], admins).allowed).toBe(false);
     expect(privateAccess("6281111111111", settings, [], admins).allowed).toBe(false);
+  });
+});
+
+describe("a person with a number and a hidden id", () => {
+  const LID = "235501764276283";
+  const basit = user(LID, { nama: "Basit Febrian", grup: [KYAI] });
+  const edited = editUser(basit, "Basit", "0412 345 678", [basit]);
+  it("is moved to their phone number, keeping the hidden id and the groups", () => {
+    expect(edited).toEqual({ row: LID, save: { ...basit, id: "61412345678", id_wa: LID, nama: "Basit" } });
+  });
+  it("is then recognised in a private chat and in the group, once", () => {
+    const users = [(edited as { save: AsistenUser }).save];
+    expect(privateAccess("61412345678", settings, [basit], admins).allowed).toBe(false);
+    expect(privateAccess("61412345678", settings, users, admins)).toMatchObject({ allowed: true, pengurus: false, groups: [KYAI] });
+    expect(membersToRecord(KYAI, [{ id: LID, nama: "Basit Febrian" }], users)).toEqual({ add: [], tag: [] });
+    expect(membersToRecord(PENGURUS, [{ id: LID, nama: "" }], users).tag[0]).toMatchObject({ id: "61412345678", id_wa: LID, grup: [KYAI, PENGURUS] });
+    expect(privateAccess(LID, settings, [{ ...users[0], izin: false }], admins).allowed).toBe(false);
+  });
+  it("can have a mistyped number corrected", () => {
+    const typo = user("61412345679", { nama: "Basit", id_wa: LID, grup: [KYAI] });
+    expect(editUser(typo, "Basit", "61412345678", [typo])).toMatchObject({ row: "61412345679", save: { id: "61412345678", id_wa: LID } });
+  });
+  it("is merged with a row already added by hand, and stays off if either was", () => {
+    const manual = user("61412345678", { nama: "Basit (manual)" });
+    expect(editUser(basit, "Basit", "61412345678", [basit, manual])).toMatchObject({ row: "61412345678", remove: LID, save: { id: "61412345678", id_wa: LID, grup: [KYAI], izin: true } });
+    expect(editUser(basit, "Basit", "61412345678", [basit, { ...manual, izin: false }])).toMatchObject({ save: { izin: false } });
+  });
+  it("can't take a number that belongs to someone else", () => {
+    const other = user("61412345678", { nama: "Fauzan", id_wa: "158970044018893" });
+    expect(editUser(basit, "Basit", "61412345678", [basit, other])).toEqual({ error: "Nomor itu sudah dipakai Fauzan di daftar ini." });
+  });
+  it("refuses something that isn't a number, but lets only the name change", () => {
+    expect(editUser(basit, "Basit", "123", [basit])).toHaveProperty("error");
+    expect(editUser(basit, "Basit F.", LID, [basit])).toEqual({ row: LID, save: { ...basit, nama: "Basit F." } });
+  });
+  it("tells hidden ids from numbers, and reads rows from before the column", () => {
+    expect([LID, "22643252154442", "1@lid", "61412345678", "6281234567890"].map(isHiddenId)).toEqual([true, true, true, false, false]);
+    expect(parseUser([LID, "Basit", KYAI, "ya", ""])!.id_wa).toBe("");
+    expect(findUser([basit], "")).toBeUndefined();
   });
 });
 
@@ -151,6 +191,7 @@ describe("schema", () => {
     expect(parseUser(["123456789012345@lid", "Hasan", `${KYAI}, ${PENGURUS}`, "", ""])).toEqual({
       id: "123456789012345@lid",
       nama: "Hasan",
+      id_wa: "",
       grup: [KYAI, PENGURUS],
       izin: true,
       diperbarui_pada: "",

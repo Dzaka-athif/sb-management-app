@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
 import { checkboxCls, inputCls, selectCls } from "@/components/styles";
-import { FormCard, Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
+import { CollapsibleSheet, Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
 import { MAX_RIWAYAT, type AsistenGroup } from "@/lib/asisten/schema";
 import { answersToday, readAsisten, type GroupHistory } from "@/lib/asisten/store";
@@ -60,20 +60,8 @@ async function Groups() {
         </ul>
       </Panel>
 
-      {data.groups.length ? (
-        <section className="space-y-5">
-          {data.groups.map((g) => (
-            <GroupCard key={g.id} group={g} history={data.history.get(g.id)} today={answersToday(data.logs, g.id)} limit={data.settings.batasHarian} />
-          ))}
-        </section>
-      ) : (
-        <Notice>
-          Belum ada grup. Masukkan nomor asisten ke grup WhatsApp, lalu kirim pesan apa saja di grup itu: grupnya akan muncul di sini (belum aktif). Atau tambahkan id grupnya di bawah.
-        </Notice>
-      )}
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <FormCard title="Coba asisten" description="Tanya asisten dari sini. Jawabannya tampil di bawah, tidak dikirim ke WhatsApp, dan tidak masuk ingatan grup.">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <CollapsibleSheet title="Coba asisten" sub="Tanya asisten dari sini. Jawabannya tampil di bawah, tidak dikirim ke WhatsApp, dan tidak masuk ingatan grup.">
           <ActionForm action={simulateAction} submitLabel="Tanya" pendingLabel="Asisten berpikir…" layout="footer">
             <div className="grid gap-4">
               <Field label="Sebagai grup">
@@ -97,9 +85,9 @@ async function Groups() {
               </Field>
             </div>
           </ActionForm>
-        </FormCard>
+        </CollapsibleSheet>
 
-        <FormCard title="Tambah grup" description='Biasanya tidak perlu: grup muncul sendiri. Id grup ada di dasbor Kirimi (tab Grup), berakhiran "@g.us".'>
+        <CollapsibleSheet title="Tambah grup" sub='Biasanya tidak perlu: grup muncul sendiri. Id grup ada di dasbor Kirimi (tab Grup), berakhiran "@g.us".'>
           <ActionForm action={addGroupAction} submitLabel="Tambah" layout="footer" resetOnSuccess>
             <div className="grid gap-4">
               <Field label="Id grup">
@@ -110,8 +98,20 @@ async function Groups() {
               </Field>
             </div>
           </ActionForm>
-        </FormCard>
+        </CollapsibleSheet>
       </div>
+
+      {data.groups.length ? (
+        <section className="space-y-5">
+          {data.groups.map((g) => (
+            <GroupCard key={g.id} group={g} history={data.history.get(g.id)} today={answersToday(data.logs, g.id)} limit={data.settings.batasHarian} />
+          ))}
+        </section>
+      ) : (
+        <Notice>
+          Belum ada grup. Masukkan nomor asisten ke grup WhatsApp, lalu kirim pesan apa saja di grup itu: grupnya akan muncul di sini (belum aktif). Atau tambahkan id grupnya di atas.
+        </Notice>
+      )}
     </div>
   );
 }
@@ -120,7 +120,7 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
   const remembered = history?.messages.length ?? 0;
   const last = history?.diperbarui_pada;
   return (
-    <FormCard
+    <CollapsibleSheet
       title={
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {g.nama || "Grup tanpa nama"}
@@ -129,29 +129,29 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
           </span>
         </span>
       }
-      description={
-        <>
-          <span className="tabular break-all">{g.id}</span>
-          <span className="block">
-            {g.aktif
-              ? `${remembered} pesan terbaru dibaca${last ? `, terakhir ${formatInTimeZone(last)}` : ""} · ${today}/${limit} jawaban hari ini`
-              : `Ditemukan ${g.ditemukan_pada ? formatInTimeZone(g.ditemukan_pada) : "-"}. Asisten diam dan tidak mengingat apa pun di grup ini sampai dinyalakan.`}
-          </span>
-          {g.tab_chat ? (
-            <span className="block">
-              Riwayat lengkap: tab{" "}
-              {env.asistenSheetId ? (
-                <a href={`https://docs.google.com/spreadsheets/d/${env.asistenSheetId}`} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
-                  {g.tab_chat}
-                </a>
-              ) : (
-                <span className="font-medium text-ink">{g.tab_chat}</span>
-              )}
-            </span>
-          ) : null}
-        </>
+      sub={
+        g.aktif
+          ? `${remembered} pesan terbaru dibaca${last ? `, terakhir ${formatInTimeZone(last)}` : ""} · ${today}/${limit} jawaban hari ini`
+          : `Ditemukan ${g.ditemukan_pada ? formatInTimeZone(g.ditemukan_pada) : "-"}. Asisten diam dan tidak mengingat apa pun di grup ini sampai dinyalakan.`
       }
     >
+      <div className="border-b border-line px-4 py-3 text-[0.92rem] text-muted sm:px-6">
+        <p>
+          Id grup: <span className="tabular break-all">{g.id}</span>
+        </p>
+        {g.tab_chat ? (
+          <p>
+            Riwayat lengkap: tab{" "}
+            {env.asistenSheetId ? (
+              <a href={`https://docs.google.com/spreadsheets/d/${env.asistenSheetId}`} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
+                {g.tab_chat}
+              </a>
+            ) : (
+              <span className="font-medium text-ink">{g.tab_chat}</span>
+            )}
+          </p>
+        ) : null}
+      </div>
       <ActionForm action={saveGroupAction} submitLabel="Simpan" layout="footer">
         <input type="hidden" name="id" value={g.id} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -168,6 +168,15 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
               <span className="block font-medium text-ink">Anggota boleh memakai asisten di chat pribadi</span>
               <span className="block text-sm text-muted">
                 Semua yang pernah menulis di grup ini masuk daftar Chat pribadi, dan bisa membaca grup ini lewat asisten. Mengirim pesan ke grup hanya untuk pengurus.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 sm:col-span-2">
+            <input type="checkbox" name="baca_semua" defaultChecked={g.baca_semua} className={`mt-0.5 ${checkboxCls}`} />
+            <span>
+              <span className="block font-medium text-ink">Boleh membaca semua grup</span>
+              <span className="block text-sm text-muted">
+                Bila pengurus yang bertanya di sini, asisten juga membaca grup lain dan chat yang diimpor. Semua anggota grup ini melihat jawabannya, jadi nyalakan hanya di grup yang boleh tahu isi semua grup.
               </span>
             </span>
           </label>
@@ -208,7 +217,7 @@ function GroupCard({ group: g, history, today, limit }: { group: AsistenGroup; h
           <input type="hidden" name="id" value={g.id} />
         </ActionForm>
       </div>
-    </FormCard>
+    </CollapsibleSheet>
   );
 }
 

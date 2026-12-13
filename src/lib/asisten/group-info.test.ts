@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatSpan, groupNameFromExportFile, groupsNamed, infoFor, infoList, infoText, isStandIn, namesOf, standInChatTab, standInGroups, withImportedUntil, withLiveSince } from "./group-info";
+import { chatSpan, groupNameFromExportFile, groupsNamed, infoFor, infoList, infoText, isStandIn, namesOf, otherGroups, standInChatTab, standInGroups, withImportedUntil, withLiveSince } from "./group-info";
 import { matchByNames } from "./private-logic";
 import { type AsistenGroup, parseGroup, parseGroupInfo } from "./schema";
 
@@ -62,6 +62,21 @@ describe("text for the assistant", () => {
   it("leaves out empty columns", () => {
     expect(infoText(jamaah)).toBe("Gabungan Sydney 1 & 2");
     expect(infoText(info("Interstate"))).toBe("");
+  });
+});
+
+describe("otherGroups", () => {
+  const data = { groups: [kyaiGroup], infos, history: new Map(), notes: [] };
+  const open = { ...kyaiGroup, baca_semua: true };
+  it("opens every group only when the switch is on and a pengurus asks", () => {
+    expect(otherGroups(open, data, true)).toMatchObject({ groups: [kyaiGroup], infos });
+    expect(otherGroups(open, data, true)!.standIns).toHaveLength(2);
+    expect(otherGroups(open, data, false)).toBeUndefined();
+    expect(otherGroups(kyaiGroup, data, true)).toBeUndefined();
+  });
+  it("is off for rows from before the column existed", () => {
+    expect(kyaiGroup.baca_semua).toBe(false);
+    expect(parseGroup([KYAI, "X", "ya", "admin", 50, "", "", "", "", "", "ya"])!.baca_semua).toBe(true);
   });
 });
 

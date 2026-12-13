@@ -136,6 +136,7 @@ export async function registerGroup(id: string, nama = ""): Promise<AsistenGroup
     diperbarui_pada: nowIso(),
     tab_chat: "",
     pribadi: false,
+    baca_semua: false,
   };
   const b = await getBackend();
   await b.appendRows(ASISTEN_TABS.grup, [objectToRow(ASISTEN_TABS.grup, group)]);
@@ -371,6 +372,16 @@ export async function saveUsers(users: AsistenUser[]): Promise<void> {
     else await b.updateRow(ASISTEN_TABS.pengguna, i, userRow(u));
   }
   if (fresh.length) await b.appendRows(ASISTEN_TABS.pengguna, fresh);
+}
+
+/** Write a person's row, found by the id it has now (which the update may change). */
+export async function replaceUser(currentId: string, user: AsistenUser): Promise<boolean> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.pengguna]))[ASISTEN_TABS.pengguna] ?? [];
+  const idx = rows.findIndex((r) => idDigits(parseUser(r)?.id ?? "") === idDigits(currentId));
+  if (idx < 0) return false;
+  await b.updateRow(ASISTEN_TABS.pengguna, idx, userRow(user));
+  return true;
 }
 
 export async function deleteUser(id: string): Promise<boolean> {
