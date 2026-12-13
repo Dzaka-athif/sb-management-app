@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ParentLink } from "@/components/NavLinks";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
 import { buttonCls, Skeleton } from "@/components/ui";
-import { isAdmin } from "@/lib/auth";
+import { canViewRenters, isAdmin } from "@/lib/auth";
 import { applyOldDebtPayments } from "@/lib/history";
 import { computeStatus } from "@/lib/billing/engine";
 import { BOT_NUMBER_DISPLAY } from "@/lib/broadcast";
@@ -19,8 +19,9 @@ export const metadata = { title: "Status sewa Anda" };
 /**
  * A renter's own page. No password: [id] is the code in their private link
  * (renter-link.ts), sent by the bot. It shows a first name only, as a link can
- * be forwarded, and no way to the other renters. A signed-in pengurus also gets
- * the full name, the way back to Ringkasan and one to this renter's admin page.
+ * be forwarded, and no way to the other renters. Someone who may see the list
+ * (admin or view-only link) also gets the full name and the way back to it; an
+ * admin, one to this renter's admin page too.
  */
 export default function RenterPage({ params }: PageProps<"/sb-management/penyewa/[id]">) {
   return (
@@ -36,12 +37,12 @@ async function RenterDetail({ params }: { params: PageProps<"/sb-management/peny
   const code = decodeURIComponent((await params).id);
   await connection();
   const snap = await getSnapshotCached();
-  const admin = await isAdmin();
+  const [admin, viewer] = await Promise.all([isAdmin(), canViewRenters()]);
   const renter = renterByCode(code, snap.renters);
   if (!renter) {
     // Links from before the private codes carried the renter id. A pengurus still gets where they were going;
     // for anyone else an old link and a made-up one look the same.
-    const old = admin && snap.renters.find((r) => r.id === code);
+    const old = viewer && snap.renters.find((r) => r.id === code);
     if (old) redirect(renterPath(old));
     return <OldLink />;
   }
@@ -49,17 +50,19 @@ async function RenterDetail({ params }: { params: PageProps<"/sb-management/peny
   const status = computeStatus(renter, snap.payments, today, 2);
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
   const history = applyOldDebtPayments(await getHistoryCached(renter.id), payments);
-  const nama = admin ? renter.nama : renter.nama.trim().split(/\s+/)[0];
+  const nama = viewer ? renter.nama : renter.nama.trim().split(/\s+/)[0];
 
   return (
     <div className="space-y-12">
       <div>
-        {admin ? (
+        {viewer ? (
           <div className="-mt-3 mb-4 flex items-center justify-between gap-4 text-[0.95rem] sm:-mt-4">
             <ParentLink parent={{ href: "/sb-management", label: "Ringkasan" }} />
-            <Link href={`/sb-management/admin/penyewa/${encodeURIComponent(renter.id)}`} className={buttonCls("secondary")}>
-              Kelola di admin
-            </Link>
+            {admin ? (
+              <Link href={`/sb-management/admin/penyewa/${encodeURIComponent(renter.id)}`} className={buttonCls("secondary")}>
+                Kelola di admin
+              </Link>
+            ) : null}
           </div>
         ) : null}
         <StatusBlock renter={{ ...renter, nama }} status={status} room={roomLabel(renter, snap.rooms)} bleed="page" />

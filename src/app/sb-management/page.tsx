@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { OverviewBoard } from "@/components/OverviewBoard";
 import { DateLine, PageTitle, Skeleton } from "@/components/ui";
-import { requireAdmin } from "@/lib/auth";
+import { requireViewer } from "@/lib/auth";
 import { getAllHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { monthName } from "@/lib/format";
@@ -24,7 +24,7 @@ export default function HomePage() {
 }
 
 async function Overview() {
-  await requireAdmin();
+  await requireViewer();
   const [snap, history] = await Promise.all([getSnapshotCached(), getAllHistoryCached()]);
   const today = todaySydney();
   const { rows, summaries, monthPayments } = buildOverview(snap, today, history);

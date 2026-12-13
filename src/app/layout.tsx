@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { Suspense } from "react";
+import { HeaderForVisitor } from "@/components/HeaderForVisitor";
 import { SiteHeader } from "@/components/NavLinks";
 import "./globals.css";
 
@@ -25,7 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={`${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <header className="bg-surface">
-          <SiteHeader />
+          <Suspense fallback={<SiteHeader admin={false} />}>
+            <HeaderForVisitor />
+          </Suspense>
           <div className="perf" aria-hidden="true" />
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-10">{children}</main>

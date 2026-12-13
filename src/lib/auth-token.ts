@@ -5,6 +5,10 @@
 export const SESSION_COOKIE = "sb_admin";
 export const SESSION_DAYS = 30;
 
+/** Holds the code of a view-only link once it has been opened; checked again on every request. */
+export const VIEWER_COOKIE = "sb_lihat";
+export const VIEWER_DAYS = 180;
+
 const enc = new TextEncoder();
 
 async function hmac(secret: string, data: string): Promise<string> {

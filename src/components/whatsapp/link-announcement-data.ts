@@ -3,7 +3,7 @@ import { todaySydney } from "@/lib/dates";
 import { getBotSession, readSnapshot } from "@/lib/db/store";
 import { env } from "@/lib/env";
 import { LINK_ANNOUNCEMENT_KEY, linkRecipients, MIN_SECRET_LENGTH, type LinkAnnouncementState } from "@/lib/link-announcement";
-import { renterPath } from "@/lib/renter-link";
+import { renterPath, viewerPath } from "@/lib/renter-link";
 
 /** Who gets the private-link announcement, who already had it, and what would stop it. For the page and the action alike. */
 export async function readLinkAnnouncement() {
@@ -14,9 +14,8 @@ export async function readLinkAnnouncement() {
     payments: snap.payments,
     today: todaySydney(),
     notify: env.paymentNotifyContacts,
-    sender: env.adminContacts[0]?.name || "admin",
-    listUrl: `${env.publicBaseUrl}/sb-management`,
     linkOf: (r) => `${env.publicBaseUrl}${renterPath(r)}`,
+    viewerLinkOf: (c) => `${env.publicBaseUrl}${viewerPath(c)}`,
   });
   const problem =
     env.sessionSecret.length < MIN_SECRET_LENGTH && !env.demoMode

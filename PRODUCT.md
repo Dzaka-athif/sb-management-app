@@ -10,7 +10,7 @@ web
 
 - **Renters** of Rumah Sabilillah's rooms in Sydney (houses SB3 and SB7): mostly Indonesian, many older, almost always on a phone. They open their own status page from a link in a WhatsApp message (reminder or receipt) to see whether they are paid up, what is due next and their payment history. Some read English instead of Indonesian.
 - **Pengurus (admins)**: one or two committee members (currently Athif) who record payments, check transfer proofs, manage renters and rooms, and watch reminders and the WhatsApp log. They work on phone and laptop equally.
-- **Ringkasan (overview) readers**: pengurus, signed in. Renters see only their own page (since 2026-12-14).
+- **Ringkasan (overview) readers**: pengurus, signed in or (view only) from a personal link. Renters see only their own page (since 2026-12-14).
 
 ## Product Purpose
 
@@ -33,7 +33,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 
 - Next.js App Router on Vercel; Google Sheets as the database; WhatsApp Cloud API; Claude reads transfer screenshots.
 - Interface language is Bahasa Indonesia; renter messages can be English per renter. Money in AUD ($).
-- Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: overview `/sb-management` (admin login), a renter's own page `/sb-management/penyewa/<code>` (private link, no login), admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Piket & Pengumuman (admin only) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). `/login`.
+- Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: overview `/sb-management` (admin login or a personal view-only link), a renter's own page `/sb-management/penyewa/<code>` (private link, no login), admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Piket & Pengumuman (admin only) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). `/login`.
 - Terms in use: Penyewa (renter), Kamar (room), Lunas (paid), Belum dibayar (unpaid), Sebagian (partial), Terlambat (late), Tunggakan (arrears), Tunggakan lama (old debt), Cicilan (instalment), Kuitansi (receipt), Pengingat (reminder), Pengurus (committee), Keluar (moved out).
 
 ## Brand Commitments

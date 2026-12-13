@@ -431,6 +431,15 @@ export function templateLink(name: TemplateName, lang: Lang, baseUrl: string, ur
   return { text, url: `${baseUrl}${link.path.replace("{{1}}", encodeURIComponent(urlParam ?? ""))}` };
 }
 
+/**
+ * A payment notice with both links written out: the renter's page, and the
+ * reader's own link to the renter list. These notices get forwarded, so the
+ * second says it is theirs alone.
+ */
+export function paymentNoticeWithLinks(text: string, renter: { text: string; url: string }, reader: string, listUrl: string): string {
+  return `${text}\n\n${renter.text}:\n${renter.url}\n\nDaftar semua penyewa (link khusus ${reader || "Anda"}, mohon jangan diteruskan):\n${listUrl}`;
+}
+
 /** "Mbak Ratna" / "Brother Omar": the {{1}} after the salam. */
 export function greetingName(r: Pick<Renter, "sapaan" | "nama" | "bahasa">): string {
   const first = r.nama.split(/\s+/)[0];

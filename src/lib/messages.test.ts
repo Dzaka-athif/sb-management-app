@@ -12,6 +12,7 @@ import {
   statusLine,
   statusReplyText,
   templateLink,
+  paymentNoticeWithLinks,
 } from "./messages";
 import { fxPayment, fxRenter } from "./test-fixtures";
 
@@ -139,5 +140,12 @@ describe("old-debt reminder", () => {
     const en = oldDebtReminderText(fxRenter({ nama: "Omar Khalid", sapaan: "Bapak", bahasa: "en" }), { total: 400, paid: 0, remaining: 400 });
     expect(en).toContain("Your remaining old arrears are $400 (of $400 in total).");
     expect(templateLink("pengingat_tunggakan_lama", "en", "https://x.test", "P-ABC")).toEqual({ text: "View status", url: "https://x.test/sb-management/penyewa/P-ABC" });
+  });
+});
+
+describe("payment notice with links", () => {
+  it("adds the renter's page, then the reader's own list link marked as theirs", () => {
+    const text = paymentNoticeWithLinks("Pembayaran diterima.", { text: "Lihat status penyewa", url: "https://x.test/r" }, "Pak Harun", "https://x.test/l");
+    expect(text).toBe("Pembayaran diterima.\n\nLihat status penyewa:\nhttps://x.test/r\n\nDaftar semua penyewa (link khusus Pak Harun, mohon jangan diteruskan):\nhttps://x.test/l");
   });
 });

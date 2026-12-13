@@ -6,9 +6,8 @@ const base = {
   payments: [],
   today: "2026-12-14",
   notify: [],
-  sender: "Athif",
-  listUrl: "https://x.test/sb-management",
   linkOf: (r: { id: string }) => `https://x.test/link-${r.id}`,
+  viewerLinkOf: (c: { phone: string }) => `https://x.test/lihat-${c.phone}`,
 };
 
 describe("linkRecipients", () => {
@@ -43,11 +42,11 @@ describe("linkRecipients", () => {
     expect(missing).toEqual(["Tanpa Nomor"]);
   });
 
-  it("tells the notification contacts about the password, without any renter's link", () => {
+  it("gives the notification contacts their own view-only link, and no renter's", () => {
     const { list } = linkRecipients({ ...base, renters: [], notify: [{ phone: "61400000021", name: "Pak Harun" }, { phone: "0400000021", name: "Pak Harun" }] });
     expect(list).toHaveLength(1);
     expect(list[0].text).toContain("Pak Harun");
-    expect(list[0].text).toContain("kata sandinya akan dikirim langsung oleh Athif");
+    expect(list[0].text).toContain("https://x.test/lihat-61400000021\n");
     expect(list[0].text).not.toContain("/link-");
   });
 });

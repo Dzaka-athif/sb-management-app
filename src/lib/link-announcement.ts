@@ -6,9 +6,10 @@ import type { Payment, Renter } from "./types";
 
 /**
  * One-off announcement (2026-12-14): renter pages now open only from a private
- * link, and the renter list needs the admin login (spec §7.1). Unlike
+ * link, and the renter list from the admin login or a pengurus' view-only link (spec §7.1). Unlike
  * `broadcast.ts` every message is different, as each renter gets their own
- * link. Goes to renters and to the payment-notification contacts. Pure, for tests.
+ * link. Goes to renters, and with their view-only link to the payment-notification
+ * contacts. Pure, for tests.
  */
 
 /** Bot-session key holding who has had it, so a second press only sends to the rest. */
@@ -40,9 +41,9 @@ export function renterLinkText(renter: Pick<Renter, "nama" | "sapaan" | "bahasa"
   return `Assalamualaikum wr wb, ${greetingName(renter)},\n\nMulai sekarang halaman status sewa Rumah Sabilillah hanya bisa dibuka lewat link pribadi. Setiap penyewa hanya bisa melihat halamannya sendiri, dan link yang lama sudah tidak berlaku.\n\nLink pribadi Anda:\n${url}\n\nMohon simpan link ini dan jangan dibagikan, karena siapa pun yang punya link ini bisa membuka halaman Anda. Kalau link hilang, kirim kata *status* ke nomor ini.\n\nAlhamdulillahi jazakumullohu khoiro.`;
 }
 
-/** For the payment-notification contacts. `sender` is who will give them the password, in person. */
-export function notifyLinkText(name: string, listUrl: string, sender: string): string {
-  return `Assalamualaikum wr wb${name ? `, ${name}` : ""},\n\nInfo dari Rumah Sabilillah: mulai sekarang halaman status penyewa hanya bisa dibuka lewat link pribadi yang dikirim ke masing-masing penyewa. Setiap penyewa hanya bisa melihat halamannya sendiri.\n\nDaftar semua penyewa sekarang memerlukan kata sandi. Kalau ingin membukanya, kata sandinya akan dikirim langsung oleh ${sender}. Halamannya:\n${listUrl}\n\nAlhamdulillahi jazakumullohu khoiro.`;
+/** For the payment-notification contacts, with their own view-only link to the renter list. */
+export function notifyLinkText(name: string, url: string): string {
+  return `Assalamualaikum wr wb${name ? `, ${name}` : ""},\n\nInfo dari Rumah Sabilillah: mulai sekarang halaman status penyewa hanya bisa dibuka lewat link pribadi yang dikirim ke masing-masing penyewa. Setiap penyewa hanya bisa melihat halamannya sendiri.\n\nDaftar semua penyewa sekarang juga dikunci.${name ? ` ${name}` : " Anda"} bisa membukanya tanpa kata sandi lewat link khusus ini:\n${url}\n\nDari daftar itu, halaman setiap penyewa juga bisa dibuka. Link ini hanya untuk melihat, jadi tidak bisa mengubah data.\n\nMohon simpan link ini dan jangan dibagikan, karena siapa pun yang punya link ini bisa melihat data semua penyewa.\n\nAlhamdulillahi jazakumullohu khoiro.`;
 }
 
 /**
@@ -55,9 +56,8 @@ export function linkRecipients(input: {
   payments: Payment[];
   today: DateStr;
   notify: NamedPhone[];
-  sender: string;
-  listUrl: string;
   linkOf: (renter: Renter) => string;
+  viewerLinkOf: (contact: NamedPhone) => string;
 }): { list: LinkRecipient[]; missing: string[] } {
   const list: LinkRecipient[] = [];
   const missing: string[] = [];
@@ -76,7 +76,7 @@ export function linkRecipients(input: {
     const phone = normalizePhone(n.phone);
     if (!phone || seen.has(phone)) continue;
     seen.add(phone);
-    list.push({ key: `notif:${phone}`, phone, name: n.name || phone, group: "notif", text: notifyLinkText(n.name ?? "", input.listUrl, input.sender) });
+    list.push({ key: `notif:${phone}`, phone, name: n.name || phone, group: "notif", text: notifyLinkText(n.name ?? "", input.viewerLinkOf(n)) });
   }
   return { list, missing };
 }

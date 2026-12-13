@@ -47,11 +47,11 @@ function parentOf(pathname: string): { href: string; label: string } | null {
   return null;
 }
 
-/** Site header: the brand and top links follow the section you're in. */
-export function SiteHeader() {
+/** Site header: the brand and top links follow the section you're in. `admin`: whether the visitor can open the admin pages. */
+export function SiteHeader({ admin }: { admin: boolean }) {
   return (
-    <Suspense fallback={<SiteHeaderInner pathname="" />}>
-      <SiteHeaderActive />
+    <Suspense fallback={<SiteHeaderInner pathname="" admin={false} />}>
+      <SiteHeaderActive admin={admin} />
     </Suspense>
   );
 }
@@ -61,7 +61,7 @@ export function SiteHeader() {
 let currentPath: string | null = null;
 let previousPath: string | null = null;
 
-function SiteHeaderActive() {
+function SiteHeaderActive({ admin }: { admin: boolean }) {
   const pathname = usePathname();
   useEffect(() => {
     if (pathname !== currentPath) {
@@ -69,7 +69,7 @@ function SiteHeaderActive() {
       currentPath = pathname;
     }
   }, [pathname]);
-  return <SiteHeaderInner pathname={pathname} />;
+  return <SiteHeaderInner pathname={pathname} admin={admin} />;
 }
 
 /** "‹ Semua penyewa": the browser's back when that is where you came from, else a plain link. */
@@ -107,12 +107,13 @@ export function CalendarMark({ text, className = "" }: { text: string; className
   );
 }
 
-function SiteHeaderInner({ pathname }: { pathname: string }) {
+function SiteHeaderInner({ pathname, admin }: { pathname: string; admin: boolean }) {
   const section = sectionOf(pathname);
   const brand = SECTION_BRAND[section];
   const parent = parentOf(pathname);
   const items =
-    section === "sb" && !isRenterPage(pathname)
+    // With a view-only link there is just the list, so no tabs.
+    section === "sb" && !isRenterPage(pathname) && (admin || pathname.startsWith("/sb-management/admin"))
       ? [
           {
             href: "/sb-management",

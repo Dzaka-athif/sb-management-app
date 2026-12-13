@@ -2,8 +2,9 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { createToken, SESSION_COOKIE, SESSION_DAYS, verifyToken } from "./auth-token";
+import { createToken, SESSION_COOKIE, SESSION_DAYS, verifyToken, VIEWER_COOKIE } from "./auth-token";
 import { env } from "./env";
+import { viewerByCode } from "./renter-link";
 
 /** Secret used to sign sessions. */
 export function sessionSecret(): string {
@@ -28,6 +29,17 @@ export async function isAdmin(): Promise<boolean> {
 /** Call at the top of every admin page component and Server Action. */
 export async function requireAdmin(): Promise<void> {
   if (!(await isAdmin())) redirect("/login");
+}
+
+/** May see every renter's status: an admin, or a pengurus who opened their view-only link. Never enough to change anything. */
+export async function canViewRenters(): Promise<boolean> {
+  if (await isAdmin()) return true;
+  return !!viewerByCode((await cookies()).get(VIEWER_COOKIE)?.value ?? "");
+}
+
+/** For the renter list only. Admin pages and every Server Action use `requireAdmin`. */
+export async function requireViewer(): Promise<void> {
+  if (!(await canViewRenters())) redirect("/login?next=/sb-management");
 }
 
 export async function startSession() {

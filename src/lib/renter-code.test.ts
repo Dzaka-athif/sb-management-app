@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findByCode, renterCode } from "./renter-code";
+import { findByCode, findViewer, renterCode, viewerCode } from "./renter-code";
 
 const renters = [{ id: "P-AAA111" }, { id: "P-BBB222" }];
 
@@ -27,5 +27,26 @@ describe("private renter links", () => {
   it("makes and accepts nothing without a secret", () => {
     expect(renterCode("", "P-AAA111")).toBe("");
     expect(findByCode("", "", renters)).toBeUndefined();
+  });
+});
+
+describe("view-only links for pengurus", () => {
+  const contacts = [{ phone: "61400000021" }, { phone: "61400000022" }];
+
+  it("opens for the contact it belongs to, until they are off the list", () => {
+    const code = viewerCode("secret", "61400000022");
+    expect(findViewer("secret", code, contacts)).toBe(contacts[1]);
+    expect(findViewer("secret", code, [contacts[0]])).toBeUndefined();
+  });
+
+  it("never mixes with renter links, even for the same id", () => {
+    const renter = renterCode("secret", "61400000021");
+    expect(findViewer("secret", renter, contacts)).toBeUndefined();
+    expect(findByCode("secret", viewerCode("secret", "P-AAA111"), renters)).toBeUndefined();
+  });
+
+  it("opens for nobody without a secret or with a wrong code", () => {
+    expect(findViewer("", "", contacts)).toBeUndefined();
+    expect(findViewer("secret", "0".repeat(24), contacts)).toBeUndefined();
   });
 });

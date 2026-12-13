@@ -19,7 +19,7 @@ export async function LinkAnnouncement({ via }: { via: string }) {
             ? `Terkirim ke ${list.length} orang.`
             : sentCount
               ? `Terkirim ke ${sentCount} dari ${list.length} orang.`
-              : `Ke ${list.length} orang: setiap penyewa mendapat link-nya sendiri, dan kontak notifikasi bayar diberi tahu.`
+              : `Ke ${list.length} orang: setiap penyewa mendapat link-nya sendiri, dan kontak notifikasi bayar mendapat link untuk melihat daftar penyewa.`
       }
       defaultOpen={waiting.length > 0}
     >

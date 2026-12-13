@@ -4,9 +4,9 @@ import { nowIso, todaySydney, type DateStr } from "./dates";
 import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
-import { fillTemplate, langOf, markReceiptUpdated, receiptTemplateParams, renterText, statusLine, templateLink } from "./messages";
+import { fillTemplate, langOf, markReceiptUpdated, paymentNoticeWithLinks, receiptTemplateParams, renterText, statusLine, templateLink } from "./messages";
 import { regenerateRekap } from "./rekap";
-import { linkCode } from "./renter-link";
+import { linkCode, viewerPath } from "./renter-link";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
 import { sendNotice } from "./whatsapp/client";
 
@@ -86,10 +86,6 @@ export function isTestRenter(renter: Pick<Renter, "nama">): boolean {
   return /uji coba/i.test(renter.nama);
 }
 
-/**
- * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
- * confirmed. Never throws: a failed notice must not undo an approval.
- */
 /** The "Pembayaran diterima" notice: same words as the info_pembayaran template. */
 function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: Payment, after: StatusResult) {
   const room = rooms.find((r) => r.id === renter.kamar_id);
@@ -104,6 +100,22 @@ function paymentNotice(renter: Renter, rooms: Room[], amount: number, payment: P
   };
 }
 
+/**
+ * The notice to one number, with the renter's page. A notify contact also gets
+ * their own view-only link to the renter list (§7.1), so each message is
+ * theirs alone; admins sign in instead. (The Meta template, sent only without
+ * a gateway and outside 24 hours, has room for the renter's page only.)
+ */
+function sendPaymentNotice(phone: string, text: string, n: ReturnType<typeof paymentNotice>) {
+  const contact = env.paymentNotifyContacts.find((c) => c.phone === phone);
+  if (!contact || !n.link) return sendNotice(phone, text, n.fallback, n.link);
+  return sendNotice(phone, paymentNoticeWithLinks(text, n.link, contact.name, `${env.publicBaseUrl}${viewerPath(contact)}`), n.fallback);
+}
+
+/**
+ * Tell the notify-only numbers (PAYMENT_NOTIFY_PHONES) that a payment was
+ * confirmed. Never throws: a failed notice must not undo an approval.
+ */
 async function notifyPaymentWatchers(
   renter: Renter,
   rooms: Room[],
@@ -121,7 +133,7 @@ async function notifyPaymentWatchers(
   const n = paymentNotice(renter, rooms, amount, payment, after);
   const text = opts.updated ? `_Diperbarui: menggantikan pemberitahuan sebelumnya._\n\n${n.body}` : n.body;
   await Promise.all(
-    phones.map((p) => sendNotice(p, text, n.fallback, n.link).catch((err) => console.error("payment notice failed", p, err))),
+    phones.map((p) => sendPaymentNotice(p, text, n).catch((err) => console.error("payment notice failed", p, err))),
   );
 }
 
@@ -147,7 +159,7 @@ export async function sendPaymentInfo(paymentId: string, phones: string[]): Prom
     computeStatus(renter, snap.payments, todaySydney()),
   );
   const sent = await Promise.all(
-    allowed.map(async (phone) => ({ phone, ok: (await sendNotice(phone, n.body, n.fallback, n.link)).ok })),
+    allowed.map(async (phone) => ({ phone, ok: (await sendPaymentNotice(phone, n.body, n)).ok })),
   );
   return { renter, sent };
 }
