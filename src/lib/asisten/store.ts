@@ -20,11 +20,13 @@ import {
   type AsistenUser,
   chatTabName,
   DEFAULT_RIWAYAT,
+  type GroupInfo,
   type HistoryMessage,
   idDigits,
   objectToRow,
   parseArchive,
   parseGroup,
+  parseGroupInfo,
   parseHistory,
   parseLog,
   parseNote,
@@ -33,6 +35,7 @@ import {
   rowToObject,
   SETTING_KEYS,
 } from "./schema";
+import { infoFor, isStandIn, standInChatTab } from "./group-info";
 
 /**
  * Data of the group assistant (spec §17). Its tabs live in its own Google
@@ -79,6 +82,8 @@ export interface AsistenData {
   calendars: MonthCalendar[];
   /** The private-chat permit list. */
   users: AsistenUser[];
+  /** What each group is for, also groups the assistant isn't in (spec §17.7). */
+  infos: GroupInfo[];
 }
 
 const ALL_TABS = Object.values(ASISTEN_TABS);
@@ -104,6 +109,7 @@ export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<As
     settings: parseSettings(raw[ASISTEN_TABS.pengaturan] ?? []),
     calendars: parseCalendars(raw[ASISTEN_TABS.kalender] ?? [], todaySydney()),
     users: (raw[ASISTEN_TABS.pengguna] ?? []).map(parseUser).filter((u): u is AsistenUser => !!u),
+    infos: (raw[ASISTEN_TABS.info] ?? []).map(parseGroupInfo).filter((i): i is GroupInfo => !!i),
   };
 }
 
@@ -179,13 +185,21 @@ const readyTabs = new Set<string>();
 /**
  * The group's chat tab ("Chat · <name> · 1234"), created on first use. Its
  * name is kept in AsistenGrup.tab_chat, so renaming the group keeps the tab.
+ * A chat imported before the assistant joined (AsistenInfoGrup.tab_chat) is
+ * carried on in the same tab.
  */
 export async function chatTab(group: AsistenGroup): Promise<string> {
   const b = await getBackend();
   let tab = group.tab_chat;
   if (!tab) {
-    tab = chatTabName(group);
-    await updateGroup(group.id, { tab_chat: tab });
+    if (isStandIn(group.id)) {
+      tab = standInChatTab(group.nama);
+      await setInfoChatTab(group.nama, tab);
+    } else {
+      const infos = ((await b.readTabs([ASISTEN_TABS.info]))[ASISTEN_TABS.info] ?? []).map(parseGroupInfo).filter((i): i is GroupInfo => !!i);
+      tab = infoFor(group, infos)?.tab_chat || chatTabName(group);
+      await updateGroup(group.id, { tab_chat: tab });
+    }
     group.tab_chat = tab;
   }
   if (!readyTabs.has(tab)) {
@@ -235,6 +249,23 @@ export async function importArchive(group: AsistenGroup, messages: HistoryMessag
     if (!current.length) await pushHistory(group.id, toAdd.slice(-group.riwayat), group.riwayat);
   }
   return { added: toAdd.length, skipped: messages.length - toAdd.length, ...(liveFrom ? { liveFrom } : {}) };
+}
+
+// ---------- What each group is for (spec §17.7) ----------
+
+/** Add a group to AsistenInfoGrup with just its name; the pengurus fills in the rest in the Sheet. */
+export async function addGroupInfo(nama: string): Promise<GroupInfo> {
+  const info: GroupInfo = { nama, nama_lain: [], ringkasan: "", anggota: "", pengumuman: "", id_grup: "", tab_chat: "" };
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.info, [objectToRow(ASISTEN_TABS.info, { ...info, nama_lain: "" })]);
+  return info;
+}
+
+/** Only this cell is written: the rest of the row is the pengurus's own text. */
+async function setInfoChatTab(nama: string, tab: string): Promise<void> {
+  const { b, idx } = await findRow(ASISTEN_TABS.info, nama);
+  if (idx < 0) throw new Error(`"${nama}" tidak ada di tab ${ASISTEN_TABS.info}.`);
+  await b.updateCells(ASISTEN_TABS.info, idx, [{ col: ASISTEN_COLUMNS[ASISTEN_TABS.info].indexOf("tab_chat"), value: tab }]);
 }
 
 // ---------- Long-term notes ----------

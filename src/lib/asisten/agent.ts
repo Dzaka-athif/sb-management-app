@@ -4,7 +4,8 @@ import type { DateStr } from "../dates";
 import { env } from "../env";
 import { tanggalPanjang } from "../piket/messages";
 import { transcript } from "./address";
-import type { AsistenGroup, AsistenNote, HistoryMessage } from "./schema";
+import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./schema";
+import { infoList, infoText } from "./group-info";
 import { pictures } from "./address";
 import { imageBlock, type LoadedImage } from "./media";
 import { buildTools, monthAfter, type OutFile, type PrivateToolContext, type ToolContext } from "./tools";
@@ -21,6 +22,8 @@ const DEADLINE_MS = 40_000;
 
 export interface AgentInput {
   group: AsistenGroup;
+  /** What this group is for, from AsistenInfoGrup (never other groups' rows). */
+  info?: GroupInfo;
   /** Earlier messages in the group, oldest first, without the request itself. */
   history: HistoryMessage[];
   notes: AsistenNote[];
@@ -70,6 +73,8 @@ Di chat pribadi:
 - Kamu bisa membaca grup: daftar_grup untuk melihat grup yang ada, baca_grup untuk percakapan terbaru sebuah grup (panggil untuk tiap grup bila permintaan menyangkut beberapa grup), cari_riwayat dengan nama grup untuk pesan lama.
 - Alat catatan, kalender dan cari_riwayat memakai parameter grup (nama grupnya). Bila tidak jelas grup mana, tanyakan. Catatan tanpa grup disimpan untuk chat pribadi ini.
 - Untuk mengirim pesan atau kalender ke grup atau ke seseorang, pakai kirim_pesan, hanya bila penanya memintanya. Pesan baru terkirim setelah penanya membalas "ya"; jangan pernah bilang pesan sudah terkirim. Bila penanya meminta perubahan pada draf, panggil kirim_pesan lagi dengan versi barunya.
+- "Tentang grup-grup" di konteks adalah keterangan dari pengurus: untuk siapa grupnya dan pengumuman apa yang biasa dikirim ke sana. Pakai untuk menyesuaikan isi dan gaya pengumuman dengan grup yang dituju. Bila keterangannya kurang, tanyakan, jangan menebak.
+- Di grup yang ditandai "asisten belum ada di grup ini" kamu tidak bisa mengirim pesan: tulis teks jadinya di jawaban supaya bisa disalin. Chatnya hanya bisa dibaca bila sudah diimpor, dan hanya sampai tanggal impor; sebutkan itu bila menjawab dari sana.
 - Isi percakapan grup hanya untuk penanya ini. Jangan meneruskan isi chat pribadi ini ke tempat lain kecuali diminta.
 - Keuangan dan sewa diurus program admin bot ini sendiri (perintah seperti "cash Ahmad 120" atau "status"), bukan olehmu. Bila ditanya, arahkan ke perintah itu (ketik "bantuan").`;
 
@@ -202,6 +207,7 @@ function contextMessage(input: AgentInput): string {
   return [
     `Hari ini: ${tanggalPanjang(input.today)} (Sydney). Bulan ini ${input.today.slice(0, 7)}, bulan depan ${monthAfter(input.today)}.`,
     `Grup: ${g.nama || "(tanpa nama)"}`,
+    input.info && infoText(input.info) ? `Tentang grup ini:\n${infoText(input.info)}` : "",
     g.instruksi ? `Petunjuk pengurus untuk grup ini:\n${g.instruksi}` : "",
     `Catatan yang diingat:\n${notes}`,
     `Percakapan grup terbaru (paling lama di atas):\n${chat}`,
@@ -221,6 +227,7 @@ function privateContextMessage(input: AgentInput, p: PrivateAgentInput): string 
     `Hari ini: ${tanggalPanjang(input.today)} (Sydney). Bulan ini ${input.today.slice(0, 7)}, bulan depan ${monthAfter(input.today)}.`,
     `Chat pribadi dengan ${input.senderName} (${p.peran}).${p.pengurus ? "" : " Ia bukan pengurus: hanya bisa membaca grupnya sendiri dan tidak bisa mengirim pesan lewat asisten."}`,
     `Grup yang bisa dibaca:\n${groups}`,
+    p.infos.length ? `Tentang grup-grup:\n${infoList(p.infos, p.groups)}` : "",
     `Catatan chat ini dan catatan umum:\n${notes}`,
     `Percakapan pribadi terbaru (paling lama di atas):\n${chat}`,
     p.pendingDraft

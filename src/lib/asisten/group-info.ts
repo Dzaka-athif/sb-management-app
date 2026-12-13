@@ -1,0 +1,81 @@
+/**
+ * What the pengurus wrote about their WhatsApp groups (spec §17.7), in the
+ * AsistenInfoGrup tab: also groups the assistant hasn't joined, so it knows
+ * who an announcement is for. Pure, for tests.
+ */
+import { fold } from "./private-logic";
+import { type AsistenGroup, chatTabSafe, type GroupInfo } from "./schema";
+
+const STAND_IN = "info:";
+
+/** The row about a group the assistant is in: by `id_grup`, else a row without id whose name (or other name) is the group's. */
+export function infoFor(group: Pick<AsistenGroup, "id" | "nama">, infos: GroupInfo[]): GroupInfo | undefined {
+  const byId = infos.find((i) => i.id_grup === group.id);
+  if (byId) return byId;
+  const name = fold(group.nama);
+  return name ? infos.find((i) => !i.id_grup && [i.nama, ...i.nama_lain].some((n) => fold(n) === name)) : undefined;
+}
+
+/** Every name a group goes by, for matching what people call it. */
+export function namesOf(group: Pick<AsistenGroup, "id" | "nama">, infos: GroupInfo[]): string[] {
+  const i = isStandIn(group.id) ? infos.find((x) => standInId(x.nama) === group.id) : infoFor(group, infos);
+  return [group.nama, ...(i ? [i.nama, ...i.nama_lain] : [])].filter(Boolean);
+}
+
+export const isStandIn = (id: string) => id.startsWith(STAND_IN);
+const standInId = (nama: string) => `${STAND_IN}${fold(nama)}`;
+
+/**
+ * Groups on the list that the assistant hasn't joined, in the shape the tools
+ * read. Nothing can be sent there; an imported chat (`tab_chat`) can be read.
+ */
+export function standInGroups(infos: GroupInfo[], groups: AsistenGroup[]): AsistenGroup[] {
+  const joined = new Set(groups.map((g) => infoFor(g, infos)).filter(Boolean));
+  return infos.filter((i) => !joined.has(i)).map(standIn);
+}
+
+export function standIn(i: GroupInfo): AsistenGroup {
+  return { id: standInId(i.nama), nama: i.nama, aktif: false, siapa: "admin", riwayat: 0, instruksi: "", ditemukan_pada: "", diperbarui_pada: "", tab_chat: i.tab_chat, pribadi: false };
+}
+
+/** Chat tab of a group without a WhatsApp id. It keeps this name after the assistant joins. */
+export function standInChatTab(nama: string): string {
+  return `Chat · ${chatTabSafe(nama)}`;
+}
+
+/** One group's row as text for the prompt, without its name. */
+export function infoText(i: GroupInfo): string {
+  return [
+    i.ringkasan,
+    i.anggota ? `Anggota: ${i.anggota}` : "",
+    i.pengumuman ? `Pengumuman: ${i.pengumuman}` : "",
+    i.nama_lain.length ? `Disebut juga: ${i.nama_lain.join("; ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The whole list for a pengurus's private chat. */
+export function infoList(infos: GroupInfo[], groups: AsistenGroup[]): string {
+  return infos
+    .map((i) => {
+      const g = groups.find((x) => infoFor(x, infos) === i);
+      const state = !g ? "asisten belum ada di grup ini" : g.nama && fold(g.nama) !== fold(i.nama) ? `di daftar grup: ${g.nama}` : "";
+      const body = infoText(i).replace(/\n+/g, "\n  ");
+      return `- ${i.nama}${state ? ` (${state})` : ""}${body ? `: ${body}` : ""}`;
+    })
+    .join("\n");
+}
+
+/** Groups with exactly this name (or other name), for imports: a chat in the wrong group is hard to undo. */
+export function groupsNamed(name: string, groups: AsistenGroup[], infos: GroupInfo[]): AsistenGroup[] {
+  const q = fold(name);
+  return q ? groups.filter((g) => namesOf(g, infos).some((n) => fold(n) === q)) : [];
+}
+
+/** "WhatsApp Chat - Piket Jumatan.zip" / "WhatsApp Chat with Interstate.txt" / "Chat WhatsApp dengan …" → the group's name. */
+export function groupNameFromExportFile(filename: string): string {
+  const base = filename.normalize("NFC").replace(/\.(zip|txt)$/i, "").replace(/\s*\(\d+\)$/, "");
+  const m = /^(?:whatsapp chat|chat whatsapp)\s*(?:-|with|dengan)\s*(.+)$/i.exec(base);
+  return m ? m[1].trim() : "";
+}

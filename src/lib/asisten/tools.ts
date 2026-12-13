@@ -13,9 +13,10 @@ import { type CalendarEvent, calendarText, daysInMonth, WARNA_NAMES } from "./ca
 import { renderCalendarPng } from "./calendar-image";
 import { imageBlock, loadImage } from "./media";
 import { addNote, deleteNote, readArchive, readCalendar, saveCalendar } from "./store";
-import type { AsistenGroup, AsistenNote, HistoryMessage } from "./schema";
+import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./schema";
+import { infoFor, infoText, isStandIn, namesOf } from "./group-info";
 import { searchArchive } from "./address";
-import { type Contact, type Draft, type DraftItem, listJoin, matchByName } from "./private-logic";
+import { type Contact, type Draft, type DraftItem, listJoin, matchByName, matchByNames } from "./private-logic";
 import { sydneyDate } from "../dates";
 import { formatInTimeZone } from "./time";
 
@@ -52,6 +53,10 @@ export interface PrivateToolContext {
   pengurus: boolean;
   /** Groups this chat may read. */
   groups: AsistenGroup[];
+  /** Groups the assistant hasn't joined (spec §17.7): known from AsistenInfoGrup, maybe with an imported chat. Pengurus only. */
+  standIns: AsistenGroup[];
+  /** What each group is for: every row for pengurus, else only the rows of `groups`. */
+  infos: GroupInfo[];
   /** Recent messages per group. */
   history: Map<string, { messages: HistoryMessage[] }>;
   /** Every note, so a group's notes can be shown with it. */
@@ -102,7 +107,7 @@ export function buildTools(ctx: ToolContext) {
   function findGroup(name: string, list: AsistenGroup[]): AsistenGroup | string {
     const byId = list.find((g) => g.id === name);
     if (byId) return byId;
-    const found = matchByName(name, list, groupName);
+    const found = matchByNames(name, list, (g) => namesOf(g, priv?.infos ?? []));
     if (found.length === 1) return found[0];
     const names = list.map(groupName).join("; ") || "(tidak ada)";
     if (!found.length) return `Grup "${name}" tidak ditemukan. Grup yang tersedia: ${names}.`;
@@ -113,11 +118,14 @@ export function buildTools(ctx: ToolContext) {
    * The group a tool works on: the group asked in, or in a private chat the
    * `grup` named (or, when `ownChat`, the private chat itself if none is named).
    */
-  function scope(args: object, ownChat = false): { grupId: string; group?: AsistenGroup; label: string } | string {
+  function scope(args: object, { ownChat = false, standIns = false } = {}): { grupId: string; group?: AsistenGroup; label: string } | string {
     if (!priv) return { grupId: ctx.grupId, group: ctx.group, label: "grup ini" };
     const name = grupOf(args);
     if (!name) return ownChat ? { grupId: ctx.grupId, label: "chat pribadi ini" } : `Sebutkan grupnya (parameter grup). Grup yang tersedia: ${priv.groups.map(groupName).join("; ") || "(tidak ada)"}.`;
-    const g = findGroup(name, priv.groups);
+    const g = findGroup(name, [...priv.groups, ...priv.standIns]);
+    if (typeof g !== "string" && isStandIn(g.id) && !standIns) {
+      return `Asisten belum ada di grup ${g.nama}, jadi catatan dan kalender untuk grup itu belum bisa disimpan. Keterangan grup itu diisi pengurus di tab AsistenInfoGrup; catatan lain bisa disimpan untuk chat pribadi ini (tanpa parameter grup).`;
+    }
     return typeof g === "string" ? g : { grupId: g.id, group: g, label: `grup ${groupName(g)}` };
   }
 
@@ -217,7 +225,7 @@ export function buildTools(ctx: ToolContext) {
     inputSchema: shape({ isi: z.string().min(1).max(2000) }),
     run: async (args) => {
       mark("simpan_catatan");
-      const sc = scope(args, true);
+      const sc = scope(args, { ownChat: true });
       if (typeof sc === "string") return sc;
       const n = await addNote(sc.grupId, args.isi, ctx.sender);
       ctx.notes.push(n);
@@ -343,7 +351,7 @@ export function buildTools(ctx: ToolContext) {
     run: async (args) => {
       mark("cari_riwayat");
       const { kata, pengirim, dari_tanggal, sampai_tanggal, jumlah } = args;
-      const sc = scope(args);
+      const sc = scope(args, { standIns: true });
       if (typeof sc === "string") return sc;
       if (!sc.group) return "Riwayat grup tidak tersedia di sini.";
       const all = await readArchive(sc.group);
@@ -379,9 +387,10 @@ export function buildTools(ctx: ToolContext) {
       inputSchema: z.object({}),
       run: async () => {
         mark("daftar_grup");
-        if (!p.groups.length) return "Tidak ada grup yang bisa dibaca dari chat ini.";
-        return p.groups
+        if (!p.groups.length && !p.standIns.length) return "Tidak ada grup yang bisa dibaca dari chat ini.";
+        return [...p.groups, ...p.standIns]
           .map((g) => {
+            if (isStandIn(g.id)) return `- ${g.nama} (asisten belum ada di grup ini, tidak bisa dikirimi pesan): ${g.tab_chat ? "ada chat yang diimpor" : "hanya keterangannya, belum ada chat"}`;
             const h = p.history.get(g.id)?.messages ?? [];
             const last = h.at(-1)?.at;
             const notes = p.allNotes.filter((n) => n.grup_id === g.id).length;
@@ -398,12 +407,28 @@ export function buildTools(ctx: ToolContext) {
       inputSchema: z.object({ grup: GRUP, jumlah: z.number().int().min(1).max(100).optional().describe("Jumlah pesan terbaru (bawaan 40).") }),
       run: async ({ grup, jumlah }) => {
         mark("baca_grup");
-        const g = findGroup(grup, p.groups);
+        const g = findGroup(grup, [...p.groups, ...p.standIns]);
         if (typeof g === "string") return g;
+        if (isStandIn(g.id)) {
+          const about = p.infos.find((i) => i.nama === g.nama);
+          const old = await readArchive(g);
+          const last = old.at(-1);
+          return [
+            `Grup ${g.nama} (asisten belum ada di grup ini).`,
+            about ? infoText(about) : "",
+            last
+              ? `Chat yang diimpor, sampai ${formatInTimeZone(last.at)}; pesan sesudahnya tidak diketahui (paling lama di atas):\n${old.slice(-(jumlah ?? 40)).map((m) => lineOf(m, 1500)).join("\n")}`
+              : "Belum ada chat yang diimpor.",
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+        }
+        const about = infoFor(g, p.infos);
         const h = (p.history.get(g.id)?.messages ?? []).slice(-(jumlah ?? 40));
         const notes = p.allNotes.filter((n) => n.grup_id === g.id);
         return [
           `Grup ${groupName(g)}${g.aktif ? "" : " (asisten tidak aktif di grup ini; pesannya tidak diingat)"}.`,
+          about ? `Tentang grup ini:\n${infoText(about)}` : "",
           g.instruksi ? `Petunjuk pengurus untuk grup ini:\n${g.instruksi}` : "",
           notes.length ? `Catatan grup ini:\n${notes.map((n) => `- [${n.id}] ${n.isi}`).join("\n")}` : "",
           h.length ? `Percakapan terbaru (${h.length} pesan, paling lama di atas):\n${h.map((m) => lineOf(m, 1500)).join("\n")}` : "Belum ada pesan terbaru yang diingat.",
@@ -443,12 +468,15 @@ export function buildTools(ctx: ToolContext) {
         const items: DraftItem[] = [];
         const problems: string[] = [];
         for (const t of tujuan) {
-          const groups = p.groups.find((g) => g.id === t) ? [p.groups.find((g) => g.id === t)!] : matchByName(t, p.groups, groupName);
+          const groups = p.groups.find((g) => g.id === t) ? [p.groups.find((g) => g.id === t)!] : matchByNames(t, p.groups, (g) => namesOf(g, p.infos));
+          const notJoined = matchByNames(t, p.standIns, (g) => namesOf(g, p.infos));
           const people = matchByName(t, p.contacts, (c) => c.nama);
           if (groups.length === 1 && !people.length) {
             items.push({ to: groups[0].id, label: `Grup ${groupName(groups[0])}`, teks, ...(attach ? { kalender: attach } : {}) });
           } else if (people.length === 1 && !groups.length) {
             items.push({ to: people[0].no, label: `${people[0].nama} (${people[0].peran})`, teks, ...(attach ? { kalender: attach } : {}) });
+          } else if (!groups.length && !people.length && notJoined.length) {
+            problems.push(`Asisten belum ada di grup ${notJoined.map(groupName).join("; ")}, jadi tidak bisa mengirim ke sana; tulis teksnya di jawabanmu supaya penanya bisa menyalin dan mengirimnya sendiri.`);
           } else if (!groups.length && !people.length) {
             problems.push(`"${t}" tidak ditemukan sebagai grup atau kontak.`);
           } else {
@@ -456,7 +484,7 @@ export function buildTools(ctx: ToolContext) {
             problems.push(`"${t}" cocok dengan beberapa tujuan: ${options.slice(0, 8).join("; ")}.`);
           }
         }
-        if (problems.length) return `Draf belum dibuat. ${problems.join(" ")} Tanyakan tujuan yang dimaksud. Grup: ${p.groups.map(groupName).join("; ")}.`;
+        if (problems.length) return `Draf belum dibuat. ${problems.join(" ")} Bila tujuannya tidak jelas, tanyakan. Grup yang bisa dikirimi: ${p.groups.map(groupName).join("; ")}.`;
         const seen = new Set<string>();
         p.draft = { items: items.filter((i) => !seen.has(i.to) && !!seen.add(i.to)), dibuat_pada: new Date().toISOString() };
         return `Draf ke ${listJoin(p.draft.items.map((i) => i.label))} siap. Sistem menampilkan teks lengkapnya di bawah jawabanmu dan menanyakan "ya/tidak", jadi jangan ulangi teksnya; cukup satu kalimat singkat.`;

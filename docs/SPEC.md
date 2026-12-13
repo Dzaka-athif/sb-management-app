@@ -523,7 +523,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - *Searching further back:* only `cari_riwayat` (words, sender, date range) reads the full tab, and the system prompt says to use it only when the asker wants older messages.
 - *Turning memory off:* `riwayat = 0` stores nothing for the group. "Kosongkan pesan terbaru" clears the recent messages; the full history tab stays.
 - *Photos:* in active groups they're copied to Vercel Blob (private, `asisten/<date>/…`, at most 30 per group per day) before the gateway link expires, and the chat row points to the copy. The morning piket cron run deletes copies older than `simpan_foto_hari` (default 180). Deletes are free; listing costs one billed operation per 1,000 files.
-- *Older messages:* `pnpm asisten:import --grup <id>@g.us --file <export.zip|.txt> [--nama …] [--dry-run]` reads a WhatsApp "Export chat (without media)" file into the group's tab (`export-parse.ts`).
+- *Older messages:* `pnpm asisten:import --env .env.asisten <export.zip|.txt> …` reads WhatsApp "Export chat (without media)" files into the groups' tabs (`export-parse.ts`). The group comes from `--grup <id>@g.us`, `--nama`, or the file name, and the assistant doesn't have to be in it (§17.7).
   - It reads iPhone and Android exports, in Indonesian or English, with day/month order detected, as Sydney time.
   - Each message gets an id from its time, sender and text, so running it again adds nothing.
   - It skips anything from when the bot started receiving the group live, so the export can overlap.
@@ -569,6 +569,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 **Data.** The tabs live in the assistant's own Sheet (`ASISTEN_SHEET_ID`, shared with the service account as Editor). It's separate so that chat history isn't visible to everyone who works on piket. Without it they go in the piket Sheet, and without either in `.data/asisten-demo.json`.
 - `AsistenGrup`: id, nama, aktif, siapa, riwayat, instruksi, ditemukan_pada, diperbarui_pada, tab_chat, pribadi (§17.6)
 - `AsistenPengguna`: the private-chat permit list (§17.6)
+- `AsistenInfoGrup`: what each group is for, written by hand (§17.7)
 - `AsistenRiwayat`: one row per group, `pesan_json` = last N messages
 - `AsistenCatatan`: grup_id or `*` for all groups
 - `AsistenLog`: request, answer, tools, status `ok|ditolak|batas|error|demo`, tokens
@@ -620,3 +621,22 @@ Only one question waits at a time: when the assistant makes a draft it clears th
 - `baca_grup(grup, jumlah?)`: a group's recent messages, instructions and notes. It's called once per group to gather context from several.
 - `kirim_pesan(tujuan[], teks, kalender?)`: a **draft** for up to 10 groups or people. People are pengurus, active renters and named people on the permit list, matched by name; an ambiguous name returns the candidates instead. The bot then shows exactly what goes where ("📤 Akan dikirim ke … Balas *ya* …"). The draft is a bot session (`<digits>#asisten-draf`, 60 minutes).
 - On `ya`, each item goes out from the bot's number through the live gateway (`sendReply`; Meta can't post to groups), with the calendar picture if attached. The sender gets ✅/❌ per destination. A message sent to an active group is added to its memory and chat tab. `tidak` cancels. Without a gateway it goes to the demo outbox, and the reply says nothing was really sent.
+
+### 17.7 What each group is for (2026-12-13)
+
+**Why.** The pengurus work with many groups (piket, jamaah, pengajar, interstate, …). The assistant should know who an announcement is for before its number has joined the group, or even if it never does.
+
+**Tab `AsistenInfoGrup`**, one row per group, edited by hand in the assistant's Sheet:
+- `nama` (the key), `nama_lain` (comma-separated: the exact WhatsApp name, short forms)
+- `ringkasan`, `anggota`, `pengumuman` (what is usually announced there, when, in what style)
+- `id_grup`: the WhatsApp id. Optional: while it's empty, a group in `AsistenGrup` whose name equals `nama` or one of `nama_lain` is linked.
+- `tab_chat`: filled in by an import; don't edit.
+
+**Who sees it** (`group-info.ts`):
+- A pengurus's private chat gets every row with each request.
+- A member's private chat gets only the rows of their own groups.
+- A group gets only its own row.
+
+**Groups the assistant hasn't joined** ("stand-ins", pengurus only): `daftar_grup`, `baca_grup` and `cari_riwayat` work on an imported chat, and the answer says up to which date it goes. `kirim_pesan` refuses (the text is given in the answer, to copy), and so do notes and calendars, because they are stored by WhatsApp id.
+
+**Importing their chats.** `pnpm asisten:import --env .env.asisten "WhatsApp Chat - "*.zip` takes several files. Each goes to the group with exactly that name (`nama`, `nama_lain` or the name in `AsistenGrup`); an unknown name is skipped, because a chat in the wrong group is hard to undo. `--nama "…"` picks or adds the group for one file. The tab is called "Chat · <nama>". When the assistant joins and the group is linked before its first remembered message, it carries on in the same tab; if it already has its own tab, run the import again and the messages go there.

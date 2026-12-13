@@ -13,6 +13,7 @@ export const ASISTEN_TABS = {
   pengaturan: "AsistenPengaturan",
   kalender: "AsistenKalender",
   pengguna: "AsistenPengguna",
+  info: "AsistenInfoGrup",
 } as const;
 
 export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
@@ -27,6 +28,8 @@ export const ASISTEN_COLUMNS = {
   [ASISTEN_TABS.kalender]: ["grup_id", "bulan", "judul", "tanggal", "acara", "warna", "diperbarui_pada"],
   /** People who may use the assistant in a private chat (besides ADMIN_PHONES and the extra pengurus ids). */
   [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada"],
+  /** What each WhatsApp group is for, written by hand; also groups the assistant isn't in (spec §17.7). */
+  [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
 
 /** Who may give the assistant requests in a group. */
@@ -65,6 +68,21 @@ export interface AsistenUser {
   grup: string[];
   izin: boolean;
   diperbarui_pada: string;
+}
+
+/** What a WhatsApp group is for (spec §17.7). `nama` is the key. */
+export interface GroupInfo {
+  nama: string;
+  /** Other names for it: its exact WhatsApp name, short forms. */
+  nama_lain: string[];
+  ringkasan: string;
+  anggota: string;
+  /** What is usually announced there, when, in what style. */
+  pengumuman: string;
+  /** "…@g.us" once the assistant is in the group; a group with the same name is also recognised without it. */
+  id_grup: string;
+  /** Tab with an imported chat, until the group's own AsistenGrup row takes it over. */
+  tab_chat: string;
 }
 
 /** One message of a group's short-term memory. */
@@ -140,9 +158,14 @@ export type ArsipSumber = "wa" | "impor";
 
 /** "Chat · Pengurus Sydney 2 · 4821": readable, unique, and safe as a tab name. */
 export function chatTabName(group: Pick<AsistenGroup, "id" | "nama">): string {
-  const nama = group.nama.replace(/['[\]*?\/\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Grup";
+  const nama = chatTabSafe(group.nama);
   const digits = group.id.replace(/\D/g, "");
   return `Chat · ${nama} · ${digits.slice(-4) || "0000"}`;
+}
+
+/** A name without the characters a Sheets tab can't have. */
+export function chatTabSafe(nama: string): string {
+  return nama.replace(/['[\]*?\/\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Grup";
 }
 
 export function archiveRow(m: HistoryMessage, sumber: ArsipSumber): (string | number)[] {
@@ -215,6 +238,22 @@ export function parseGroup(row: Cell[]): AsistenGroup | null {
     diperbarui_pada: str(o.diperbarui_pada),
     tab_chat: str(o.tab_chat),
     pribadi: yes(o.pribadi),
+  };
+}
+
+export function parseGroupInfo(row: Cell[]): GroupInfo | null {
+  if (blank(row)) return null;
+  const o = rowToObject(ASISTEN_TABS.info, row);
+  const nama = str(o.nama);
+  if (!nama) return null;
+  return {
+    nama,
+    nama_lain: list(o.nama_lain),
+    ringkasan: str(o.ringkasan),
+    anggota: str(o.anggota),
+    pengumuman: str(o.pengumuman),
+    id_grup: str(o.id_grup),
+    tab_chat: str(o.tab_chat),
   };
 }
 

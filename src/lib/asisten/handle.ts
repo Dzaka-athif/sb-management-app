@@ -6,7 +6,8 @@ import { addressedTo, recentImageFor } from "./address";
 import { runAgent } from "./agent";
 import { type LoadedImage, loadImage } from "./media";
 import type { OutFile } from "./tools";
-import { type AsistenGroup, type AsistenNote, type AsistenSettings, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
+import { type AsistenGroup, type AsistenNote, type AsistenSettings, type GroupInfo, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
+import { infoFor } from "./group-info";
 import { membersToRecord } from "./private-logic";
 import { addLog, answersToday, archiveMessages, pushHistory, readArchive, readAsisten, registerGroup, saveUsers } from "./store";
 import { isStoredGroupPhoto, storeGroupPhoto } from "../blob";
@@ -100,6 +101,7 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
 
   return answer(gateway, {
     group,
+    info: infoFor(group, data.infos),
     history,
     notes: data.notes,
     settings: data.settings,
@@ -122,6 +124,7 @@ export async function simulateGroupRequest(gateway: Gateway, grupId: string, sen
   const incoming: HistoryMessage = { at: nowIso(), from: "simulasi", name: senderName, text: request };
   return answer(gateway, {
     group,
+    info: infoFor(group, data.infos),
     history,
     notes: data.notes,
     settings: data.settings,
@@ -137,6 +140,7 @@ async function answer(
   gateway: Gateway,
   a: {
     group: AsistenGroup;
+    info?: GroupInfo;
     history: HistoryMessage[];
     notes: AsistenNote[];
     settings: AsistenSettings;
@@ -155,6 +159,7 @@ async function answer(
   try {
     const result = await runAgent({
       group,
+      info: a.info,
       history: a.history,
       notes: a.notes.filter((n) => n.grup_id === group.id || n.grup_id === "*"),
       senderName: a.senderName,

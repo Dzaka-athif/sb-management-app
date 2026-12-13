@@ -9,6 +9,7 @@ import { renderCalendarPng } from "./calendar-image";
 import { sendReply } from "./handle";
 import type { LoadedImage } from "./media";
 import { type Contact, DRAFT_TTL_MINUTES, type Draft, type DraftItem, draftPreview, type PrivateAccess, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
+import { infoFor, standInGroups } from "./group-info";
 import { type AsistenGroup, type HistoryMessage, idDigits, privateChatId } from "./schema";
 import { addLog, answersToday, archiveMessages, pushHistory, readAsisten, readCalendar } from "./store";
 import type { OutFile } from "./tools";
@@ -95,6 +96,8 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
         pengurus: access.pengurus,
         peran,
         groups,
+        standIns: access.pengurus ? standInGroups(data.infos, data.groups) : [],
+        infos: access.pengurus ? data.infos : data.infos.filter((i) => groups.some((g) => infoFor(g, data.infos) === i)),
         history: data.history,
         allNotes: data.notes,
         contacts: access.pengurus ? await contacts(data.users) : [],

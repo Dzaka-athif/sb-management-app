@@ -67,7 +67,7 @@ export function membersToRecord(
 
 // ---------- Finding a group or a person by name ----------
 
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -80,15 +80,22 @@ const fold = (s: string) =>
  * item whose name holds all the query's words. Empty query → none.
  */
 export function matchByName<T>(query: string, items: T[], nameOf: (t: T) => string): T[] {
+  return matchByNames(query, items, (t) => [nameOf(t)]);
+}
+
+/** The same for items that go by several names; one name must match. */
+export function matchByNames<T>(query: string, items: T[], namesOf: (t: T) => string[]): T[] {
   const q = fold(query);
   if (!q) return [];
-  const exact = items.filter((t) => fold(nameOf(t)) === q);
+  const exact = items.filter((t) => namesOf(t).some((n) => fold(n) === q));
   if (exact.length) return exact;
   const words = q.split(" ");
-  return items.filter((t) => {
-    const n = ` ${fold(nameOf(t))} `;
-    return words.every((w) => n.includes(` ${w}`));
-  });
+  return items.filter((t) =>
+    namesOf(t).some((name) => {
+      const n = ` ${fold(name)} `;
+      return words.every((w) => n.includes(` ${w}`));
+    }),
+  );
 }
 
 export interface Contact {
