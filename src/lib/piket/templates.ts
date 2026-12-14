@@ -50,7 +50,7 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
       CLOSING,
     ].join("\n"),
     quickReplies: [],
-    example: ["Mas Miko", "20 November 2026", "12.30 PM", "Menjaga Toilet; Mengatur parkir belakang SB; Menata Sandal/Sepatu"],
+    example: ["Pak Basuki", "20 November 2026", "12.30 PM", "Menjaga Toilet; Mengatur parkir belakang SB; Menata Sandal/Sepatu"],
   },
   khotbah_pengingat: {
     name: "khotbah_pengingat",
@@ -67,7 +67,7 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
     ].join("\n"),
     quickReplies: [],
     example: [
-      "Pak Yusril",
+      "Ustadz Hidayat",
       "khotib",
       "20 November 2026",
       "13:05",
@@ -85,7 +85,7 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
       "Jadwal lengkapnya ada di grup. Amal sholih dikerjakan karena Alloh, semoga Alloh paring aman, selamat, lancar dan barokah. " + CLOSING,
     ].join("\n"),
     quickReplies: [],
-    example: ["Pak Yusril", "Desember 2026", "Khotbah Jumat 4 Desember (Berpegang Teguh QH dan Luzumul Jamaah, Jilid 1, Halaman 17)"],
+    example: ["Ustadz Hidayat", "Desember 2026", "Khotbah Jumat 4 Desember (Berpegang Teguh QH dan Luzumul Jamaah, Jilid 1, Halaman 17)"],
   },
   piket_bersih_leader: {
     name: "piket_bersih_leader",
@@ -99,7 +99,7 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
       CLOSING,
     ].join("\n"),
     quickReplies: [],
-    example: ["Pak Eko", "21/22 November 2026", "Aldi, Danang, Eben, Benny", "26 November"],
+    example: ["Pak Karim", "21/22 November 2026", "Anwar, Teguh, Yahya, Imam", "26 November"],
   },
   piket_bersih_anggota: {
     name: "piket_bersih_anggota",
@@ -113,13 +113,13 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
       "Amal soleh dikerjakan sakpol kemampuan, semoga Alloh paring sehat, kuat, barokah. " + CLOSING,
     ].join("\n"),
     quickReplies: [],
-    example: ["Mas Aldi", "21/22 November 2026", "Pak Eko", "26 November", "$50"],
+    example: ["Pak Anwar", "21/22 November 2026", "Pak Karim", "26 November", "$50"],
   },
   piket_cek: {
     name: "piket_cek",
     body: ["Assalamualaikum wr wb, {{1}}.", "", "Apakah antum sudah melaksanakan {{2}}?", "", "Mohon jawab dengan tombol di bawah. Jazakumullohu khoiro."].join("\n"),
     quickReplies: ["Sudah", "Belum"],
-    example: ["Mas Miko", "piket Jumatan hari ini (20 November)"],
+    example: ["Pak Basuki", "piket Jumatan hari ini (20 November)"],
   },
   kafaroh_pengingat: {
     name: "kafaroh_pengingat",
@@ -131,7 +131,7 @@ export const PIKET_TEMPLATES: Record<PiketTemplateName, PiketTemplateDef> = {
       "Apakah kafaroh sudah dibayar? Mohon jawab dengan tombol di bawah. Jazakumullohu khoiro.",
     ].join("\n"),
     quickReplies: ["Sudah", "Belum"],
-    example: ["Mas Aldi", "21/22 November 2026", "$50"],
+    example: ["Pak Anwar", "21/22 November 2026", "$50"],
   },
 };
 

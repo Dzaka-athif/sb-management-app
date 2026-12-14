@@ -342,7 +342,7 @@ export const TEXT = {
   notifyHelp: [
     "Perintah:",
     "• *status* — ringkasan semua penyewa",
-    "• *status <nama>* — status satu penyewa (contoh: status Yoga)",
+    "• *status <nama>* — status satu penyewa (contoh: status Budi)",
     "• *bantuan* — daftar perintah",
   ].join("\n"),
   adminHelp: [

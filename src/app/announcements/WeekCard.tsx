@@ -1,11 +1,17 @@
 import type { ReactNode } from "react";
-import { ActionForm } from "@/components/ActionForm";
+import { ActionForm, type FormActionFn } from "@/components/ActionForm";
 import { CopyButton } from "@/components/CopyButton";
 import { Panel, StatusIcon } from "@/components/ui";
-import { announcementFor, recordLabel, recordWarnings } from "@/lib/piket/jobs";
+import { announcementFor, recordLabel, recordWarnings } from "@/lib/piket/plan";
 import { displayName, sameName } from "@/lib/piket/people";
 import type { Attendance, PiketData, PiketRecord } from "@/lib/piket/types";
-import { approveAction, markAction, setAttendanceAction } from "./actions";
+
+/** What the buttons do: Server Actions on the site, local changes in the public demo. */
+export interface WeekActions {
+  approve: FormActionFn;
+  mark: FormActionFn;
+  attendance: FormActionFn;
+}
 
 const PERAN_LABEL: Record<Attendance["peran"], string> = {
   piket: "Piket",
@@ -48,7 +54,7 @@ export function KafarohPill({ a }: { a: Attendance }) {
 }
 
 /** One week (or month): who's on duty, the announcement to copy, and the approve button. */
-export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
+export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRecord; actions: WeekActions }) {
   const dn = (n: string) => displayName(data.people, n);
   const text = announcementFor(data, rec);
   const pending = rec.status === "menunggu";
@@ -77,14 +83,14 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
                   <li key={n} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                     <span className={marked ? "text-muted line-through" : ""}>{dn(n)}</span>
                     {marked && rec.jenis === "bersih" ? null : (
-                      <ActionForm action={markAction} submitLabel="Berhalangan" pendingLabel="…" variant="secondary" layout="button">
+                      <ActionForm action={actions.mark} submitLabel="Berhalangan" pendingLabel="…" variant="secondary" layout="button">
                         <input type="hidden" name="id" value={rec.id} />
                         <input type="hidden" name="nama" value={n} />
                         <input type="hidden" name="unavailable" value="1" />
                       </ActionForm>
                     )}
                     {marked && rec.jenis === "bersih" ? (
-                      <ActionForm action={markAction} submitLabel="Batal berhalangan" pendingLabel="…" variant="secondary" layout="button">
+                      <ActionForm action={actions.mark} submitLabel="Batal berhalangan" pendingLabel="…" variant="secondary" layout="button">
                         <input type="hidden" name="id" value={rec.id} />
                         <input type="hidden" name="nama" value={n} />
                         <input type="hidden" name="unavailable" value="0" />
@@ -99,7 +105,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
                       <span>
                         <span className="line-through">{dn(n)}</span> (berhalangan)
                       </span>
-                      <ActionForm action={markAction} submitLabel="Batal berhalangan" pendingLabel="…" variant="secondary" layout="button">
+                      <ActionForm action={actions.mark} submitLabel="Batal berhalangan" pendingLabel="…" variant="secondary" layout="button">
                         <input type="hidden" name="id" value={rec.id} />
                         <input type="hidden" name="nama" value={n} />
                         <input type="hidden" name="unavailable" value="0" />
@@ -130,7 +136,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
                     <AttendancePill a={a} />
                     <KafarohPill a={a} />
                     {(a.peran === "piket" || a.peran === "leader" || a.peran === "anggota") && a.status !== "sudah" && a.status !== "berhalangan" ? (
-                      <ActionForm action={setAttendanceAction} submitLabel="Tandai sudah" pendingLabel="…" variant="secondary" layout="button">
+                      <ActionForm action={actions.attendance} submitLabel="Tandai sudah" pendingLabel="…" variant="secondary" layout="button">
                         <input type="hidden" name="id" value={a.id} />
                         <input type="hidden" name="status" value="sudah" />
                       </ActionForm>
@@ -163,7 +169,7 @@ export function WeekCard({ data, rec }: { data: PiketData; rec: PiketRecord }) {
 
         {pending ? (
           <ActionForm
-            action={approveAction}
+            action={actions.approve}
             submitLabel="Siap, kirim pesan pribadi"
             pendingLabel="Mengirim…"
             confirmText={`Kirim pesan pribadi untuk ${recordLabel(rec)}${data.settings.modeUji ? " (mode uji: ke nomor admin)" : ""}?`}

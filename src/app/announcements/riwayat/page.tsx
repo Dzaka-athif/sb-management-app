@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { getPiketCached } from "@/lib/piket/cached";
+import { approveAction, markAction, setAttendanceAction } from "../actions";
 import { WeekCard } from "../WeekCard";
 
 export const metadata = { title: "Riwayat" };
@@ -27,7 +28,7 @@ async function History() {
   return (
     <div className="space-y-4">
       {records.map((r) => (
-        <WeekCard key={r.id} data={data} rec={r} />
+        <WeekCard key={r.id} data={data} rec={r} actions={{ approve: approveAction, mark: markAction, attendance: setAttendanceAction }} />
       ))}
     </div>
   );

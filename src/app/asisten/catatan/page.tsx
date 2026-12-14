@@ -2,13 +2,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
 import { inputCls, selectCls } from "@/components/styles";
-import { FormCard, Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
-import { formatInTimeZone } from "@/lib/asisten/time";
-import { type AsistenNote, findUser, isPrivateChatId } from "@/lib/asisten/schema";
+import { FormCard, PageTitle, Skeleton } from "@/components/ui";
+import { findUser, isPrivateChatId } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { addNoteAction, deleteNoteAction } from "../actions";
+import { NotesList } from "./NotesList";
 
 export const metadata = { title: "Catatan" };
 
@@ -36,39 +36,10 @@ async function Notes() {
     }
     return data.groups.find((g) => g.id === id)?.nama || id;
   };
-  const byGroup = new Map<string, AsistenNote[]>();
-  for (const n of data.notes) byGroup.set(n.grup_id, [...(byGroup.get(n.grup_id) ?? []), n]);
-  const order = [...byGroup.keys()].sort((a, b) => (a === "*" ? -1 : b === "*" ? 1 : name(a).localeCompare(name(b))));
 
   return (
     <div className="space-y-8">
-      {order.length ? (
-        order.map((id) => (
-          <section key={id}>
-            <SectionTitle>{name(id)}</SectionTitle>
-            <Panel className="overflow-hidden">
-              <ul className="divide-y divide-line">
-                {byGroup.get(id)!.map((n) => (
-                  <li key={n.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 sm:px-6">
-                    <div className="min-w-0 flex-1">
-                      <p className="whitespace-pre-line text-ink">{n.isi}</p>
-                      <p className="mt-1 text-sm text-muted">
-                        {n.oleh ? `${n.oleh} · ` : ""}
-                        {n.dibuat_pada ? formatInTimeZone(n.dibuat_pada) : ""} · {n.id}
-                      </p>
-                    </div>
-                    <ActionForm action={deleteNoteAction} submitLabel="Hapus" pendingLabel="…" variant="secondary" layout="button" confirmText="Hapus catatan ini?">
-                      <input type="hidden" name="id" value={n.id} />
-                    </ActionForm>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          </section>
-        ))
-      ) : (
-        <Notice>Belum ada catatan.</Notice>
-      )}
+      <NotesList notes={data.notes} name={name} remove={deleteNoteAction} />
 
       <FormCard title="Tambah catatan" className="max-w-2xl">
         <ActionForm action={addNoteAction} submitLabel="Simpan" layout="footer" resetOnSuccess>

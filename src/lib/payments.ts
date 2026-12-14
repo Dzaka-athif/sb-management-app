@@ -5,6 +5,7 @@ import { addPayment, readSnapshot, updatePayment } from "./db/store";
 import { env } from "./env";
 import { formatDate, formatMoney } from "./format";
 import { fillTemplate, langOf, markReceiptUpdated, paymentNoticeWithLinks, receiptTemplateParams, renterText, statusLine, templateLink } from "./messages";
+import { suggestedOldDebtPart } from "./old-debt-part";
 import { regenerateRekap } from "./rekap";
 import { linkCode, viewerPath } from "./renter-link";
 import type { Payment, PaymentMethod, PaymentPurpose, PaymentSource, Renter, Room } from "./types";
@@ -24,14 +25,6 @@ export interface PaymentOutcome {
   oldDebtPart: number;
   /** The renter's status after this change (for "lunas s/d" in the admin messages). */
   after: StatusResult;
-}
-
-/** Marker in a pending payment's `catatan` with the AI's suggested old-debt part, e.g. "utang:40". */
-export const OLD_DEBT_MARKER = "utang:";
-
-export function suggestedOldDebtPart(p: Payment): number | null {
-  const m = p.catatan.match(/(?:^|\| )utang:(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) : null;
 }
 
 async function sendReceipt(

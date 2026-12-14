@@ -3,7 +3,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { type DateStr, monthKey } from "../dates";
 import { bulanTahun, tanggalPanjang, temaLine } from "../piket/messages";
-import { khotbahMonthText } from "../piket/jobs";
+import { khotbahMonthText } from "../piket/plan";
 import { nextPiket, nextPiketTeam } from "../piket/next";
 import { displayName } from "../piket/people";
 import { khotbahMonthStatus } from "../piket/rotation";

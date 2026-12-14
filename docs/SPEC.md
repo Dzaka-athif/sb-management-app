@@ -670,3 +670,16 @@ The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, a
 - **A date in two tabs** (the weeks around a month's end, often an old copy): the tab named after the date's own month counts, unless nobody is filled in there.
 - Read fresh for every request that needs it. Like the khotbah and piket schedules, it's available wherever the assistant answers.
 - Names stay as written ("M" can be Mas or Mbak). A change agreed in the chat wins over the sheet, and the answer mentions the difference.
+
+---
+
+## 18. The public demo (2026-12-14)
+
+`/demo` shows the site to people outside the organisation (the owner's portfolio) without anybody's real data. It is public: no login, not indexed (as the whole site). The landing page links to it with one small line in English under the three sections, kept apart from them so a renter does not take the made-up debts for their own.
+
+- **What is in it:** `/demo` (the three sections), `/demo/sb-management` (overview, renter pages, admin queue, record a payment, and a chat that plays the renter's side), `/demo/announcements` (this week, history, kafaroh), `/demo/asisten` (a group chat, calendars, notes, activity). Settings, the renter and room forms, logs and private chats are left out.
+- **Same screens, other data.** The pages that load data pass it, with their actions, to a shared component (`AdminQueue`, `Overview`, `RecordForm`, `PiketWeek`, `WeekCard`, `KafarohLists`, `NotesList`, `ActivityList`), and the demo passes its own. The rent calculation, the rotation and every message text are the site's own code.
+- **It all runs in the visitor's browser.** `src/lib/demo/` makes the data relative to today and holds what the buttons do; `DemoProvider` keeps it in memory, so a reload or "Start over" resets it. No Server Action, sheet, WhatsApp or AI call.
+- **The assistant's answers are scripted** (seven questions, answered from the demo's roster), and the page says so.
+- **Names are invented**, including the roster. `demo.test.ts` follows every import of the demo and fails if one reaches server code, secrets, a Server Action or a name from the real roster. Keep sample values in shared files invented too, since the demo sends that code to visitors.
+- **Language:** the screens stay in Indonesian; the index and a note on each page are in English.

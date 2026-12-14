@@ -17,6 +17,15 @@ function isActive(pathname: string, href: string, exact: boolean) {
 // usePathname() needs a Suspense boundary under Cache Components; the fallback
 // renders the header without the section-specific parts.
 
+/**
+ * The public demo (/demo) mirrors the site's sections under its own path, with
+ * made-up data. Its header works the same, with every link staying inside it.
+ */
+function splitDemo(pathname: string): { base: "" | "/demo"; path: string } {
+  if (pathname === "/demo" || pathname.startsWith("/demo/")) return { base: "/demo", path: pathname.slice(5) || "/" };
+  return { base: "", path: pathname };
+}
+
 type Section = "home" | "sb" | "piket" | "asisten";
 
 function sectionOf(pathname: string): Section {
@@ -107,20 +116,24 @@ export function CalendarMark({ text, className = "" }: { text: string; className
   );
 }
 
-function SiteHeaderInner({ pathname, admin }: { pathname: string; admin: boolean }) {
+function SiteHeaderInner({ pathname: fullPath, admin }: { pathname: string; admin: boolean }) {
+  const { base, path: pathname } = splitDemo(fullPath);
   const section = sectionOf(pathname);
+  const home = base || "/";
   const brand = SECTION_BRAND[section];
   const parent = parentOf(pathname);
   const items =
     // With a view-only link there is just the list, so no tabs.
-    section === "sb" && !isRenterPage(pathname) && (admin || pathname.startsWith("/sb-management/admin"))
+    section === "sb" && !isRenterPage(pathname) && (admin || base || pathname.startsWith("/sb-management/admin"))
       ? [
           {
-            href: "/sb-management",
+            href: `${base}/sb-management`,
             label: "Ringkasan",
             active: pathname === "/sb-management",
           },
-          { href: "/sb-management/admin", label: "Admin", active: pathname.startsWith("/sb-management/admin") },
+          { href: `${base}/sb-management/admin`, label: "Admin", active: pathname.startsWith("/sb-management/admin") },
+          // The demo also plays the renter's side, in a chat with the bot.
+          ...(base ? [{ href: `${base}/sb-management/chat`, label: "Chat", active: pathname === "/sb-management/chat" }] : []),
         ]
       : [];
   return (
@@ -131,7 +144,7 @@ function SiteHeaderInner({ pathname, admin }: { pathname: string; admin: boolean
           // The site's own mark, then a slash before the section, so it reads as where you are, not as "back".
           // (On a phone, a page under another shows "‹ Semua penyewa" here instead.)
           <span className={`${parent ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-2.5 pr-2`}>
-            <Link href="/" className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label="Beranda Sabilillah Sydney">
+            <Link href={home} className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label="Beranda Sabilillah Sydney">
               <CalendarMark text="SS" className="h-[2.1rem] w-[1.9rem]" />
             </Link>
             <span className="text-[1.1rem] text-faint" aria-hidden="true">
@@ -139,11 +152,11 @@ function SiteHeaderInner({ pathname, admin }: { pathname: string; admin: boolean
             </span>
           </span>
         ) : null}
-        <Link href={isRenterPage(pathname) ? "/" : brand.href} className={`group min-h-11 min-w-0 items-center gap-3 rounded-md ${parent || items.length ? "hidden sm:flex" : "flex"}`}>
+        <Link href={isRenterPage(pathname) || section === "home" ? home : `${base}${brand.href}`} className={`group min-h-11 min-w-0 items-center gap-3 rounded-md ${parent || items.length ? "hidden sm:flex" : "flex"}`}>
           <CalendarMark text={brand.mark} className="h-[2.1rem] w-[1.9rem]" />
           <span className={`flex min-w-0 flex-col leading-tight ${items.length ? "max-[459px]:sr-only" : ""}`}>
             <span className="truncate text-[0.98rem] font-semibold tracking-[-0.01em]">{brand.title}</span>
-            <span className="hidden text-[0.8rem] text-muted sm:block">{brand.sub}</span>
+            <span className="hidden text-[0.8rem] text-muted sm:block">{base && section === "home" ? "Demo" : brand.sub}</span>
           </span>
         </Link>
       </div>

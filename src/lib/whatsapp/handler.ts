@@ -25,12 +25,12 @@ import {
 import {
   approvePayment,
   correctApprovedAmount,
-  OLD_DEBT_MARKER,
   recordApprovedPayment,
   rejectPayment,
   resplitPayment,
   type PaymentOutcome,
 } from "../payments";
+import { OLD_DEBT_MARKER } from "../old-debt-part";
 import { normalizePhone, samePhone } from "../phone";
 import { regenerateRekap } from "../rekap";
 import { renterPath } from "../renter-link";

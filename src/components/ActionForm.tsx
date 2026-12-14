@@ -8,7 +8,7 @@ export interface ActionState {
   message: string;
 }
 
-type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+export type FormActionFn = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 /**
  * A form bound to a Server Action that returns { ok, message }. Shows the
@@ -31,7 +31,7 @@ export function ActionForm({
   layout = "inline",
   secondary,
 }: {
-  action: Action;
+  action: FormActionFn;
   children?: ReactNode;
   submitLabel: string;
   pendingLabel?: string;
