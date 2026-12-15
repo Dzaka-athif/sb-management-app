@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "asisten:import": "tsx --conditions=react-server scripts/asisten-import.mts"
+    "asisten:import": "tsx --conditions=react-server scripts/asisten-import.mts",
+    "asisten:mac-sync": "tsx --conditions=react-server scripts/asisten-mac-sync.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.7.0",

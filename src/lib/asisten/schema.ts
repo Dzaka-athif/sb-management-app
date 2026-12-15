@@ -170,8 +170,8 @@ export const MAX_FOTO_HARIAN = 30;
 
 /** Columns of a group's full chat history tab, one row per message, oldest first. */
 export const ARSIP_COLUMNS = ["id", "waktu", "dari", "nama", "teks", "foto", "sumber"] as const;
-/** "wa" = received live, "impor" = from a WhatsApp chat export. */
-export type ArsipSumber = "wa" | "impor";
+/** "wa" = received live, "impor" = from a WhatsApp chat export, "mac" = from Dzaka's WhatsApp Mac sync (§17.10). */
+export type ArsipSumber = "wa" | "impor" | "mac";
 
 /** "Chat · Pengurus Sydney 2 · 4821": readable, unique, and safe as a tab name. */
 export function chatTabName(group: Pick<AsistenGroup, "id" | "nama">): string {
@@ -203,7 +203,7 @@ export function parseArchive(rows: Cell[][]): (HistoryMessage & { sumber: ArsipS
       ...(str(r[3]) ? { name: str(r[3]) } : {}),
       text,
       ...(media ? { media } : {}),
-      sumber: str(r[6]) === "impor" ? "impor" : "wa",
+      sumber: str(r[6]) === "impor" ? "impor" : str(r[6]) === "mac" ? "mac" : "wa",
     });
   }
   return out;

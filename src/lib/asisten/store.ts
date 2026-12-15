@@ -36,6 +36,7 @@ import {
   SETTING_KEYS,
 } from "./schema";
 import { infoFor, isStandIn, standInChatTab, withLiveSince } from "./group-info";
+import { MAC_KEYS, type MacStatus, newMacMessages, parseMacGroups, parseMacStatus } from "./mac-sync";
 
 /**
  * Data of the group assistant (spec §17). Its tabs live in its own Google
@@ -235,13 +236,14 @@ export async function readArchive(group: AsistenGroup): Promise<ArchivedMessage[
 /**
  * Add messages from a WhatsApp chat export. Skips what's already in the tab
  * (same id) and anything from the time the bot started receiving the group
- * live, so an export that overlaps the live messages adds nothing twice.
+ * live, or Dzaka's WhatsApp Mac sync started (§17.10), so an export that
+ * overlaps those adds nothing twice.
  * An empty short-term memory is filled with the newest imported messages.
  */
 export async function importArchive(group: AsistenGroup, messages: HistoryMessage[]): Promise<{ added: number; skipped: number; liveFrom?: string }> {
   const existing = await readArchive(group);
   const ids = new Set(existing.map((m) => m.id).filter(Boolean));
-  const liveFrom = existing.find((m) => m.sumber === "wa")?.at;
+  const liveFrom = existing.find((m) => m.sumber === "wa" || m.sumber === "mac")?.at;
   const toAdd = messages.filter((m) => !(m.id && ids.has(m.id)) && (!liveFrom || m.at < liveFrom)).sort((a, b) => a.at.localeCompare(b.at));
   await archiveMessages(group, toAdd, "impor");
   if (toAdd.length && group.riwayat > 0) {
@@ -250,6 +252,34 @@ export async function importArchive(group: AsistenGroup, messages: HistoryMessag
     if (!current.length) await pushHistory(group.id, toAdd.slice(-group.riwayat), group.riwayat);
   }
   return { added: toAdd.length, skipped: messages.length - toAdd.length, ...(liveFrom ? { liveFrom } : {}) };
+}
+
+/** Add messages from Dzaka's WhatsApp Mac sync (§17.10); see `newMacMessages` for what is skipped. */
+export async function syncMacArchive(group: AsistenGroup, messages: HistoryMessage[]): Promise<{ added: number; importedUntil?: string; liveFrom?: string }> {
+  const existing = await readArchive(group);
+  const toAdd = newMacMessages(messages, existing);
+  await archiveMessages(group, toAdd, "mac");
+  const importedUntil = existing.filter((m) => m.sumber === "impor").at(-1)?.at;
+  const liveFrom = existing.find((m) => m.sumber === "wa")?.at;
+  return { added: toAdd.length, ...(importedUntil ? { importedUntil } : {}), ...(liveFrom ? { liveFrom } : {}) };
+}
+
+// ---------- Dzaka's WhatsApp Mac sync (spec §17.10) ----------
+
+export async function readMacSync(): Promise<{ grup: string[]; status: MacStatus | null }> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.pengaturan]))[ASISTEN_TABS.pengaturan] ?? [];
+  const get = (k: string) => rows.find((r) => String(r[0] ?? "").trim().toLowerCase() === k)?.[1];
+  return { grup: parseMacGroups(get(MAC_KEYS.grup)), status: parseMacStatus(get(MAC_KEYS.status)) };
+}
+
+export const saveMacGroups = (names: string[]) => setSettingRow(MAC_KEYS.grup, names.join("\n"), "Khusus Dzaka: grup yang disinkron dari WhatsApp Mac di laptopnya (§17.10).");
+export const saveMacStatus = (status: MacStatus) => setSettingRow(MAC_KEYS.status, JSON.stringify(status), "Khusus Dzaka: hasil sinkron WhatsApp Mac terakhir, ditulis oleh skripnya.");
+
+async function setSettingRow(key: string, value: string, note: string): Promise<void> {
+  const { b, idx } = await findRow(ASISTEN_TABS.pengaturan, key);
+  if (idx >= 0) await b.updateRow(ASISTEN_TABS.pengaturan, idx, [key, value, note]);
+  else await b.appendRows(ASISTEN_TABS.pengaturan, [[key, value, note]]);
 }
 
 // ---------- What each group is for (spec §17.7) ----------

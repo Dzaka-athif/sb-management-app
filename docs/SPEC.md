@@ -671,6 +671,25 @@ The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, a
 - Read fresh for every request that needs it. Like the khotbah and piket schedules, it's available wherever the assistant answers.
 - Names stay as written ("M" can be Mas or Mbak). A change agreed in the chat wins over the sheet, and the answer mentions the difference.
 
+### 17.10 Khusus Dzaka: WhatsApp Mac sync (2026-12-15)
+
+**For Dzaka's personal use only**, not a feature for the other pengurus. The assistant's number can't be added to every group, so a script on Dzaka's laptop copies the groups Dzaka chooses from WhatsApp for Mac into their chat tabs. This keeps them current without exporting chats by hand. It only reads: nothing is sent, nothing connects to WhatsApp, so there's no ban risk. Messages from other chats are read on the laptop and skipped; they never leave it.
+
+- **How:** WhatsApp for Mac keeps its chats in `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite`. `scripts/asisten-mac-sync.mts` copies it, with its -wal and -shm files, to a temporary folder and reads the copy with `node:sqlite` (`mac-db.ts`). WhatsApp's own files are never opened. `mac-sync.ts` turns rows into chat-tab messages.
+- **Undocumented layout:** the database is Core Data, like on the iPhone. Every run checks the tables and columns it needs (`MAC_SCHEMA`); if WhatsApp changes them, the run stops with a message instead of writing wrong rows.
+- **Which groups:** `/asisten/pengaturan/whatsapp-mac` (linked from Pengaturan, not in the menu) lists the AsistenInfoGrup rows to tick. The choice is kept in AsistenPengaturan (`mac_dzaka_grup`, one name per line). A row is matched to the Mac chat by `id_grup`, else by `nama` / `nama_lain` equal to the WhatsApp name. Two chats with the same name are refused.
+- **What is added** (`newMacMessages`), with `sumber = mac` and id `mac:<stanza id>`:
+  - nothing already in the tab
+  - nothing up to the last message from a chat export (those have other ids)
+  - nothing from the time the assistant started receiving the group live (it has those)
+  - An export imported later skips everything from the first `mac` message on (`importArchive`).
+- **Messages:** Dzaka's own messages are included (named "Dzaka", `--saya`). Photos, files and stickers become "[lampiran]" plus their caption; group events and deleted messages are skipped.
+- **chat_sampai:** for a group the assistant doesn't receive live, the import half becomes the newest message on the Mac (any chat), e.g. "15 Des 2026 20.51 AEDT (WhatsApp Mac Dzaka)". That's how far WhatsApp Mac had synced, not the time the script ran. If the Mac's history starts more than a day after the last imported export, the run says so, because the messages between are missing.
+- **Status:** each run writes `mac_dzaka_status` (JSON: time, messages added per group, notes or the error), shown on the page.
+- **Running it:** `pnpm asisten:mac-sync --env .env.asisten` with `--cek` (access and layout only), `--dry-run`, or `--plist` (prints a launchd job that runs it every hour; logs in `~/Library/Logs/asisten-mac-sync.log`).
+- **Full Disk Access:** macOS only lets a program with Full Disk Access read WhatsApp's folder. The node binary that runs the script needs it. That's broad (node can read every file), and it has to be given again after a Homebrew node upgrade. The plist uses `/opt/homebrew/bin/node`, so the job itself survives upgrades.
+- **Limits:** it runs only while the laptop is on, and new messages arrive only while WhatsApp for Mac is running. `@types/node` v20 has no `node:sqlite`, so `src/types/node-sqlite.d.ts` declares the part used.
+
 ---
 
 ## 18. The public demo (2026-12-14)

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
@@ -135,6 +136,16 @@ async function Settings() {
         <div className="mt-3">
           <ActionForm action={setupTabsAction} submitLabel="Siapkan tab" pendingLabel="Menyiapkan…" variant="secondary" />
         </div>
+      </Card>
+
+      <Card className="max-w-3xl">
+        <h3 className="font-semibold">Khusus Dzaka: WhatsApp Mac</h3>
+        <p className="mt-1 text-[0.95rem] text-muted">
+          Pemakaian pribadi Dzaka: skrip di laptopnya menyalin pesan grup yang tidak bisa dimasuki asisten ke tab Chat. Pengurus lain tidak perlu membukanya.{" "}
+          <Link href="/asisten/pengaturan/whatsapp-mac" className="font-semibold text-ink underline">
+            Buka
+          </Link>
+        </p>
       </Card>
     </div>
   );
