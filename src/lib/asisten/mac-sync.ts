@@ -90,13 +90,15 @@ export function macMessage(row: MacRow, me: string): HistoryMessage | null {
 
   const fromMe = row.from_me === 1;
   const from = fromMe ? "" : userKey(row.member_jid ?? "");
-  const name = fromMe ? me : (row.member_name ?? "").trim() || (row.push_name ?? "").trim() || from;
+  const name = (fromMe ? me : (row.member_name ?? "").trim() || (row.push_name ?? "").trim() || from).slice(0, 100);
+  // The id goes into a URL-safe pattern on the server; an odd stanza id falls back to the row number.
+  const stanza = row.stanza?.trim() ?? "";
   return {
-    id: `mac:${row.stanza?.trim() || `pk${row.pk}`}`,
+    id: `mac:${/^[\w.:@-]{1,100}$/.test(stanza) ? stanza : `pk${row.pk}`}`,
     at: appleToIso(row.date),
     from,
     ...(name ? { name } : {}),
-    text: body,
+    text: body.length > 10_000 ? `${body.slice(0, 9_990)} […]` : body,
   };
 }
 
@@ -147,6 +149,8 @@ export function parseMacGroups(value: unknown): string[] {
 export interface MacStatus {
   /** ISO time the run finished. */
   at: string;
+  /** The device that ran it (its name on the page). */
+  perangkat?: string;
   /** Set when the whole run failed (no access to the database, layout changed, …). */
   error?: string;
   grup: { nama: string; ditambahkan: number; catatan?: string }[];
@@ -158,10 +162,102 @@ export function parseMacStatus(value: unknown): MacStatus | null {
     if (!o || typeof o.at !== "string") return null;
     return {
       at: o.at,
+      ...(o.perangkat ? { perangkat: String(o.perangkat) } : {}),
       ...(o.error ? { error: String(o.error) } : {}),
       grup: Array.isArray(o.grup) ? o.grup.map((g) => ({ nama: String(g?.nama ?? ""), ditambahkan: Number(g?.ditambahkan) || 0, ...(g?.catatan ? { catatan: String(g.catatan) } : {}) })) : [],
     };
   } catch {
     return null;
   }
+}
+
+// ---------- The sync API (/api/asisten/sinkron) ----------
+
+/** What GET returns per chosen group: enough for the device to find the chat. */
+export type SyncGroup = Pick<GroupInfo, "nama" | "nama_lain" | "id_grup">;
+
+/** Vercel refuses request bodies over 4.5 MB; devices send smaller batches. */
+export const SYNC_LIMITS = { messages: 2000, text: 10_000, bytes: 4_000_000 } as const;
+
+export interface SyncPost {
+  grup: string;
+  pesan: HistoryMessage[];
+  /** Newest message on the device (any chat): how far its WhatsApp has synced. */
+  terbaru?: string;
+  /** Oldest message of this group on the device, to spot a gap after the last export. */
+  pertama?: string;
+}
+
+const EARLIEST = Date.UTC(2009, 0, 1);
+
+/** A time within WhatsApp's lifetime as ISO, or null. */
+function isoIn(v: unknown, now: Date): string | null {
+  if (typeof v !== "string" || v.length > 40) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && t >= EARLIEST && t <= now.getTime() + 86_400_000 ? new Date(t).toISOString() : null;
+}
+
+const plain = (v: unknown, max: number) => (typeof v === "string" && v.length <= max ? v : null);
+
+/** Check a POST body from a device. Everything is validated: the token may be the only thing an attacker has. */
+export function parseSyncPost(body: unknown, now = new Date()): { ok: true; post: SyncPost } | { ok: false; error: string } {
+  if (!body || typeof body !== "object") return { ok: false, error: "body harus JSON" };
+  const b = body as Record<string, unknown>;
+  const grup = plain(b.grup, 200)?.trim();
+  if (!grup) return { ok: false, error: "grup kosong" };
+  if (!Array.isArray(b.pesan)) return { ok: false, error: "pesan harus daftar" };
+  if (b.pesan.length > SYNC_LIMITS.messages) return { ok: false, error: `paling banyak ${SYNC_LIMITS.messages} pesan per kiriman` };
+  const pesan: HistoryMessage[] = [];
+  for (const [i, raw] of b.pesan.entries()) {
+    const m = (raw ?? {}) as Record<string, unknown>;
+    const id = plain(m.id, 140);
+    const at = isoIn(m.at, now);
+    const from = plain(m.from ?? "", 40);
+    const name = plain(m.name ?? "", 100);
+    const text = plain(m.text, SYNC_LIMITS.text)?.trim();
+    if (!id || !/^mac:[\w.:@-]{1,120}$/.test(id)) return { ok: false, error: `pesan ${i + 1}: id tidak sah` };
+    if (!at) return { ok: false, error: `pesan ${i + 1}: waktu tidak sah` };
+    if (from === null || !/^(\d{0,20}(@lid)?)$/.test(from)) return { ok: false, error: `pesan ${i + 1}: pengirim tidak sah` };
+    if (name === null) return { ok: false, error: `pesan ${i + 1}: nama terlalu panjang` };
+    if (!text) return { ok: false, error: `pesan ${i + 1}: teks kosong atau terlalu panjang` };
+    pesan.push({ id, at, from, ...(name.trim() ? { name: name.trim() } : {}), text });
+  }
+  const terbaru = b.terbaru === undefined ? undefined : isoIn(b.terbaru, now);
+  const pertama = b.pertama === undefined ? undefined : isoIn(b.pertama, now);
+  if (terbaru === null || pertama === null) return { ok: false, error: "terbaru/pertama tidak sah" };
+  return { ok: true, post: { grup, pesan, ...(terbaru ? { terbaru } : {}), ...(pertama ? { pertama } : {}) } };
+}
+
+/** Check a status report from a device (after a run). */
+export function parseStatusPost(body: unknown): Omit<MacStatus, "at" | "perangkat"> | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  const grup = Array.isArray(b.grup) ? b.grup.slice(0, 100) : [];
+  return {
+    ...(typeof b.error === "string" && b.error.trim() ? { error: b.error.trim().slice(0, 500) } : {}),
+    grup: grup.map((g) => {
+      const o = (g ?? {}) as Record<string, unknown>;
+      const catatan = typeof o.catatan === "string" ? o.catatan.trim().slice(0, 500) : "";
+      return { nama: String(o.nama ?? "").slice(0, 200), ditambahkan: Math.max(0, Math.floor(Number(o.ditambahkan) || 0)), ...(catatan ? { catatan } : {}) };
+    }),
+  };
+}
+
+/** Split messages into batches under the request limits. */
+export function syncBatches(messages: HistoryMessage[], limits: { messages: number; bytes: number } = SYNC_LIMITS): HistoryMessage[][] {
+  const out: HistoryMessage[][] = [];
+  let cur: HistoryMessage[] = [];
+  let bytes = 0;
+  for (const m of messages) {
+    const size = Buffer.byteLength(JSON.stringify(m)) + 1;
+    if (cur.length && (cur.length >= limits.messages || bytes + size > limits.bytes - 10_000)) {
+      out.push(cur);
+      cur = [];
+      bytes = 0;
+    }
+    cur.push(m);
+    bytes += size;
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }

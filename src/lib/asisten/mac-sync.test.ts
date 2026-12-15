@@ -4,7 +4,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { openMacDb } from "./mac-db";
-import { appleToIso, isoToApple, macMessage, type MacRow, matchChats, newMacMessages, parseMacGroups, parseMacStatus } from "./mac-sync";
+import { appleToIso, isoToApple, macMessage, type MacRow, matchChats, newMacMessages, parseMacGroups, parseMacStatus, parseStatusPost, parseSyncPost, syncBatches } from "./mac-sync";
+import { bearerToken, deviceForToken, deviceRow, hashToken, newToken, parseDevice, shouldMarkUsed, type SyncDevice } from "./sync-token";
 import type { GroupInfo } from "./schema";
 
 const row = (r: Partial<MacRow>): MacRow => ({ pk: 1, stanza: "ABC", from_me: 0, text: null, date: isoToApple("2026-12-15T01:00:00.000Z"), type: 0, member_jid: null, member_name: null, push_name: null, caption: null, ...r });
@@ -158,5 +159,95 @@ describe("WhatsApp Mac database", () => {
 
   it("explains a missing database", () => {
     expect(() => openMacDb("/nonexistent/ChatStorage.sqlite")).toThrow(/tidak ada/);
+  });
+});
+
+describe("WhatsApp Mac sync API: what a device may send", () => {
+  const now = new Date("2026-12-15T10:00:00.000Z");
+  const ok = { id: "mac:3EB0ABC", at: "2026-12-15T01:00:00Z", from: "61412345678", name: " Hendri ", text: " halo " };
+
+  it("accepts a valid batch and normalises it", () => {
+    const r = parseSyncPost({ grup: "Piket", pesan: [ok, { ...ok, id: "mac:pk2", from: "123456789012345@lid", name: "" }], terbaru: "2026-12-15T09:00:00Z" }, now);
+    expect(r).toEqual({
+      ok: true,
+      post: {
+        grup: "Piket",
+        terbaru: "2026-12-15T09:00:00.000Z",
+        pesan: [
+          { id: "mac:3EB0ABC", at: "2026-12-15T01:00:00.000Z", from: "61412345678", name: "Hendri", text: "halo" },
+          { id: "mac:pk2", at: "2026-12-15T01:00:00.000Z", from: "123456789012345@lid", text: "halo" },
+        ],
+      },
+    });
+  });
+
+  it("refuses anything odd", () => {
+    const bad = (pesan: unknown[], extra = {}) => parseSyncPost({ grup: "Piket", pesan, ...extra }, now);
+    expect(parseSyncPost(null, now).ok).toBe(false);
+    expect(parseSyncPost({ pesan: [] }, now).ok).toBe(false);
+    expect(bad([{ ...ok, id: "imp:1" }])).toEqual({ ok: false, error: "pesan 1: id tidak sah" });
+    expect(bad([{ ...ok, id: "mac:<script>" }]).ok).toBe(false);
+    expect(bad([{ ...ok, at: "2030-01-01T00:00:00Z" }])).toEqual({ ok: false, error: "pesan 1: waktu tidak sah" });
+    expect(bad([{ ...ok, at: "kemarin" }]).ok).toBe(false);
+    expect(bad([{ ...ok, from: "=HYPERLINK(1)" }])).toEqual({ ok: false, error: "pesan 1: pengirim tidak sah" });
+    expect(bad([{ ...ok, text: "x".repeat(10_001) }]).ok).toBe(false);
+    expect(bad([{ ...ok, text: "   " }]).ok).toBe(false);
+    expect(bad(Array(2001).fill(ok)).ok).toBe(false);
+    expect(bad([ok], { terbaru: "nanti" }).ok).toBe(false);
+  });
+
+  it("caps a status report", () => {
+    expect(parseStatusPost({ error: " x ", grup: [{ nama: "A", ditambahkan: -3, catatan: "c".repeat(900) }] })).toEqual({ error: "x", grup: [{ nama: "A", ditambahkan: 0, catatan: "c".repeat(500) }] });
+    expect(parseStatusPost("nope")).toBeNull();
+  });
+
+  it("splits big syncs into batches under the limits", () => {
+    const msgs = Array.from({ length: 5 }, (_, i) => ({ id: `mac:${i}`, at: "2026-12-15T01:00:00.000Z", from: "", text: "x".repeat(100) }));
+    expect(syncBatches(msgs, { messages: 2, bytes: 1_000_000 }).map((b) => b.length)).toEqual([2, 2, 1]);
+    expect(syncBatches(msgs, { messages: 100, bytes: 10_400 }).map((b) => b.length)).toEqual([2, 2, 1]);
+    expect(syncBatches([])).toEqual([]);
+  });
+
+  it("keeps converted rows within the limits", () => {
+    const long = macMessage(row({ text: "y".repeat(20_000), stanza: "bad id with spaces", pk: 7 }), "D")!;
+    expect(long.id).toBe("mac:pk7");
+    expect(long.text.length).toBeLessThanOrEqual(10_000);
+    expect(parseSyncPost({ grup: "G", pesan: [long] }, new Date("2026-12-16T00:00:00Z")).ok).toBe(true);
+  });
+});
+
+describe("Device tokens", () => {
+  const device = (token: string, extra: Partial<SyncDevice> = {}): SyncDevice => ({ id: "D1", nama: "MacBook", hash: hashToken(token), dibuat_pada: "", terakhir_dipakai: "", dicabut_pada: "", ...extra });
+
+  it("finds the device for its own token only, and never a revoked one", () => {
+    const t1 = newToken();
+    const t2 = newToken();
+    expect(t1).toMatch(/^sbm_sinkron_[\w-]{43}$/);
+    expect(t1).not.toBe(t2);
+    const devices = [device(t1), device(t2, { id: "D2", dicabut_pada: "2026-12-15T00:00:00Z" })];
+    expect(deviceForToken(devices, t1)?.id).toBe("D1");
+    expect(deviceForToken(devices, t2)).toBeNull();
+    expect(deviceForToken(devices, "sbm_sinkron_wrong")).toBeNull();
+    expect(deviceForToken(devices, hashToken(t1))).toBeNull();
+    expect(deviceForToken(devices, null)).toBeNull();
+    expect(deviceForToken([{ ...device(t1), hash: "" }], t1)).toBeNull();
+  });
+
+  it("reads the bearer header and paces the last-used writes", () => {
+    expect(bearerToken("Bearer abc")).toBe("abc");
+    expect(bearerToken("bearer  abc ")).toBe("abc");
+    expect(bearerToken("Basic abc")).toBeNull();
+    expect(bearerToken(null)).toBeNull();
+    const now = new Date("2026-12-15T10:00:00Z");
+    expect(shouldMarkUsed(device("x"), now)).toBe(true);
+    expect(shouldMarkUsed(device("x", { terakhir_dipakai: "2026-12-15T09:55:00Z" }), now)).toBe(false);
+    expect(shouldMarkUsed(device("x", { terakhir_dipakai: "2026-12-15T09:50:00Z" }), now)).toBe(true);
+  });
+
+  it("round-trips a device row and never stores the token", () => {
+    const t = newToken();
+    const d = device(t);
+    expect(parseDevice(deviceRow(d))).toEqual(d);
+    expect(deviceRow(d).join("|")).not.toContain(t);
   });
 });

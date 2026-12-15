@@ -14,6 +14,8 @@ export const ASISTEN_TABS = {
   kalender: "AsistenKalender",
   pengguna: "AsistenPengguna",
   info: "AsistenInfoGrup",
+  /** Khusus Dzaka (§17.10): devices allowed to call the WhatsApp Mac sync API. */
+  perangkat: "AsistenPerangkat",
 } as const;
 
 export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
@@ -30,6 +32,8 @@ export const ASISTEN_COLUMNS = {
   [ASISTEN_TABS.pengguna]: ["id", "nama", "grup", "izin", "diperbarui_pada", "id_wa"],
   /** What each WhatsApp group is for, written by hand; also groups the assistant isn't in (spec §17.7). */
   [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat", "chat_sampai"],
+  /** One row per device token (only its SHA-256 hash), see `sync-token.ts`. */
+  [ASISTEN_TABS.perangkat]: ["id", "nama", "hash", "dibuat_pada", "terakhir_dipakai", "dicabut_pada"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
 
 /** Who may give the assistant requests in a group. */

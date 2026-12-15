@@ -1,14 +1,15 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ActionForm } from "@/components/ActionForm";
-import { checkboxCls } from "@/components/styles";
+import { ActionForm, Field } from "@/components/ActionForm";
+import { checkboxCls, inputCls } from "@/components/styles";
 import { Card, FormCard, Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
 import { chatSpan, infoFor } from "@/lib/asisten/group-info";
-import { readAsisten, readMacSync } from "@/lib/asisten/store";
+import { readAsisten, readDevices, readMacSync } from "@/lib/asisten/store";
 import { stampInTimeZone } from "@/lib/asisten/time";
 import { requireAdmin } from "@/lib/auth";
-import { saveMacGroupsAction } from "./actions";
+import { addDeviceAction, revokeDeviceAction, saveMacGroupsAction } from "./actions";
 
 export const metadata = { title: "WhatsApp Mac (khusus Dzaka)" };
 
@@ -27,19 +28,23 @@ export default function MacSyncPage() {
 async function MacSync() {
   await requireAdmin();
   await connection();
-  const [data, mac] = await Promise.all([readAsisten({ withLogs: false }), readMacSync()]);
+  const [data, mac, devices, h] = await Promise.all([readAsisten({ withLogs: false }), readMacSync(), readDevices(), headers()]);
   const chosen = new Set(mac.grup);
   const status = mac.status;
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const origin = host ? `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}` : "https://<situs>";
+  const active = devices.filter((d) => !d.dicabut_pada);
+  const revoked = devices.filter((d) => d.dicabut_pada);
 
   return (
     <div className="max-w-3xl space-y-8">
       <Notice>
-        Skrip di laptop Dzaka membaca WhatsApp untuk Mac miliknya dan menambahkan pesan baru dari grup yang dicentang di bawah ke tab Chat grup itu, sekali sejam. Dengan begitu asisten tahu isi grup yang nomor
-        asisten tidak bisa masuk. Hanya membaca: tidak ada pesan yang dikirim. Pesan dari chat lain tidak keluar dari laptop. Hanya berjalan selama laptop Dzaka menyala.
+        Skrip di Mac Dzaka membaca WhatsApp untuk Mac dan mengirim pesan baru dari grup yang dicentang di bawah ke situs ini, yang menambahkannya ke tab Chat grup itu, sekali sejam. Dengan begitu asisten tahu isi
+        grup yang nomor asisten tidak bisa masuk. Hanya membaca: tidak ada pesan WhatsApp yang dikirim. Pesan dari chat lain tidak keluar dari Mac. Hanya berjalan selama Mac-nya menyala.
       </Notice>
 
       <section>
-        <SectionTitle sub="Ditulis oleh skrip di laptop Dzaka setiap kali berjalan.">Sinkron terakhir</SectionTitle>
+        <SectionTitle sub="Dilaporkan oleh skrip setiap kali berjalan.">Sinkron terakhir</SectionTitle>
         <Panel className="overflow-hidden">
           {!status ? (
             <p className="px-4 py-3.5 text-sm text-muted sm:px-6">Belum pernah berjalan.</p>
@@ -47,6 +52,7 @@ async function MacSync() {
             <div className="divide-y divide-line">
               <p className={`px-4 py-3 text-[0.95rem] sm:px-6 ${status.error ? "text-late-ink" : ""}`}>
                 {stampInTimeZone(status.at)}
+                {status.perangkat ? ` · ${status.perangkat}` : ""}
                 {status.error ? `: gagal. ${status.error}` : status.grup.length ? "" : ": tidak ada grup yang dipilih."}
               </p>
               {status.grup.length ? (
@@ -69,7 +75,7 @@ async function MacSync() {
 
       <FormCard
         title="Grup yang disinkron"
-        description='Dari tab AsistenInfoGrup. Grupnya dikenali dari id_grup, atau dari nama dan nama_lain yang sama persis dengan nama grup di WhatsApp. Grup yang sudah diterima asisten secara langsung hanya ditambah pesan dari sebelum itu.'
+        description="Dari tab AsistenInfoGrup. Grupnya dikenali dari id_grup, atau dari nama dan nama_lain yang sama persis dengan nama grup di WhatsApp. Grup yang sudah diterima asisten secara langsung hanya ditambah pesan dari sebelum itu."
       >
         {data.infos.length ? (
           <ActionForm action={saveMacGroupsAction} submitLabel="Simpan" layout="footer">
@@ -99,19 +105,60 @@ async function MacSync() {
         ) : null}
       </FormCard>
 
+      <section>
+        <SectionTitle sub="Setiap Mac punya tokennya sendiri. Token hanya bisa membaca nama grup yang dicentang dan menambah pesan ke tab Chat-nya: tidak bisa membaca chat, mengirim pesan, atau menyentuh grup lain. Cabut token yang tidak dikenal atau perangkat yang hilang.">
+          Perangkat
+        </SectionTitle>
+        <Panel className="overflow-hidden">
+          {active.length ? (
+            <ul className="divide-y divide-line">
+              {active.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                  <span>
+                    <span className="font-medium">{d.nama}</span>
+                    <span className="block text-sm text-muted">
+                      dibuat {stampInTimeZone(d.dibuat_pada)} · {d.terakhir_dipakai ? `terakhir dipakai ${stampInTimeZone(d.terakhir_dipakai)}` : "belum pernah dipakai"}
+                    </span>
+                  </span>
+                  <ActionForm action={revokeDeviceAction} submitLabel="Cabut" pendingLabel="…" variant="secondary" layout="button" confirmText={`Cabut token "${d.nama}"? Perangkat itu tidak bisa sinkron lagi sampai diberi token baru.`}>
+                    <input type="hidden" name="id" value={d.id} />
+                  </ActionForm>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3.5 text-sm text-muted sm:px-6">Belum ada perangkat.</p>
+          )}
+        </Panel>
+        {revoked.length ? <p className="mt-2 text-sm text-muted">Dicabut: {revoked.map((d) => `${d.nama} (${stampInTimeZone(d.dicabut_pada)})`).join(", ")}.</p> : null}
+      </section>
+
+      <FormCard title="Tambah perangkat" description="Token ditampilkan sekali saja. Di Sheet hanya tersimpan sidik (hash) tokennya.">
+        <ActionForm action={addDeviceAction} submitLabel="Buat token" pendingLabel="Membuat…" layout="footer">
+          <Field label="Nama perangkat" hint='Mis. "MacBook Dzaka". Muncul di daftar dan di laporan sinkron.'>
+            <input name="nama" maxLength={60} required className={`${inputCls} max-w-sm`} />
+          </Field>
+        </ActionForm>
+      </FormCard>
+
       <Card>
-        <h3 className="font-semibold">Memasang di laptop Dzaka</h3>
+        <h3 className="font-semibold">Memasang di Mac</h3>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-[0.95rem] text-muted">
           <li>Pasang WhatsApp untuk Mac dan masuk dengan nomor Dzaka. Pesan lama ikut tersalin saat pertama masuk; yang lebih lama bisa diimpor dari ekspor chat di HP.</li>
+          <li>Ambil salinan repo ini dan jalankan <code className="text-ink">pnpm install</code>.</li>
           <li>
-            Beri Full Disk Access ke program node yang menjalankan skrip (System Settings → Privacy &amp; Security → Full Disk Access). Akses ini luas: node bisa membaca semua file. Jalankan{" "}
-            <code className="text-ink">pnpm asisten:mac-sync --env .env.asisten --cek</code> untuk melihat path node-nya dan mengecek akses.
+            Buat token di atas, lalu file <code className="text-ink">.env.sinkron</code> di folder repo berisi <code className="break-all text-ink">ASISTEN_SYNC_URL={origin}</code> dan baris{" "}
+            <code className="text-ink">ASISTEN_SYNC_TOKEN=…</code> dari token itu. Tidak perlu kunci Google.
           </li>
           <li>
-            Coba sekali: <code className="text-ink">pnpm asisten:mac-sync --env .env.asisten --dry-run</code>, lalu tanpa <code className="text-ink">--dry-run</code>.
+            Beri Full Disk Access ke program node (System Settings → Privacy &amp; Security → Full Disk Access): macOS hanya mengizinkan program dengan akses itu membaca folder WhatsApp. Akses ini luas: node bisa
+            membaca semua file. Jalankan <code className="text-ink">pnpm asisten:mac-sync --env .env.sinkron --cek</code> untuk melihat path node-nya dan mengecek akses serta tokennya.
           </li>
           <li>
-            Jalankan tiap jam: <code className="text-ink">pnpm -s asisten:mac-sync --env .env.asisten --plist &gt; ~/Library/LaunchAgents/com.dzaka.asisten-mac-sync.plist</code>, lalu{" "}
+            Coba sekali: <code className="text-ink">pnpm asisten:mac-sync --env .env.sinkron --dry-run</code>, lalu tanpa <code className="text-ink">--dry-run</code>.
+          </li>
+          <li>
+            Jalankan tiap jam: <code className="text-ink">pnpm -s asisten:mac-sync --env .env.sinkron --plist &gt; ~/Library/LaunchAgents/com.dzaka.asisten-mac-sync.plist</code>, lalu{" "}
             <code className="text-ink">launchctl load -w ~/Library/LaunchAgents/com.dzaka.asisten-mac-sync.plist</code>. Lognya di <code className="text-ink">~/Library/Logs/asisten-mac-sync.log</code>.
           </li>
         </ol>

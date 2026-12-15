@@ -37,6 +37,7 @@ import {
 } from "./schema";
 import { infoFor, isStandIn, standInChatTab, withLiveSince } from "./group-info";
 import { MAC_KEYS, type MacStatus, newMacMessages, parseMacGroups, parseMacStatus } from "./mac-sync";
+import { deviceRow, hashToken, newToken, parseDevice, type SyncDevice } from "./sync-token";
 
 /**
  * Data of the group assistant (spec §17). Its tabs live in its own Google
@@ -87,7 +88,8 @@ export interface AsistenData {
   infos: GroupInfo[];
 }
 
-const ALL_TABS = Object.values(ASISTEN_TABS);
+// The device tokens (§17.10) are read only when a token is checked.
+const ALL_TABS = Object.values(ASISTEN_TABS).filter((t) => t !== ASISTEN_TABS.perangkat);
 
 export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<AsistenData> {
   const b = await getBackend();
@@ -275,6 +277,31 @@ export async function readMacSync(): Promise<{ grup: string[]; status: MacStatus
 
 export const saveMacGroups = (names: string[]) => setSettingRow(MAC_KEYS.grup, names.join("\n"), "Khusus Dzaka: grup yang disinkron dari WhatsApp Mac di laptopnya (§17.10).");
 export const saveMacStatus = (status: MacStatus) => setSettingRow(MAC_KEYS.status, JSON.stringify(status), "Khusus Dzaka: hasil sinkron WhatsApp Mac terakhir, ditulis oleh skripnya.");
+
+// ---------- Device tokens for the sync API (spec §17.10) ----------
+
+export async function readDevices(): Promise<SyncDevice[]> {
+  const b = await getBackend();
+  const rows = (await b.readTabs([ASISTEN_TABS.perangkat]))[ASISTEN_TABS.perangkat] ?? [];
+  return rows.map(parseDevice).filter((d): d is SyncDevice => !!d);
+}
+
+/** A new device; returns its token, which is shown once and never stored. */
+export async function addDevice(nama: string): Promise<{ device: SyncDevice; token: string }> {
+  const token = newToken();
+  const device: SyncDevice = { id: newId("D"), nama, hash: hashToken(token), dibuat_pada: nowIso(), terakhir_dipakai: "", dicabut_pada: "" };
+  const b = await getBackend();
+  await b.appendRows(ASISTEN_TABS.perangkat, [deviceRow(device)]);
+  return { device, token };
+}
+
+export async function updateDevice(id: string, patch: Partial<Pick<SyncDevice, "terakhir_dipakai" | "dicabut_pada">>): Promise<boolean> {
+  const { b, idx, row } = await findRow(ASISTEN_TABS.perangkat, id);
+  const d = row ? parseDevice(row) : null;
+  if (idx < 0 || !d) return false;
+  await b.updateRow(ASISTEN_TABS.perangkat, idx, deviceRow({ ...d, ...patch }));
+  return true;
+}
 
 async function setSettingRow(key: string, value: string, note: string): Promise<void> {
   const { b, idx } = await findRow(ASISTEN_TABS.pengaturan, key);
