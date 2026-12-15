@@ -7,7 +7,8 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
-  { href: "/asisten", label: "Grup" },
+  { href: "/asisten", label: "Grup", also: ["/asisten/grup"] },
+  { href: "/asisten/coba", label: "Coba asisten" },
   { href: "/asisten/pribadi", label: "Chat pribadi" },
   { href: "/asisten/kalender", label: "Kalender" },
   { href: "/asisten/catatan", label: "Catatan" },

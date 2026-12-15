@@ -588,12 +588,14 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`, `simpan_foto_hari`, `jadwal_pengajar` (§17.9)
 
 **Website** (`/asisten`, admin login, third button on `/`):
+- **Grup:** a strip with the WhatsApp gateway, AI, how to call the assistant and today's answers (a warning only when something needs fixing), then the active groups (table) and the inactive ones (each with "Nyalakan", which switches it on with its current settings). Adding a group by id is folded under the list and opens the new group's page.
+- **Grup › one group** (`/asisten/grup/<id>`): its settings in sections (status and name, who may ask, memory, instructions), its last five requests, details (id, chat tab), and "Kosongkan dan hapus". Removing a group returns to the list.
+- **Coba asisten** (`/asisten/coba`): asks from the website as a chosen group; the answer is shown beside the form and doesn't touch group memory or WhatsApp.
+- **Chat pribadi:** the private-chat permit list (§17.6); each person's row opens to change name and number, take away or give back the permit, or delete.
 - **Kalender:** every saved calendar as its picture, with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
-- **Grup:** gateway and AI status, each group's settings, "Coba asisten" (asks from the website; the answer is shown there and doesn't touch group memory), and adding a group by id.
-- **Catatan:** view, add and delete notes.
-- **Aktivitas:** the last 100 requests.
-- **Chat pribadi:** the private-chat permit list (§17.6).
-- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), daily limit, set up tabs.
+- **Catatan:** add, view and delete notes, grouped by where they apply.
+- **Aktivitas:** the last 100 requests, filterable to the ones not answered.
+- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), limits; the tags and senders seen (to fill in the ids); storage and set up tabs; the link to the personal WhatsApp Mac page (§17.10).
 
 **Limits / not done yet:**
 - One answer must finish within 200 s (webhook `maxDuration` 300, the most Vercel Hobby allows with fluid compute). After 35 s the chat gets one "masih saya cari" message; an answer that runs out of time asks to narrow the question instead of repeating it (`long-answer.ts`).

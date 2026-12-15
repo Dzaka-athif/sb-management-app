@@ -1,8 +1,10 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { Notice, PageTitle, Panel, SectionTitle, Skeleton } from "@/components/ui";
-import { MONTHS_EN } from "@/lib/asisten/calendar";
+import { buttonCls, PageTitle, Panel, Skeleton } from "@/components/ui";
+import { TextLink } from "../_parts/ui";
+import { LAYOUT, layoutCalendar } from "@/lib/asisten/calendar";
+import { bulanTahun } from "@/lib/piket/messages";
 import { formatInTimeZone } from "@/lib/asisten/time";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
@@ -13,7 +15,7 @@ export const metadata = { title: "Kalender" };
 export default function CalendarsPage() {
   return (
     <>
-      <PageTitle sub='Gambar kalender kegiatan bulanan yang dibuat asisten. Di grup, minta mis. "asisten, buatkan kalender Desember: tgl 3 Sambung Kelompok (Khotbah), …", atau kirim foto kalender bulan lalu sebagai contoh. Untuk mengubah: "asisten, tanggal 10 ganti jadi …".'>
+      <PageTitle sub="Kalender kegiatan bulanan yang dibuat asisten. Di grup, minta “asisten, buatkan kalender Desember: tgl 3 Sambung Kelompok, …”, lalu ubah dengan “asisten, tanggal 10 ganti jadi …”.">
         Kalender
       </PageTitle>
       <Suspense fallback={<Skeleton rows={3} />}>
@@ -29,40 +31,48 @@ async function Calendars() {
   const data = await readAsisten({ withLogs: false });
   const name = (id: string) => data.groups.find((g) => g.id === id)?.nama || id;
   const calendars = [...data.calendars].sort((a, b) => b.bulan.localeCompare(a.bulan) || name(a.grup_id).localeCompare(name(b.grup_id)));
-  if (!calendars.length) return <Notice>Belum ada kalender. Minta asisten membuatnya di grup, atau coba lewat “Coba asisten” di halaman Grup.</Notice>;
+  if (!calendars.length)
+    return (
+      <Panel className="px-4 py-4 text-[0.95rem] text-muted sm:px-6">
+        Belum ada kalender. Minta asisten membuatnya di grup, atau lewat <TextLink href="/asisten/coba">Coba asisten</TextLink>.
+      </Panel>
+    );
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {calendars.map((cal) => {
         const src = `/asisten/kalender/gambar?grup=${encodeURIComponent(cal.grup_id)}&bulan=${cal.bulan}`;
-        const month = MONTHS_EN[Number(cal.bulan.slice(5, 7)) - 1];
         return (
-          <section key={`${cal.grup_id}|${cal.bulan}`}>
-            <SectionTitle>
-              {month.charAt(0)}
-              {month.slice(1).toLowerCase()} {cal.bulan.slice(0, 4)} · {name(cal.grup_id)}
-            </SectionTitle>
-            <Panel className="overflow-hidden">
-              {/* A plain <img>: the PNG is drawn per request by the route above, behind the admin login. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Kalender ${cal.judul || cal.bulan}`} className="block h-auto w-full" loading="lazy" />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-6">
-                <p className="text-sm text-muted">
-                  {cal.acara.length} acara{cal.judul ? ` · ${cal.judul}` : ""}
-                  {cal.diperbarui_pada ? ` · diperbarui ${formatInTimeZone(cal.diperbarui_pada)}` : ""}
+          <Panel key={`${cal.grup_id}|${cal.bulan}`} className="overflow-hidden">
+            <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="min-w-0">
+                <h2 className="display text-[1.3rem] text-ink">
+                  {bulanTahun(cal.bulan)}
+                </h2>
+                <p className="mt-0.5 text-sm text-muted">
+                  <span className="font-semibold text-ink-2">{name(cal.grup_id)}</span> · <span className="tabular">{cal.acara.length}</span> acara
+                  {cal.diperbarui_pada ? (
+                    <>
+                      {" "}
+                      · diperbarui <span className="tabular">{formatInTimeZone(cal.diperbarui_pada)}</span>
+                    </>
+                  ) : null}
                 </p>
-                <div className="flex items-center gap-2">
-                  <a href={`${src}&unduh`} className="rounded-md border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-surface">
-                    Unduh PNG
-                  </a>
-                  <ActionForm action={deleteCalendarAction} submitLabel="Hapus" pendingLabel="…" variant="secondary" layout="button" confirmText="Hapus kalender ini?">
-                    <input type="hidden" name="grup_id" value={cal.grup_id} />
-                    <input type="hidden" name="bulan" value={cal.bulan} />
-                  </ActionForm>
-                </div>
               </div>
-            </Panel>
-          </section>
+              <div className="flex shrink-0 items-center gap-2">
+                <a href={`${src}&unduh`} className={buttonCls("secondary")}>
+                  Unduh gambar
+                </a>
+                <ActionForm action={deleteCalendarAction} submitLabel="Hapus" pendingLabel="Menghapus…" variant="danger" layout="button" confirmText="Hapus kalender ini?">
+                  <input type="hidden" name="grup_id" value={cal.grup_id} />
+                  <input type="hidden" name="bulan" value={cal.bulan} />
+                </ActionForm>
+              </div>
+            </div>
+            {/* A plain <img>: the PNG is drawn per request by the route above, behind the admin login. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={`Kalender ${cal.judul || cal.bulan}`} width={LAYOUT.width} height={layoutCalendar(cal).height} className="block h-auto w-full bg-well" loading="lazy" />
+          </Panel>
         );
       })}
     </div>

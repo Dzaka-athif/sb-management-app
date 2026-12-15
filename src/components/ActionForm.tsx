@@ -30,6 +30,7 @@ export function ActionForm({
   resetOnSuccess = false,
   layout = "inline",
   secondary,
+  id,
 }: {
   action: FormActionFn;
   children?: ReactNode;
@@ -43,6 +44,8 @@ export function ActionForm({
   layout?: "inline" | "footer" | "button";
   /** Extra control shown left of the submit button in the footer (e.g. a cancel link). */
   secondary?: ReactNode;
+  /** Lets a submit button elsewhere on the page (form="…") send this form. */
+  id?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: true, message: "" });
   const message = state.message ? (
@@ -61,6 +64,7 @@ export function ActionForm({
 
   return (
     <form
+      id={id}
       action={formAction}
       className={className}
       key={resetOnSuccess && state.ok && state.message ? state.message : undefined}

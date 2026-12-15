@@ -131,7 +131,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   const used: string[] = [];
   if (!env.anthropicApiKey) {
     return {
-      text: `(Mode demo: ANTHROPIC_API_KEY belum diisi.)\nPermintaan diterima dari ${input.senderName}: "${input.request}"`,
+      text: `(Contoh jawaban: AI asisten belum disambungkan.)\nPermintaan diterima dari ${input.senderName}: "${input.request}"`,
       tools: used,
       inputTokens: 0,
       outputTokens: 0,

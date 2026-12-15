@@ -15,7 +15,7 @@ export const metadata = { title: "Catatan" };
 export default function NotesPage() {
   return (
     <>
-      <PageTitle sub='Ingatan jangka panjang asisten. Di grup, minta "asisten, ingat bahwa …" untuk menambah, atau "lupakan …" untuk menghapus. Catatan umum dibaca di semua grup.'>Catatan</PageTitle>
+      <PageTitle sub="Hal yang selalu diingat asisten. Di grup, minta “asisten, ingat bahwa …” untuk menambah, atau “lupakan …” untuk menghapus.">Catatan</PageTitle>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Notes />
       </Suspense>
@@ -34,32 +34,32 @@ async function Notes() {
       const who = findUser(data.users, digits)?.nama || env.contactNames.get(digits) || digits;
       return `Chat pribadi ${who}`;
     }
-    return data.groups.find((g) => g.id === id)?.nama || id;
+    return data.groups.find((g) => g.id === id)?.nama || "Grup tanpa nama";
   };
 
   return (
-    <div className="space-y-8">
-      <NotesList notes={data.notes} name={name} remove={deleteNoteAction} />
-
-      <FormCard title="Tambah catatan" className="max-w-2xl">
-        <ActionForm action={addNoteAction} submitLabel="Simpan" layout="footer" resetOnSuccess>
-          <div className="grid gap-4">
+    <div className="space-y-10">
+      <FormCard title="Catatan baru" className="max-w-3xl">
+        <ActionForm action={addNoteAction} submitLabel="Simpan catatan" layout="footer" resetOnSuccess>
+          <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
             <Field label="Untuk">
               <select name="grup_id" className={selectCls} defaultValue="*">
                 <option value="*">Semua grup</option>
                 {data.groups.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.nama || g.id}
+                    {g.nama || "Grup tanpa nama"}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Isi" hint="Satu fakta per catatan, mis. “Pengumuman piket selalu dikirim Rabu malam.”">
-              <textarea name="isi" rows={3} required className={inputCls} />
+            <Field label="Isi" hint="Satu hal per catatan, mis. “Pengumuman piket selalu dikirim Rabu malam.”">
+              <textarea name="isi" rows={2} required className={`${inputCls} h-auto py-2.5`} />
             </Field>
           </div>
         </ActionForm>
       </FormCard>
+
+      <NotesList notes={data.notes} name={name} remove={deleteNoteAction} />
     </div>
   );
 }

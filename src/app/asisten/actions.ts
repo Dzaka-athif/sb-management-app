@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
 import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
 import { parsePengajar, spreadsheetId } from "@/lib/asisten/pengajar";
@@ -122,15 +123,17 @@ export async function addGroupAction(_prev: ActionState, fd: FormData): Promise<
     const data = await readAsisten({ withLogs: false });
     if (data.groups.some((g) => g.id === id)) return fail("Grup ini sudah ada di daftar.");
     await registerGroup(id, field(fd, "nama"));
-    return done("Grup ditambahkan (belum aktif). Nyalakan di bawah bila sudah siap.");
-  });
+    return done("");
+  }).then((r) => (r.ok ? redirect(`/asisten/grup/${encodeURIComponent(field(fd, "id"))}`) : r));
 }
 
+/** From the group's own page, which no longer exists afterwards: back to the list. */
 export async function forgetGroupAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  return run(async () => {
+  const r = await run(async () => {
     await forgetGroup(field(fd, "id"));
     return done("Grup dihapus dari daftar.");
   });
+  return r.ok ? redirect("/asisten") : r;
 }
 
 export async function clearHistoryAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

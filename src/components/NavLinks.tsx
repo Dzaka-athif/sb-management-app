@@ -7,6 +7,8 @@ import { Suspense, useEffect, type MouseEvent, type ReactNode } from "react";
 export interface NavItem {
   href: string;
   label: string;
+  /** Other paths (and their sub-pages) that also mark this item as current, e.g. a list's detail pages. */
+  also?: string[];
 }
 
 function isActive(pathname: string, href: string, exact: boolean) {
@@ -53,6 +55,8 @@ function isRenterPage(pathname: string) {
  */
 function parentOf(pathname: string): { href: string; label: string } | null {
   if (/^\/sb-management\/admin\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management/admin/penyewa", label: "Semua penyewa" };
+  if (/^\/asisten\/grup\/[^/]+$/.test(pathname)) return { href: "/asisten", label: "Semua grup" };
+  if (pathname === "/asisten/pengaturan/whatsapp-mac") return { href: "/asisten/pengaturan", label: "Pengaturan" };
   return null;
 }
 
@@ -210,9 +214,7 @@ function TabNavLinks({
   trailing,
   pathname,
 }: TabNavProps & { pathname: string }) {
-  const activeIndex = items.findIndex((n, i) =>
-    isActive(pathname, n.href, i === 0),
-  );
+  const activeIndex = items.findIndex((n, i) => isActive(pathname, n.href, i === 0) || (n.also ?? []).some((p) => isActive(pathname, p, false)));
 
   return (
     <nav aria-label={label}>
