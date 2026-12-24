@@ -2,15 +2,16 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm, Field } from "@/components/ActionForm";
-import { inputCls } from "@/components/styles";
+import { inputCls, selectCls } from "@/components/styles";
 import { Notice, PageTitle, Panel, Skeleton, tableCls, tdCls, thCls, theadCls } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
-import type { AsistenGroup } from "@/lib/asisten/schema";
+import { chatSpan, infoFor } from "@/lib/asisten/group-info";
+import type { AsistenGroup, GroupInfo } from "@/lib/asisten/schema";
 import { answersToday, readAsisten, type GroupHistory } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { liveGateway } from "@/lib/gateway";
-import { addGroupAction, saveGroupAction } from "./actions";
+import { addGroupAction, linkInfoAction, saveGroupAction } from "./actions";
 import { BlockTitle, Fact, Facts, groupHref, State, TextLink } from "./_parts/ui";
 
 export const metadata = { title: { absolute: "Grup · Asisten WhatsApp" } };
@@ -39,6 +40,10 @@ async function Groups() {
   // What actually arrived, not only what is set up: the newest message remembered in any active group.
   const lastIn = active.map((g) => data.history.get(g.id)?.diperbarui_pada ?? "").sort().at(-1) ?? "";
   const quietHours = hoursSince(lastIn);
+  // Chats imported (WhatsApp export or Mac sync) from groups the assistant isn't in, and the groups that could take one.
+  const linked = new Set(data.groups.map((g) => infoFor(g, data.infos)).filter(Boolean));
+  const importedOnly = data.infos.filter((i) => !linked.has(i));
+  const unlinkedGroups = data.groups.filter((g) => !infoFor(g, data.infos));
 
   return (
     <div className="space-y-10">
@@ -127,6 +132,24 @@ async function Groups() {
         )}
         <AddGroup />
       </section>
+
+      {importedOnly.length ? (
+        <section aria-labelledby="impor">
+          <BlockTitle
+            id="impor"
+            sub="Asisten belum ada di grup ini, tetapi chatnya sudah diimpor. Asisten membacanya bila diminta, tidak menjawab di sana. Bila nanti asisten masuk ke grupnya, sambungkan supaya riwayatnya menyatu."
+          >
+            Hanya chat yang diimpor <span className="tabular font-normal text-muted">({importedOnly.length})</span>
+          </BlockTitle>
+          <Panel className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {importedOnly.map((i) => (
+                <ImportedRow key={i.nama} info={i} groups={unlinkedGroups} />
+              ))}
+            </ul>
+          </Panel>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -235,6 +258,42 @@ function WaitingRow({ group: g }: { group: AsistenGroup }) {
       <span className="hidden text-muted sm:block">
         <Chevron />
       </span>
+    </li>
+  );
+}
+
+/** A chat imported from a group the assistant isn't in; it can be linked with a group the assistant is in. */
+function ImportedRow({ info: i, groups }: { info: GroupInfo; groups: AsistenGroup[] }) {
+  const { until, live } = chatSpan(i.chat_sampai);
+  return (
+    <li className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0">
+        <p className="font-semibold text-ink">{i.nama}</p>
+        <p className="text-sm text-muted">
+          {i.tab_chat ? (until ? <>Diimpor sampai <span className="tabular">{until}</span></> : "Chat diimpor") : "Belum ada chat yang diimpor"}
+          {live ? <> · {live}</> : null}
+          {i.ringkasan ? <> · {i.ringkasan}</> : null}
+        </p>
+      </div>
+      {groups.length ? (
+        <ActionForm action={linkInfoAction} submitLabel="Sambungkan" pendingLabel="Menyambungkan…" variant="secondary" layout="row" className="shrink-0 lg:w-[26rem]">
+          <input type="hidden" name="info" value={i.nama} />
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Sambungkan {i.nama} dengan grup</span>
+            <select name="id" required defaultValue="" className={selectCls}>
+              <option value="" disabled>
+                Pilih grup…
+              </option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nama || "Grup tanpa nama"}
+                  {g.aktif ? "" : " (belum aktif)"}
+                </option>
+              ))}
+            </select>
+          </label>
+        </ActionForm>
+      ) : null}
     </li>
   );
 }

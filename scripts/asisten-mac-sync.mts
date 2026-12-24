@@ -84,6 +84,15 @@ if (!/^https?:\/\//.test(base)) stop(`ASISTEN_SYNC_URL di ${values.env} harus al
 if (!/^https:\/\//.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) stop("ASISTEN_SYNC_URL harus https (http hanya untuk localhost): tokennya ikut terkirim.");
 if (!token) stop(`ASISTEN_SYNC_TOKEN di ${values.env} kosong. Buat token di /asisten/pengaturan/whatsapp-mac.`);
 
+class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function api<T>(route: string, body?: unknown): Promise<T> {
   const res = await fetch(`${base}${route}`, {
     method: body === undefined ? "GET" : "POST",
@@ -93,8 +102,32 @@ async function api<T>(route: string, body?: unknown): Promise<T> {
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (res.status === 401) throw new Error("Token ditolak (tidak dikenal atau sudah dicabut). Buat token baru di /asisten/pengaturan/whatsapp-mac.");
-  if (!res.ok) throw new Error(`${route}: ${data.error ?? `HTTP ${res.status}`}`);
+  if (!res.ok) throw new ApiError(`${route}: ${data.error ?? `HTTP ${res.status}`}`, res.status);
   return data;
+}
+
+/**
+ * Google allows 60 Sheet reads a minute, shared with the website itself, and
+ * the site needs about 7 for each POST. So: about 30 a minute at most, and when
+ * the site can't save, once more after the limit has reset. Sending twice is
+ * safe: the site skips the messages it already has.
+ */
+const POST_EVERY_MS = 14_000;
+const RETRY_AFTER_MS = 65_000;
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+let nextPost = 0;
+async function post<T>(route: string, body: unknown): Promise<T> {
+  for (let retried = false; ; retried = true) {
+    await sleep(Math.max(0, nextPost - Date.now()));
+    nextPost = Date.now() + POST_EVERY_MS;
+    try {
+      return await api<T>(route, body);
+    } catch (err) {
+      if (retried || !(err instanceof ApiError) || err.status < 500) throw err;
+      console.log(`  ${err.message}; dicoba lagi sebentar lagi.`);
+      nextPost = Date.now() + RETRY_AFTER_MS;
+    }
+  }
 }
 
 const started = new Date().toISOString();
@@ -136,7 +169,7 @@ try {
       let added = 0;
       let catatan: string | undefined;
       for (const batch of syncBatches(messages)) {
-        const r = await api<{ ditambahkan: number; catatan?: string }>("/api/asisten/sinkron", {
+        const r = await post<{ ditambahkan: number; catatan?: string }>("/api/asisten/sinkron", {
           grup: m.nama,
           pesan: batch,
           ...(newest ? { terbaru: appleToIso(newest) } : {}),
@@ -164,7 +197,7 @@ try {
 
 // Report the run on the page (not for --cek / --dry-run, and not when the token itself was refused).
 if (send && !runError?.startsWith("Token ditolak")) {
-  await api("/api/asisten/sinkron/status", { ...(runError ? { error: runError } : {}), grup: results }).catch((err) => {
+  await post("/api/asisten/sinkron/status", { ...(runError ? { error: runError } : {}), grup: results }).catch((err) => {
     console.error(`Status tidak terkirim: ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 1;
   });

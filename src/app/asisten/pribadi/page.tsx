@@ -119,7 +119,7 @@ async function PrivateChat() {
         </div>
       </section>
 
-      <FormCard title="Tambah orang" description="Untuk yang belum pernah menulis di grup sumber, atau orang di luar grup." className="max-w-3xl">
+      <FormCard title="Tambah orang" description="Untuk yang belum pernah menulis di grup sumber, atau orang di luar grup.">
         <ActionForm action={addUserAction} submitLabel="Tambah" layout="footer" resetOnSuccess>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nama">

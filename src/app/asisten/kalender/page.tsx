@@ -39,27 +39,31 @@ async function Calendars() {
     );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       {calendars.map((cal) => {
         const src = `/asisten/kalender/gambar?grup=${encodeURIComponent(cal.grup_id)}&bulan=${cal.bulan}`;
         return (
           <Panel key={`${cal.grup_id}|${cal.bulan}`} className="overflow-hidden">
-            <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="min-w-0">
-                <h2 className="display text-[1.3rem] text-ink">
-                  {bulanTahun(cal.bulan)}
-                </h2>
-                <p className="mt-0.5 text-sm text-muted">
-                  <span className="font-semibold text-ink-2">{name(cal.grup_id)}</span> · <span className="tabular">{cal.acara.length}</span> acara
-                  {cal.diperbarui_pada ? (
-                    <>
-                      {" "}
-                      · diperbarui <span className="tabular">{formatInTimeZone(cal.diperbarui_pada)}</span>
-                    </>
-                  ) : null}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
+            {/* Folded by default: the header opens the picture and its buttons. */}
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-start gap-3 px-4 py-4 hover:bg-well/50 sm:px-6 [&::-webkit-details-marker]:hidden">
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="mt-1.5 size-4 shrink-0 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none">
+                  <path fillRule="evenodd" d="M6.22 4.22a.75.75 0 0 1 1.06 0l3.25 3.25a.75.75 0 0 1 0 1.06l-3.25 3.25a.75.75 0 0 1-1.06-1.06L8.94 8 6.22 5.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+                </svg>
+                <div className="min-w-0">
+                  <h2 className="display text-[1.3rem] text-ink">{bulanTahun(cal.bulan)}</h2>
+                  <span className="mt-0.5 block text-sm text-muted">
+                    <span className="font-semibold text-ink-2">{name(cal.grup_id)}</span> · <span className="tabular">{cal.acara.length}</span> acara
+                    {cal.diperbarui_pada ? (
+                      <>
+                        {" "}
+                        · diperbarui <span className="tabular">{formatInTimeZone(cal.diperbarui_pada)}</span>
+                      </>
+                    ) : null}
+                  </span>
+                </div>
+              </summary>
+              <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 sm:px-6">
                 <a href={`${src}&unduh`} className={buttonCls("secondary")}>
                   Unduh gambar
                 </a>
@@ -68,10 +72,10 @@ async function Calendars() {
                   <input type="hidden" name="bulan" value={cal.bulan} />
                 </ActionForm>
               </div>
-            </div>
-            {/* A plain <img>: the PNG is drawn per request by the route above, behind the admin login. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={`Kalender ${cal.judul || cal.bulan}`} width={LAYOUT.width} height={layoutCalendar(cal).height} className="block h-auto w-full bg-well" loading="lazy" />
+              {/* A plain <img>: the PNG is drawn per request by the route above, behind the admin login. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Kalender ${cal.judul || cal.bulan}`} width={LAYOUT.width} height={layoutCalendar(cal).height} className="block h-auto w-full border-t border-line bg-well" loading="lazy" />
+            </details>
           </Panel>
         );
       })}

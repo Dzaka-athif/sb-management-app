@@ -588,14 +588,14 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`, `simpan_foto_hari`, `jadwal_pengajar` (§17.9)
 
 **Website** (`/asisten`, admin login, third button on `/`):
-- **Grup:** a strip with the WhatsApp gateway, AI, how to call the assistant and today's answers (a warning only when something needs fixing), then the active groups (table) and the inactive ones (each with "Nyalakan", which switches it on with its current settings). Adding a group by id is folded under the list and opens the new group's page.
-- **Grup › one group** (`/asisten/grup/<id>`): its settings in sections (status and name, who may ask, memory, instructions), its last five requests, details (id, chat tab), and "Kosongkan dan hapus". Removing a group returns to the list.
+- **Grup:** a strip with the WhatsApp gateway, AI, how to call the assistant and today's answers (a warning only when something needs fixing), then the active groups (table) and the inactive ones (each with "Nyalakan", which switches it on with its current settings). Adding a group by id is folded under the list and opens the new group's page. Last, "Hanya chat yang diimpor": `AsistenInfoGrup` rows not linked to any group (chat imported, assistant not in the group), each with a picker to link it to a group the assistant is in.
+- **Grup › one group** (`/asisten/grup/<id>`): its settings in sections (status and name, who may ask, memory, instructions), its last five requests, details (id, chat tab, the linked imported chat or a picker to link one), and "Kosongkan dan hapus". Removing a group returns to the list.
 - **Coba asisten** (`/asisten/coba`): asks from the website as a chosen group; the answer is shown beside the form and doesn't touch group memory or WhatsApp.
 - **Chat pribadi:** the private-chat permit list (§17.6); each person's row opens to change name and number, take away or give back the permit, or delete.
-- **Kalender:** every saved calendar as its picture, with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
-- **Catatan:** add, view and delete notes, grouped by where they apply.
-- **Aktivitas:** the last 100 requests, filterable to the ones not answered.
-- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), limits; the tags and senders seen (to fill in the ids); storage and set up tabs; the link to the personal WhatsApp Mac page (§17.10).
+- **Kalender:** every saved calendar, folded by default; opened, its picture with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
+- **Catatan:** notes in a section per place ("Semua grup", each active group, and any other place that has notes), each section with its own box to add one.
+- **Aktivitas:** the last 100 requests under a heading per day (Sydney time), filterable to the ones not answered and by where they came from (a group, Chat pribadi, Coba asisten).
+- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), limits; under the folded technical part, the tags and senders seen in the groups as suggestions that fill in the two id fields; storage and set up tabs; the link to the personal WhatsApp Mac page (§17.10).
 
 **Limits / not done yet:**
 - One answer must finish within 200 s (webhook `maxDuration` 300, the most Vercel Hobby allows with fluid compute). After 35 s the chat gets one "masih saya cari" message; an answer that runs out of time asks to narrow the question instead of repeating it (`long-answer.ts`).
@@ -681,7 +681,7 @@ The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, a
 - **Undocumented layout:** the database is Core Data, like on the iPhone. Every run checks the tables and columns it needs (`MAC_SCHEMA`); if WhatsApp changes them, the run stops with a message instead of sending wrong rows.
 - **Sending through the website:** the script doesn't write to Google itself. It sends to `/api/asisten/sinkron`, and the website writes to the Sheet. A device needs only the site's address and its own token (`.env.sinkron`: `ASISTEN_SYNC_URL`, `ASISTEN_SYNC_TOKEN`), never the Google key, so any Mac with a copy of the repo can run it.
   - `GET /api/asisten/sinkron` returns the device's name and the chosen groups (`nama`, `nama_lain`, `id_grup`).
-  - `POST /api/asisten/sinkron` with `{ grup, pesan[], terbaru?, pertama? }` adds one group's new messages and returns `{ ditambahkan, catatan? }`. The script sends at most 2,000 messages or about 4 MB per request (Vercel refuses bodies over 4.5 MB).
+  - `POST /api/asisten/sinkron` with `{ grup, pesan[], terbaru?, pertama? }` adds one group's new messages and returns `{ ditambahkan, catatan? }`. The script sends at most 2,000 messages or about 4 MB per request (Vercel refuses bodies over 4.5 MB), one request every 14 seconds: each costs the site about 7 Sheet reads, and Google allows 60 a minute for the whole site. A request the site couldn't save is sent once more after 65 seconds. Sixteen groups take about 4 minutes.
   - `POST /api/asisten/sinkron/status` reports how a run went, shown on the page.
   - `/api/asisten/…` is outside the admin-login proxy; the token is the only check.
 - **Device tokens** (`sync-token.ts`, tab `AsistenPerangkat`: id, nama, hash, dibuat_pada, terakhir_dipakai, dicabut_pada):

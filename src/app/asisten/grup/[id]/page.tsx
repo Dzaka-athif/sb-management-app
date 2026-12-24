@@ -4,13 +4,14 @@ import { ActionForm, Field, FieldGroup } from "@/components/ActionForm";
 import { inputCls, selectCls } from "@/components/styles";
 import { BackLink, buttonCls, FormCard, Notice, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { formatInTimeZone } from "@/lib/asisten/time";
+import { chatSpan, infoFor } from "@/lib/asisten/group-info";
 import { MAX_RIWAYAT } from "@/lib/asisten/schema";
 import { answersToday, readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { liveGateway } from "@/lib/gateway";
 import { ActivityList } from "../../aktivitas/ActivityList";
-import { clearHistoryAction, forgetGroupAction, saveGroupAction } from "../../actions";
+import { clearHistoryAction, forgetGroupAction, linkInfoAction, saveGroupAction } from "../../actions";
 import { BlockTitle, CheckRow, State, TextLink } from "../../_parts/ui";
 
 export const metadata = { title: "Grup" };
@@ -47,6 +48,10 @@ async function Group({ params }: { params: PageProps<"/asisten/grup/[id]">["para
   const today = answersToday(data.logs, g.id);
   // Requests from the group itself: tries from Coba asisten ("… (simulasi)") stay in Aktivitas.
   const logs = data.logs.filter((l) => l.grup_id === g.id && !l.dari.endsWith("(simulasi)"));
+  // A chat imported before the assistant joined (by id, or by the same name), or the ones it could take.
+  const info = infoFor(g, data.infos);
+  const takenInfos = new Set(data.groups.map((x) => infoFor(x, data.infos)).filter(Boolean));
+  const freeInfos = data.infos.filter((i) => !takenInfos.has(i));
   const sheet = env.asistenSheetId ? `https://docs.google.com/spreadsheets/d/${env.asistenSheetId}` : null;
 
   return (
@@ -153,6 +158,42 @@ async function Group({ params }: { params: PageProps<"/asisten/grup/[id]">["para
                 </>
               ) : (
                 <span className="text-muted">Belum ada: dibuat saat grup aktif dan ada pesan.</span>
+              )}
+            </Row>
+            <Row label="Chat yang diimpor">
+              {info ? (
+                <>
+                  <span className="font-medium">{info.nama}</span>
+                  {chatSpan(info.chat_sampai).until ? (
+                    <span className="text-muted">
+                      {" "}
+                      · sampai <span className="tabular">{chatSpan(info.chat_sampai).until}</span>
+                    </span>
+                  ) : null}
+                  <span className="mt-0.5 block text-sm text-muted">Riwayatnya menyatu dengan grup ini dan dibaca asisten bila diminta.</span>
+                </>
+              ) : freeInfos.length ? (
+                <div className="max-w-md">
+                  <p className="mb-2 text-sm text-muted">Bila chat grup ini pernah diimpor sebelum asisten masuk, sambungkan supaya riwayatnya menyatu.</p>
+                  <ActionForm action={linkInfoAction} submitLabel="Sambungkan" pendingLabel="Menyambungkan…" variant="secondary" layout="row">
+                    <input type="hidden" name="id" value={g.id} />
+                    <label className="min-w-0 flex-1">
+                      <span className="sr-only">Chat yang diimpor</span>
+                      <select name="info" required defaultValue="" className={selectCls}>
+                        <option value="" disabled>
+                          Pilih chat…
+                        </option>
+                        {freeInfos.map((i) => (
+                          <option key={i.nama} value={i.nama}>
+                            {i.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </ActionForm>
+                </div>
+              ) : (
+                <span className="text-muted">Tidak ada.</span>
               )}
             </Row>
             <Row label="Ditemukan">{g.ditemukan_pada ? <span className="tabular">{formatInTimeZone(g.ditemukan_pada)}</span> : <span className="text-muted">Ditambahkan manual</span>}</Row>

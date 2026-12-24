@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { ActionForm, Field, FieldGroup } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { buttonCls, FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
-import { BlockTitle, State } from "../_parts/ui";
+import { BlockTitle } from "../_parts/ui";
+import { type Suggestion, Suggestions } from "./Suggestions";
 import { mentionTokens } from "@/lib/asisten/address";
 import { serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
+import { idDigits, isHiddenId } from "@/lib/asisten/schema";
 import { readAsisten } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -40,6 +42,16 @@ async function Settings() {
       if (m.from && m.from !== "bot") senders.set(m.from, m.name || senders.get(m.from) || "");
     }
   }
+  // Offered under the two id fields, most seen first, leaving out what is already filled in.
+  const tagHints: Suggestion[] = [...tags.entries()]
+    .filter(([t]) => !s.identitas.includes(t))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([t, n]) => ({ value: t, label: `@${t}`, meta: `${n}×` }));
+  const senderHints: Suggestion[] = [...senders.entries()]
+    .filter(([id]) => isHiddenId(id) && !s.pengirimTambahan.includes(idDigits(id)))
+    .slice(0, 12)
+    .map(([id, name]) => ({ value: idDigits(id), label: name || "Tanpa nama", meta: idDigits(id) }));
   const url = env.asistenSheetId ? `https://docs.google.com/spreadsheets/d/${env.asistenSheetId}` : null;
 
   return (
@@ -78,18 +90,24 @@ async function Settings() {
                 <Field
                   label="Nomor dan id WhatsApp asisten"
                   className="sm:col-span-2"
-                  hint="Pisahkan dengan koma. Di grup, tag sering tertulis “@” + angka id, bukan nomor telepon: tag asisten sekali di grup aktif, lalu salin angkanya dari “Tag yang terlihat” di bawah."
+                  hint="Pisahkan dengan koma. Di grup, tag sering tertulis “@” + angka id, bukan nomor telepon. Tag asisten sekali di grup aktif, lalu pilih angka yang muncul di bawah."
                 >
                   <input name="identitas" defaultValue={s.identitas.join(", ")} className={`${inputCls} tabular`} placeholder="61400000000, 123456789012345" />
                 </Field>
+                <div className="sm:col-span-2">
+                  <Suggestions field="identitas" title="Tag yang sering muncul di grup (yang teratas biasanya asisten):" items={tagHints} />
+                </div>
               </FieldGroup>
               <FieldGroup
                 title="Pengurus tambahan"
                 description={`Pengurus utama: ${env.adminContacts.map((c) => c.name || c.phone).join(", ") || "belum ada"}. Tambahkan di sini pengurus yang di grup hanya terlihat sebagai angka id.`}
               >
-                <Field label="Id WhatsApp" optional className="sm:col-span-2" hint="Salin dari “Pengirim yang terlihat” di bawah. Pisahkan dengan koma.">
+                <Field label="Id WhatsApp" optional className="sm:col-span-2" hint="Pisahkan dengan koma, atau pilih dari pengirim di bawah.">
                   <input name="pengirim_tambahan" defaultValue={s.pengirimTambahan.join(", ")} className={`${inputCls} tabular`} />
                 </Field>
+                <div className="sm:col-span-2">
+                  <Suggestions field="pengirim_tambahan" title="Pengirim di grup yang terlihat hanya sebagai angka id:" items={senderHints} />
+                </div>
               </FieldGroup>
               <FieldGroup title="Foto grup" description="Foto di grup aktif disimpan sementara; teks pesannya tetap.">
                 <Field label="Disimpan selama (hari)" className="sm:col-span-2">
@@ -103,56 +121,6 @@ async function Settings() {
           </details>
         </ActionForm>
       </FormCard>
-
-      <section aria-labelledby="terlihat">
-        <BlockTitle id="terlihat" sub="Dari pesan grup yang diingat, untuk mengisi pengaturan teknis di atas.">
-          Tag dan pengirim yang terlihat
-        </BlockTitle>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <Panel className="overflow-hidden">
-            <div className="border-b border-line px-4 py-3 sm:px-6">
-              <p className="font-semibold text-ink">Tag</p>
-              <p className="text-sm text-muted">Yang sering muncul setelah Anda men-tag asisten kemungkinan id asisten.</p>
-            </div>
-            {tags.size ? (
-              <ul className="divide-y divide-line">
-                {[...tags.entries()]
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 15)
-                  .map(([t, n]) => (
-                    <li key={t} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-                      <span className="tabular break-all">@{t}</span>
-                      <span className="flex shrink-0 items-center gap-3 text-sm text-muted">
-                        {s.identitas.includes(t) ? <State tone="ok">asisten</State> : null}
-                        <span className="tabular">{n}×</span>
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-4 text-[0.95rem] text-muted sm:px-6">Belum ada tag di pesan yang diingat.</p>
-            )}
-          </Panel>
-          <Panel className="overflow-hidden">
-            <div className="border-b border-line px-4 py-3 sm:px-6">
-              <p className="font-semibold text-ink">Pengirim</p>
-              <p className="text-sm text-muted">Dengan id yang dipakai WhatsApp untuk mereka.</p>
-            </div>
-            {senders.size ? (
-              <ul className="divide-y divide-line">
-                {[...senders.entries()].slice(0, 30).map(([id, name]) => (
-                  <li key={id} className="flex flex-wrap justify-between gap-x-3 px-4 py-2.5 sm:px-6">
-                    <span>{name || "Tanpa nama"}</span>
-                    <span className="tabular text-sm break-all text-muted">{id}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-4 text-[0.95rem] text-muted sm:px-6">Belum ada.</p>
-            )}
-          </Panel>
-        </div>
-      </section>
 
       <section aria-labelledby="lainnya">
         <BlockTitle id="lainnya">Lainnya</BlockTitle>

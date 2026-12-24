@@ -334,8 +334,31 @@ export async function noteLiveSince(group: AsistenGroup, info: GroupInfo | undef
   if (text) await setInfoChatSpan(info.nama, text);
 }
 
+/**
+ * Link a group the assistant is in with a chat imported before it joined
+ * (an AsistenInfoGrup row): the group carries on in the imported chat's tab.
+ * Refused when either is already linked elsewhere, or both have their own
+ * chat tab, since the two histories can't be merged here.
+ */
+export async function linkGroupInfo(grupId: string, infoNama: string): Promise<{ ok: true; group: AsistenGroup; info: GroupInfo } | { ok: false; message: string }> {
+  const data = await readAsisten({ withLogs: false });
+  const group = data.groups.find((g) => g.id === grupId);
+  const info = data.infos.find((i) => i.nama === infoNama);
+  if (!group || !info) return { ok: false, message: "Grup atau chat yang diimpor tidak ditemukan. Muat ulang halaman." };
+  const current = infoFor(group, data.infos);
+  if (current === info) return { ok: true, group, info };
+  if (current) return { ok: false, message: `Grup ini sudah tersambung dengan chat "${current.nama}".` };
+  const other = data.groups.find((g) => g.id !== group.id && infoFor(g, data.infos) === info);
+  if (other) return { ok: false, message: `Chat "${info.nama}" sudah tersambung dengan grup ${other.nama || "lain"}.` };
+  if (group.tab_chat && info.tab_chat && group.tab_chat !== info.tab_chat)
+    return { ok: false, message: `Grup ini sudah punya riwayat chat sendiri (tab "${group.tab_chat}"), terpisah dari chat yang diimpor (tab "${info.tab_chat}"). Keduanya tidak bisa digabung dari sini.` };
+  await setInfoCell(info.nama, "id_grup", group.id);
+  if (!group.tab_chat && info.tab_chat) await updateGroup(group.id, { tab_chat: info.tab_chat });
+  return { ok: true, group, info };
+}
+
 /** Only this cell is written: the rest of the row is the pengurus's own text. */
-async function setInfoCell(nama: string, column: "tab_chat" | "chat_sampai", value: string): Promise<void> {
+async function setInfoCell(nama: string, column: "tab_chat" | "chat_sampai" | "id_grup", value: string): Promise<void> {
   const { b, idx } = await findRow(ASISTEN_TABS.info, nama);
   if (idx < 0) throw new Error(`"${nama}" tidak ada di tab ${ASISTEN_TABS.info}.`);
   await b.updateCells(ASISTEN_TABS.info, idx, [{ col: ASISTEN_COLUMNS[ASISTEN_TABS.info].indexOf(column), value }]);

@@ -17,6 +17,7 @@ export type FormActionFn = (prev: ActionState, formData: FormData) => Promise<Ac
  * layout="footer": a full form in a card. The fields come first, then a footer
  *   bar (hairline on top) with the result message on the left and the button on
  *   the right. Use inside <FormCard>.
+ * layout="row": one control and the button side by side (e.g. a select and "Sambungkan").
  * layout="inline" (default): a small form whose button sits right after the fields.
  */
 export function ActionForm({
@@ -41,7 +42,7 @@ export function ActionForm({
   className?: string;
   resetOnSuccess?: boolean;
   /** "button": only hidden inputs as children, so the button sits flush (e.g. in a row of buttons). */
-  layout?: "inline" | "footer" | "button";
+  layout?: "inline" | "footer" | "button" | "row";
   /** Extra control shown left of the submit button in the footer (e.g. a cancel link). */
   secondary?: ReactNode;
   /** Lets a submit button elsewhere on the page (form="…") send this form. */
@@ -82,6 +83,14 @@ export function ActionForm({
               {button}
             </div>
           </div>
+        </>
+      ) : layout === "row" ? (
+        <>
+          <div className="flex items-start gap-2">
+            {children}
+            <div className="shrink-0">{button}</div>
+          </div>
+          {message ? <div className="mt-2">{message}</div> : null}
         </>
       ) : (
         <>

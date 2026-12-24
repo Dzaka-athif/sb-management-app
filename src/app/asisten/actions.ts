@@ -15,6 +15,7 @@ import {
   deleteNote,
   deleteUser,
   forgetGroup,
+  linkGroupInfo,
   readAsisten,
   registerGroup,
   replaceUser,
@@ -134,6 +135,17 @@ export async function forgetGroupAction(_prev: ActionState, fd: FormData): Promi
     return done("Grup dihapus dari daftar.");
   });
   return r.ok ? redirect("/asisten") : r;
+}
+
+/** Link a group with a chat imported before the assistant joined it. */
+export async function linkInfoAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const id = field(fd, "id");
+    const nama = field(fd, "info");
+    if (!id || !nama) return fail("Pilih grup dan chat yang diimpor.");
+    const r = await linkGroupInfo(id, nama);
+    return r.ok ? done(`Tersambung: chat "${r.info.nama}" kini riwayat grup ${r.group.nama || "ini"}.`) : fail(r.message);
+  });
 }
 
 export async function clearHistoryAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
