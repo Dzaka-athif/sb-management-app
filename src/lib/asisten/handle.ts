@@ -5,7 +5,7 @@ import { env, isAdminPhone } from "../env";
 import type { Gateway, GatewayIncoming } from "../gateway/types";
 import { addressedTo, recentImageFor } from "./address";
 import { runAgent } from "./agent";
-import { type LoadedImage, loadImage } from "./media";
+import { isPdf, type LoadedMedia, loadMedia, MAX_PDF, PDF_TYPE } from "./media";
 import type { GroupReadContext, OutFile } from "./tools";
 import { type AsistenGroup, type AsistenNote, type AsistenSettings, type GroupInfo, type HistoryMessage, idDigits, MAX_FOTO_HARIAN } from "./schema";
 import { infoFor, otherGroups } from "./group-info";
@@ -64,7 +64,8 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
     at: isoFrom(m.timestamp),
     from: m.from,
     ...(m.name ? { name: m.name } : {}),
-    text,
+    // A document without words is remembered by its name; it never counts as calling the assistant.
+    text: text === "[lampiran]" && m.filename && m.extension === "pdf" ? m.filename : text,
     ...(m.mediaUrl ? { media: group.riwayat > 0 ? await keepPhoto(grupId, m.mediaUrl, history) : m.mediaUrl } : {}),
   };
   // riwayat 0 = this group's messages are not kept at all.
@@ -122,7 +123,7 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
  * Try the assistant from the website without WhatsApp: the same answer, sent
  * through `gateway` (the demo outbox), without touching the group's memory.
  */
-export async function simulateGroupRequest(gateway: Gateway, grupId: string, senderName: string, request: string, image: LoadedImage | null = null): Promise<GroupResult> {
+export async function simulateGroupRequest(gateway: Gateway, grupId: string, senderName: string, request: string, image: LoadedMedia | null = null): Promise<GroupResult> {
   const data = await readAsisten({ withLogs: false });
   const group = data.groups.find((g) => g.id === grupId) ?? demoGroup(grupId);
   const history = data.history.get(grupId)?.messages ?? [];
@@ -159,16 +160,16 @@ async function answer(
     senderName: string;
     request: string;
     remember: (reply: string) => Promise<unknown>;
-    /** A picture sent with the request or just before it, for the agent to look at. */
+    /** A picture or PDF sent with the request, or a picture just before it, for the agent to look at. */
     imageUrl?: string;
     /** The same, already loaded (from the website's test form). */
-    image?: LoadedImage | null;
+    image?: LoadedMedia | null;
   },
 ): Promise<GroupResult> {
   const { group } = a;
   const dari = `${a.senderName}${a.incoming.from && a.incoming.from !== "simulasi" ? ` (${a.incoming.from})` : ""}`;
   try {
-    const image = a.image ?? (a.imageUrl ? await loadImage(a.imageUrl) : null);
+    const image = a.image ?? (a.imageUrl ? await loadMedia(a.imageUrl) : null);
     const result = await withNotice((text) => gateway.sendText(group.id, text), () => runAgent({
       group,
       info: a.info,
@@ -180,7 +181,8 @@ async function answer(
       senderId: a.incoming.from,
       request: a.request,
       today: todaySydney(),
-      image,
+      // Only a file that came with the question is worth a remark, not a voice note sent a few minutes before it.
+      ...(typeof image !== "string" ? { image, imageUrl: a.imageUrl } : a.incoming.media ? { imageError: image } : {}),
     }));
     await sendReply(gateway, group.id, result.text, result.files);
     const labels = result.files.map((f) => f.label);
@@ -210,7 +212,7 @@ async function answer(
 }
 
 /**
- * Copy a group photo to Blob storage, so it can still be opened after the
+ * Copy a group photo or PDF to Blob storage, so it can still be opened after the
  * gateway's link expires. Up to MAX_FOTO_HARIAN per group per day (counted in
  * short-term memory); past that, or if the copy fails, the gateway link is kept.
  */
@@ -220,8 +222,10 @@ async function keepPhoto(grupId: string, url: string, history: HistoryMessage[])
   if (storedToday >= MAX_FOTO_HARIAN) return url;
   try {
     const file = await downloadMedia(`gw:${url}`);
-    if (!file || !file.mime.startsWith("image/") || file.bytes.length > 15 * 1024 * 1024) return url;
-    return await storeGroupPhoto(file.bytes, file.mime, grupId);
+    if (!file || file.bytes.length > MAX_PDF) return url;
+    const mime = isPdf(file.bytes) ? PDF_TYPE : file.mime;
+    if (mime !== PDF_TYPE && !mime.startsWith("image/")) return url;
+    return await storeGroupPhoto(file.bytes, mime, grupId);
   } catch (err) {
     console.error("[asisten] photo copy failed", grupId, err);
     return url;

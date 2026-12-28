@@ -165,8 +165,8 @@ describe("a change asked for in chat", () => {
     await handlePrivateMessage({ from: ADMIN, id: "g:2", text: "bulan Januari" }, access);
     const kept = (script.input as AgentInput).history.find((m) => m.media);
     expect(kept?.text).toBe("ini jadwalnya");
-    const { loadImage } = await import("../asisten/media");
-    expect([...(await loadImage(kept!.media!))!.bytes]).toEqual([1, 2, 3]);
+    const { loadMedia } = await import("../asisten/media");
+    expect(await loadMedia(kept!.media!)).toMatchObject({ mime: "image/png", bytes: new Uint8Array([1, 2, 3]) });
   });
 });
 

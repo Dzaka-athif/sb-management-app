@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
-import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
+import { IMAGE_TYPES, isPdf, type LoadedMedia, readPdf } from "@/lib/asisten/media";
 import { parsePengajar, spreadsheetId } from "@/lib/asisten/pengajar";
 import { readPengajarSheet, serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
 import { openAbsensi, readMembers } from "@/lib/asisten/absensi-sheet";
@@ -271,12 +271,19 @@ export async function simulateAction(_prev: ActionState, fd: FormData): Promise<
     const teks = field(fd, "teks");
     if (!teks) return fail("Tulis permintaannya dulu.");
     const file = fd.get("gambar");
-    let image: LoadedImage | null = null;
+    let image: LoadedMedia | null = null;
     if (file instanceof File && file.size > 0) {
-      const mime = IMAGE_TYPES.find((t) => t === file.type);
-      if (!mime) return fail("Gambar harus JPG, PNG, WebP atau GIF.");
-      if (file.size > 3.5 * 1024 * 1024) return fail("Gambar terlalu besar (maks. 3,5 MB).");
-      image = { bytes: new Uint8Array(await file.arrayBuffer()), mime };
+      if (file.size > 3.5 * 1024 * 1024) return fail("Berkas terlalu besar (maks. 3,5 MB).");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (isPdf(bytes)) {
+        const pdf = await readPdf(bytes);
+        if (typeof pdf === "string") return fail(pdf);
+        image = pdf;
+      } else {
+        const mime = IMAGE_TYPES.find((t) => t === file.type);
+        if (!mime) return fail("Berkas harus PDF, JPG, PNG, WebP atau GIF.");
+        image = { bytes, mime };
+      }
     }
     const r = await simulateGroupRequest(createDemoGateway(), field(fd, "grup_id") || "percobaan@g.us", field(fd, "nama") || "Admin", teks, image);
     const pictures = r.files?.length ? `\n\n(${r.files.join("; ")}: lihat di menu Kalender.)` : "";

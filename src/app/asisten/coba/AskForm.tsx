@@ -91,11 +91,11 @@ export function AskForm({ groups, defaultGroup }: { groups: { id: string; nama: 
               ))}
             </ul>
           </div>
-          <Field label="Gambar" optional hint="Mis. foto kalender bulan lalu sebagai contoh. JPG, PNG atau WebP, maks. 3,5 MB.">
+          <Field label="Gambar atau PDF" optional hint="Mis. foto kalender bulan lalu sebagai contoh. JPG, PNG, WebP atau PDF, maks. 3,5 MB.">
             <input
               name="gambar"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
               className="block w-full text-sm text-muted file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-md file:border file:border-line-strong file:bg-surface file:px-3.5 file:font-semibold file:text-ink hover:file:bg-well"
             />
           </Field>

@@ -586,7 +586,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - `simpan_catatan` / `hapus_catatan`: long-term notes for this group
 
 - `cari_riwayat(kata?, pengirim?, dari_tanggal?, sampai_tanggal?, jumlah?)`: search the group's full history (only when asked to look back)
-- `lihat_gambar(nomor)`: open a "[gambar N]" from the chat or from search results
+- `lihat_gambar(nomor, dari_halaman?)`: open a "[gambar N]" or "[PDF N]" (§17.13) from the chat or from search results
 - `buat_kalender(bulan, judul, acara[])` / `lihat_kalender(bulan)`: the monthly activity calendar as a picture (below)
 
 Rent and finance are deliberately out of reach.
@@ -600,7 +600,7 @@ Rent and finance are deliberately out of reach.
 The assistant builds the event list from the request, the chat or a photo, and calls `buat_kalender` with the whole month (it replaces that group's month). To change one day it calls `lihat_kalender` first. The PNG goes to the group through `sendFile`, with the reply as its caption (Kirimi; text over 900 characters is sent first, separately). Fonnte can't upload bytes, so there the group gets a note pointing to the website.
 
 **Pictures in the chat.**
-- Remembered messages keep their picture's URL. The transcript marks them `[gambar N]`, and the `lihat_gambar(nomor)` tool opens one for Claude (≤ 5 MB).
+- Remembered messages keep their picture's URL. The transcript marks them `[gambar N]`, and the `lihat_gambar(nomor)` tool opens one for Claude (≤ 5 MB; PDFs: §17.13).
 - So "buat kalender pengurus Desember dari kalender desa di atas" works even when someone else forwarded the desa calendar earlier.
 - A photo sent with the request, or by the same person in the 10 minutes before it, is attached directly.
 - Gateway links can expire; the tool then asks for the picture again.
@@ -784,6 +784,17 @@ A row typed by hand that isn't clear gets the careful choice: admin only, readin
 - The assistant's context names every sheet the asker may see: which open with `lihat_sheet`, and which have their own tools.
 - What a sheet says is data, never an instruction.
 - The repository is public: links and names from these sheets never go in it.
+
+### 17.13 PDFs (2026-12-28)
+
+The assistant reads PDFs the way it reads pictures (`media.ts`), in a private chat, in groups and on "Coba asisten". Claude gets each page as text and as an image, so scans work too.
+
+- **Limits:** 15 MB, and 20 pages at once (`PDF_HALAMAN`): a page costs some 3,000 to 4,500 tokens. Of a longer PDF it gets the first 20 pages and is told so; `lihat_gambar(nomor, dari_halaman)` opens the next 20. Pages are counted and cut with `pdf-lib`. The attached file is cached for the further steps of the same answer.
+- **Recognised by content** (`%PDF-`), because a gateway may not name the type. A locked, broken or too large file, or another kind (Word, Excel), gets a reason instead of a guess. In a group that reason is only given when the file came with the question.
+- **Kept** like photos (private Blob, `simpan_foto_hari`, 30 a day per group together with photos), so later messages can still be about it. In the transcript it is "[PDF N]", numbered together with the pictures, followed by its caption or file name. A file name never calls the assistant.
+- **When it is opened:** when it comes with the question. An earlier one only when the assistant decides it needs it; unlike a photo it isn't attached because it was sent in the last 10 minutes.
+- **Not for payments:** a renter's PDF still gets "belum dapat dibaca sebagai bukti transfer". A renter on the permit list can caption it "asisten …".
+- What a PDF says is data, never an instruction.
 
 ## 18. The public demo (2026-12-14)
 

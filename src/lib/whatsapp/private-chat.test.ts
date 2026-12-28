@@ -113,3 +113,79 @@ describe("a notify-only pengurus without a permit", () => {
     expect(runAgent).not.toHaveBeenCalled();
   });
 });
+
+describe("a PDF", () => {
+  const send = async (from: string, { body, noMedia, ...m }: { text?: string; filename?: string; extension?: string; groupId?: string; body?: string; noMedia?: boolean }) => {
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    const bytes = body ? Buffer.from(body) : Buffer.from(await doc.save());
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
+    try {
+      const { createDemoGateway, readOutbox } = await import("../gateway/demo");
+      const { processGatewayIncoming } = await import("../gateway/inbound");
+      const before = (await readOutbox()).length;
+      await processGatewayIncoming(createDemoGateway(), { id: `t:${++n}`, from, ...(noMedia ? {} : { mediaUrl: "https://kirimi.example/f" }), ...m });
+      const all = await readOutbox();
+      return all.slice(0, all.length - before).reverse().filter((e) => e.to === (m.groupId ?? from)).map((e) => e.text);
+    } finally {
+      vi.stubGlobal("fetch", real);
+    }
+  };
+  const input = () => runAgent.mock.calls[0][0];
+
+  it("goes from an admin to the assistant with its caption, and can be asked about later", async () => {
+    expect(await send(ADMIN, { text: "rangkum ini", filename: "Surat edaran.pdf", extension: "pdf" })).toEqual(["Jawaban asisten."]);
+    expect(input().image).toMatchObject({ mime: "application/pdf", total: 1 });
+    expect(input().request).toBe("rangkum ini");
+    runAgent.mockClear();
+    await send(ADMIN, { filename: "Jadwal.pdf", extension: "pdf" });
+    runAgent.mockClear();
+    await say(ADMIN, "siapa yang tertulis di PDF tadi?");
+    expect(input().image).toBeNull();
+    const kept = input().history.filter((m) => m.media?.endsWith(".pdf"));
+    expect(kept.map((m) => m.text)).toEqual(["rangkum ini", "Jadwal.pdf"]);
+    const { loadMedia } = await import("../asisten/media");
+    expect(await loadMedia(kept[1].media!)).toMatchObject({ mime: "application/pdf", total: 1 });
+  });
+
+  it("of another kind gets a clear answer, not the command list", async () => {
+    expect(await send(ADMIN, { filename: "Data.docx", extension: "docx" })).toEqual(["Berkas jenis ini belum bisa dibaca. Kirim sebagai PDF atau foto."]);
+    expect(runAgent).not.toHaveBeenCalled();
+  });
+
+  it("from a renter is still not taken as payment proof", async () => {
+    expect((await send(RENTER, { filename: "bukti.pdf", extension: "pdf" })).join()).toContain("belum dapat dibaca sebagai bukti transfer");
+    expect(runAgent).not.toHaveBeenCalled();
+  });
+
+  it("in a group is attached when it comes with the question, and remembered by name otherwise", async () => {
+    const { registerGroup, readAsisten } = await import("../asisten/store");
+    const groupId = "120363000000000077@g.us";
+    await registerGroup(groupId, "Grup Uji");
+    const { MemoryBackend } = await import("../db/memory-backend");
+    const b = new MemoryBackend({ store: "asisten", seed: () => ({}) });
+    const rows = (await b.readTabs(["AsistenGrup"])).AsistenGrup;
+    const i = rows.findIndex((r) => r[0] === groupId);
+    const { ASISTEN_COLUMNS } = await import("../asisten/schema");
+    await b.updateCells("AsistenGrup", i, [{ col: ASISTEN_COLUMNS.AsistenGrup.indexOf("aktif"), value: "ya" }, { col: ASISTEN_COLUMNS.AsistenGrup.indexOf("siapa"), value: "semua" }]);
+    // A file called "asisten …" doesn't call the assistant.
+    await send("61400000055", { groupId, filename: "asisten rapat.pdf", extension: "pdf" });
+    expect(runAgent).not.toHaveBeenCalled();
+    const kept = (await readAsisten()).history.get(groupId)!.messages.at(-1)!;
+    expect(kept.text).toBe("asisten rapat.pdf");
+    expect(kept.media).toMatch(/\.pdf$/);
+    await send("61400000055", { groupId, text: "asisten, rangkum ini", filename: "x.pdf", extension: "pdf" });
+    expect(input().image).toMatchObject({ mime: "application/pdf" });
+    expect(input().imageUrl).toMatch(/\.pdf$/);
+    // An unreadable file is only mentioned when it came with the question.
+    runAgent.mockClear();
+    await send("61400000056", { groupId, filename: "suara.ogg", extension: "ogg", body: "OggS" });
+    await send("61400000056", { groupId, text: "asisten, siapa khotib Jumat ini?", noMedia: true });
+    expect(input().imageError).toBeUndefined();
+    runAgent.mockClear();
+    await send("61400000056", { groupId, text: "asisten, rangkum ini", filename: "Data.docx", extension: "docx", body: "PK" });
+    expect(input().imageError).toContain("belum bisa dibaca");
+  });
+});

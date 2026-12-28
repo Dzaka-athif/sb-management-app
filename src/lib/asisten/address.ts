@@ -77,35 +77,40 @@ export function appendHistory(history: HistoryMessage[], add: HistoryMessage[], 
 
 export const HISTORY_MAX_CHARS = 45_000;
 
-/** Pictures in the remembered chat, oldest first: "gambar 1" is the first. */
+/** Stored copies keep their extension. */
+const isPdfUrl = (url: string) => /\.pdf($|[?#])/i.test(url);
+
+/** "[gambar 3]" or "[PDF 3]" in front of a message's text: one numbering, for lihat_gambar. */
+export function withMediaTag(m: HistoryMessage, n: number, text = m.text): string {
+  const tag = `[${isPdfUrl(m.media ?? "") ? "PDF" : "gambar"} ${n}]`;
+  return !text || text === "[lampiran]" ? tag : `${tag} ${text}`;
+}
+
+/** Pictures and PDFs in the remembered chat, oldest first: "gambar 1" is the first. */
 export function pictures(history: HistoryMessage[]): HistoryMessage[] {
   return history.filter((m) => m.media);
 }
 
-/** The recent group chat as plain lines for the model: "[Sab 12 Des 14:03] Athif: …". Pictures show as "[gambar N]". */
+/** The recent group chat as plain lines for the model: "[Sab 12 Des 14:03] Athif: …". Pictures show as "[gambar N]", PDFs as "[PDF N]". */
 export function transcript(history: HistoryMessage[], botName = "Asisten"): string {
   let n = 0;
   return history
     .map((m) => {
       const when = m.at ? formatInTimeZone(m.at) : "";
       const who = m.from === "bot" ? botName : m.name || m.from;
-      let text = m.text;
-      if (m.media) {
-        const tag = `[gambar ${++n}]`;
-        text = !text || text === "[lampiran]" ? tag : `${tag} ${text}`;
-      }
+      const text = m.media ? withMediaTag(m, ++n) : m.text;
       return `[${when}] ${who}: ${text}`;
     })
     .join("\n");
 }
 
-/** A picture in the request itself, or one the same person sent in the 10 minutes before it. */
+/** What came with the request itself, or a picture the same person sent in the 10 minutes before it. An earlier PDF is only opened when needed: every page costs. */
 export function recentImageFor(incoming: Pick<HistoryMessage, "from" | "at" | "media">, history: HistoryMessage[]): string | undefined {
   if (incoming.media) return incoming.media;
   const since = Date.parse(incoming.at) - 10 * 60_000;
   for (let i = history.length - 1; i >= 0; i--) {
     const h = history[i];
-    if (h.media && h.from === incoming.from && Date.parse(h.at) >= since) return h.media;
+    if (h.media && !isPdfUrl(h.media) && h.from === incoming.from && Date.parse(h.at) >= since) return h.media;
   }
   return undefined;
 }

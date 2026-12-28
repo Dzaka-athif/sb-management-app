@@ -120,9 +120,9 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
 
 const PENGURUS: PrivateAccess = { allowed: true, pengurus: true, groups: [] };
 
-/** The request when a message starts with "asisten" (text or picture caption), else null. */
+/** The request when a message starts with "asisten" (text, or a picture's or PDF's caption), else null. */
 function asistenCalled(msg: IncomingMessage): string | null {
-  const text = textOf(msg) ?? imageOf(msg)?.caption ?? "";
+  const text = textOf(msg) ?? fileOf(msg)?.caption ?? "";
   return parseAsistenPrefix(text);
 }
 
@@ -139,26 +139,29 @@ const noRenterNote = (name: string) =>
 
 /** Hand a private message to the assistant. `request` defaults to the whole text, minus a leading "asisten". */
 async function toAsisten(msg: IncomingMessage, access: PrivateAccess, opts: AsistenOpts = {}): Promise<void> {
-  const image = imageOf(msg);
-  const raw = textOf(msg) ?? image?.caption ?? "";
+  const file = fileOf(msg);
+  const raw = textOf(msg) ?? file?.caption ?? "";
   const request = opts.request ?? parseAsistenPrefix(raw) ?? raw.trim();
   // "ya" / "tidak" answers a draft the assistant is waiting on.
-  if (!image) {
+  if (!file) {
     const cmd = parseCommand(request, todaySydney());
     if ((cmd.type === "yes" || cmd.type === "no") && (await pendingDraft(msg.from))) return answerDraft(msg.from, cmd.type === "yes", msg.id);
   }
-  const loaded = image ? await loadMediaId(image.id).catch(() => null) : null;
-  if (image && !loaded && !request) {
-    await sendText(msg.from, "Gambarnya tidak bisa dibuka. Kirim sebagai foto (JPG/PNG), bukan dokumen, lalu coba lagi.");
+  const loaded = file ? await loadMediaId(file.id) : null;
+  if (typeof loaded === "string" && !request) {
+    await sendText(msg.from, loaded);
     return;
   }
-  await handlePrivateMessage({ from: msg.from, id: msg.id, name: opts.name, text: request, image: loaded, note: opts.note }, access);
+  await handlePrivateMessage(
+    { from: msg.from, id: msg.id, name: opts.name, text: request, ...(typeof loaded === "string" ? { imageError: loaded } : { image: loaded }), filename: msg.document?.filename, note: opts.note },
+    access,
+  );
 }
 
 /** For numbers that aren't admins: use the assistant if they're on its permit list. */
 async function tryAsisten(msg: IncomingMessage, opts: AsistenOpts = {}): Promise<boolean> {
   if (msg.interactive || msg.button) return false;
-  if (!textOf(msg) && !imageOf(msg)) return false;
+  if (!textOf(msg) && !fileOf(msg)) return false;
   const access = await readPrivateAccess(msg.from).catch((err) => {
     console.error("asisten: permit check failed", err);
     return null;
@@ -293,6 +296,12 @@ function imageOf(msg: IncomingMessage): { id: string; mime: string; caption?: st
   if (msg.document && (msg.document.mime_type ?? "").startsWith("image/"))
     return { id: msg.document.id, mime: msg.document.mime_type!, caption: msg.document.caption };
   return null;
+}
+
+/** What the assistant can open: a picture, or a PDF. Renters' payment proofs stay pictures only (`imageOf`). */
+function fileOf(msg: IncomingMessage): { id: string; caption?: string } | null {
+  const d = msg.document;
+  return imageOf(msg) ?? (d && (d.mime_type === "application/pdf" || /\.pdf$/i.test(d.filename ?? "")) ? { id: d.id, caption: d.caption } : null);
 }
 
 function textOf(msg: IncomingMessage): string | null {
@@ -745,10 +754,10 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
   if (buttonId) return handleAdminButton(from, buttonId);
 
   const text = textOf(msg);
-  // Pictures go to the assistant (e.g. a calendar to copy); the admin program has no use for them.
-  if (!text && imageOf(msg)) return toAsisten(msg, PENGURUS);
+  // Pictures and PDFs go to the assistant (e.g. a calendar to copy); the admin program has no use for them.
+  if (!text && fileOf(msg)) return toAsisten(msg, PENGURUS);
   if (!text) {
-    await sendText(from, TEXT.adminHelp);
+    await sendText(from, msg.document ? "Berkas jenis ini belum bisa dibaca. Kirim sebagai PDF atau foto." : TEXT.adminHelp);
     return;
   }
 

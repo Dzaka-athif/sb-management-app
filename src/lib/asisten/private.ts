@@ -14,7 +14,7 @@ import { sendImage, sendText as sendLogged, uploadMedia } from "../whatsapp/clie
 import { runAgent } from "./agent";
 import { renderCalendarPng } from "./calendar-image";
 import { sendReply } from "./handle";
-import type { LoadedImage } from "./media";
+import { type LoadedMedia, PDF_TYPE } from "./media";
 import { ASISTEN_JENIS, type Contact, DRAFT_TTL_MINUTES, type Draft, type DraftItem, draftMemory, draftPreviews, type PrivateAccess, privateAccess, readableGroups, uniqueContacts, withProgramMessages } from "./private-logic";
 import { infoFor, standInGroups } from "./group-info";
 import { failureText, withNotice } from "./long-answer";
@@ -58,7 +58,11 @@ export interface PrivateRequest {
   id?: string;
   name?: string;
   text: string;
-  image?: LoadedImage | null;
+  image?: LoadedMedia | null;
+  /** Why the file that came with it can't be read. */
+  imageError?: string;
+  /** A document's name, to remember it by. */
+  filename?: string;
   /** What the admin program already tried with this message. */
   note?: string;
 }
@@ -82,7 +86,7 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
     at: nowIso(),
     from: req.from,
     name,
-    text: [req.image ? "[gambar]" : "", req.text].filter(Boolean).join(" ") || "[pesan kosong]",
+    text: [req.image ? (req.image.mime === PDF_TYPE ? "[PDF]" : "[gambar]") : req.imageError ? "[berkas tidak terbaca]" : "", req.text].filter(Boolean).join(" ") || "[pesan kosong]",
   };
   if (req.image) {
     // Keep the picture, so the next messages ("ya, Januari 2027") can still be about it. Deleted with the groups' photos.
@@ -90,7 +94,7 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
       console.error("[asisten] picture not kept", err);
       return "";
     });
-    if (media) Object.assign(incoming, { media, text: req.text || "[lampiran]" });
+    if (media) Object.assign(incoming, { media, text: req.text || (req.image.mime === PDF_TYPE && req.filename) || "[lampiran]" });
   }
   const remember = (reply: string) => pushHistory(chatId, [incoming, { at: nowIso(), from: "bot", text: reply }], PRIVATE_RIWAYAT);
 
@@ -134,6 +138,8 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
       request: req.text,
       today: todaySydney(),
       image: req.image ?? null,
+      imageUrl: incoming.media,
+      imageError: req.imageError,
       private: {
         pengurus: access.pengurus,
         admin,
