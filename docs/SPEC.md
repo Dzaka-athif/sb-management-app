@@ -583,6 +583,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 - `piket_berikutnya`
 - `berhalangan`
 - `jadwal_pengajar(dari, sampai?, nama?)`: who teaches which class, from the pengurus' own sheet (§17.9)
+- `waktu_sholat(dari, sampai?)`: Sydney's prayer times (§17.14)
 - `simpan_catatan` / `hapus_catatan`: long-term notes for this group
 
 - `cari_riwayat(kata?, pengirim?, dari_tanggal?, sampai_tanggal?, jumlah?)`: search the group's full history (only when asked to look back)
@@ -795,6 +796,15 @@ The assistant reads PDFs the way it reads pictures (`media.ts`), in a private ch
 - **When it is opened:** when it comes with the question. An earlier one only when the assistant decides it needs it; unlike a photo it isn't attached because it was sent in the last 10 minutes.
 - **Not for payments:** a renter's PDF still gets "belum dapat dibaca sebagai bukti transfer". A renter on the permit list can caption it "asisten …".
 - What a PDF says is data, never an instruction.
+
+### 17.14 Prayer times (2026-12-28)
+
+`waktu_sholat` gives Subuh, sunrise, Dzuhur, Ashar, Maghrib and Isya for Sydney on any date, up to 31 days at once, and the time now. Everyone who may ask the assistant can use it.
+
+- **The reference is Google's table** for "prayer times sydney", which the pengurus use. It says "Based on: Muslim World League" (Subuh 18°, Isya 17°).
+- **Calculated by the `adhan` library, not fetched** (`waktu-sholat.ts`; its extra minute for Dzuhur is switched off, as Google has none): Google has no service for it and doesn't allow reading its result pages by program. Against Google's own 30-day table (27 Dec 2026 to 25 Jan 2027, kept in the test) 169 of the 180 times are the same and 11 differ by one minute. The online service AlAdhan with the same method was further off.
+- Summer time comes from the time zone. Position: central Sydney; the western suburbs are about half a minute later.
+- These are the times a prayer starts. Iqamah and event times are the pengurus' to set, so the assistant doesn't guess them. Other cities aren't covered.
 
 ## 18. The public demo (2026-12-14)
 

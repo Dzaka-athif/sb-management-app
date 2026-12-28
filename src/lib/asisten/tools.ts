@@ -29,6 +29,7 @@ import type { AsistenSheet } from "./sheet-list";
 import { sheetTools } from "./sheet-tools";
 import { sydneyDate } from "../dates";
 import { formatInTimeZone } from "./time";
+import { MAX_HARI_SHOLAT, waktuSholatText } from "./waktu-sholat";
 
 /**
  * What the assistant can do (spec §17). In a group every tool reads data or
@@ -456,7 +457,20 @@ export function buildTools(ctx: ToolContext) {
     },
   });
 
-  const common = [jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
+  const waktuSholat = betaZodTool({
+    name: "waktu_sholat",
+    description: "Waktu sholat di Sydney (Subuh, terbit matahari, Dzuhur, Ashar, Maghrib, Isya) untuk tanggal berapa pun, dan jam sekarang di Sydney. Jamnya sama dengan tabel \"prayer times sydney\" di Google (paling jauh selisih 1 menit).",
+    inputSchema: z.object({
+      dari: DATE.describe("Tanggal pertama, YYYY-MM-DD."),
+      sampai: DATE.optional().describe(`Tanggal terakhir, YYYY-MM-DD, paling banyak ${MAX_HARI_SHOLAT} hari. Kosong = hanya tanggal pertama.`),
+    }),
+    run: async ({ dari, sampai }) => {
+      mark("waktu_sholat");
+      return waktuSholatText(dari, sampai || dari);
+    },
+  });
+
+  const common = [waktuSholat, jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
   return [...common, ...(pengajarIds.length ? [jadwalPengajar] : []), ...sheetTools(ctx.sheets ?? [], priv, mark), ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv), ...(priv.admin ? pengingatTools(priv, { today: ctx.today, mark, findGroup }) : []), ...(priv.admin && priv.absensiId ? absensiTools(priv, priv.absensiId, { today: ctx.today, ubah: !!priv.absensiUbah, mark }) : [])] : [])];
 
   // ---------- Other groups: in a private chat (spec §17.6), or a group that may read them all (§17.8) ----------

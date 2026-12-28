@@ -359,7 +359,7 @@ export const TEXT = {
     "• *khotbah* — status jadwal khotbah bulan ini dan depan (dan buat pengumumannya bila lengkap)",
     "• *bantuan* — daftar perintah",
     "",
-    "Pesan lain dijawab *asisten* (AI): mis. \"rangkum grup Pengurus minggu ini\", \"buatkan pengumuman …\", \"kirim ke grup …\". Awali dengan *asisten* bila pesannya mirip perintah di atas. Pengingat dan piket juga diubah di sini: \"ganti nomor Ahmad jadi 0412…\", \"piket Jumatan tanpa pesan pribadi\", \"buat piket dapur tiap Sabtu\", atau kirim foto atau PDF jadwalnya. PDF juga bisa ditanyakan atau dirangkum. Absensi kelompok juga: \"siapa yang belum absen tadi malam?\", \"Ahmad kemarin hadir, tolong dibetulkan\". Pesan baru dikirim dan perubahan baru disimpan setelah Anda membalas *ya*.",
+    "Pesan lain dijawab *asisten* (AI): mis. \"rangkum grup Pengurus minggu ini\", \"buatkan pengumuman …\", \"kirim ke grup …\". Awali dengan *asisten* bila pesannya mirip perintah di atas. Pengingat dan piket juga diubah di sini: \"ganti nomor Ahmad jadi 0412…\", \"piket Jumatan tanpa pesan pribadi\", \"buat piket dapur tiap Sabtu\", atau kirim foto atau PDF jadwalnya. PDF juga bisa ditanyakan atau dirangkum. Waktu sholat Sydney: \"maghrib hari ini jam berapa?\". Absensi kelompok juga: \"siapa yang belum absen tadi malam?\", \"Ahmad kemarin hadir, tolong dibetulkan\". Pesan baru dikirim dan perubahan baru disimpan setelah Anda membalas *ya*.",
   ].join("\n"),
 };
 

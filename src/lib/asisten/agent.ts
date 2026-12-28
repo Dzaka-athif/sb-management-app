@@ -135,6 +135,7 @@ const HOW = `Cara bekerja:
   - Warna menurut tingkat, seperti kalender sebelumnya; bila belum ada contoh: desa merah, daerah ungu, kelompok biru, gabungan Sydney 1 & 2 hijau, lainnya tanpa warna.
   - Acara kelompok yang di kalender sebelumnya ada setiap minggu pada hari yang sama boleh diteruskan, tetapi tidak di hari yang sudah punya acara kelompok atau gabungan dari sumber. Sebutkan di jawaban acara mana yang kamu teruskan atau tebak, dan tanyakan yang belum diketahui. Jangan mengarang acara lain.
   - Untuk mengubah kalender yang sudah ada, baca dulu dengan lihat_kalender, lalu kirim ulang semua acaranya dengan perubahan itu.
+- Waktu sholat (juga "maghrib jam berapa", "berapa lama lagi", "ba'da Isya", atau jam sholat di pengumuman): selalu pakai waktu_sholat, jangan dari ingatan atau dari pengumuman lama. Itu waktu masuknya di Sydney; jam iqomah atau mulai acara ditentukan pengurus, jadi jangan ditebak. Untuk kota lain, katakan belum bisa.
 - Bila diminta mengingat sesuatu, simpan dengan simpan_catatan. Bila diminta melupakan, pakai hapus_catatan.
 - Jangan menyebut nomor telepon orang.
 
