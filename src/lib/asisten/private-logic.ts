@@ -243,12 +243,31 @@ export function draftPreview(d: Draft): string {
   return draftPreviews(d).join("\n\n");
 }
 
+/** All the changes agreed to with one "ya": a year of khotbah fits. */
+export const MAX_PREVIEW = 9000;
+/** One WhatsApp message holds 4,096 characters. */
+const PREVIEW_PART = 3300;
+
+/** A list of changes under its title, over as many messages as it needs. */
+function listParts(title: string, lines: string[]): string[] {
+  const parts: string[] = [];
+  let part = `${title}\n`;
+  // Only a line that is longer than a whole message is cut.
+  for (const line of lines.flatMap((l) => l.match(new RegExp(`[^]{1,${PREVIEW_PART}}`, "gu")) ?? [""])) {
+    if (part.length + line.length > PREVIEW_PART && part !== `${title}\n`) {
+      parts.push(part);
+      part = line;
+    } else part += `\n${line}`;
+  }
+  return [...parts, part];
+}
+
 /** The same as separate messages: changes and messages each can be long. The question comes last. */
 export function draftPreviews(d: Draft): string[] {
   const parts: string[] = [];
-  if (d.perubahan) parts.push(["📝 Akan disimpan di Pengingat:", "", ...d.perubahan.baris].join("\n"));
-  if (d.absensi) parts.push(["📝 Akan dicatat di absensi:", "", ...d.absensi.baris].join("\n"));
-  if (d.sheet) parts.push(["📝 Akan disimpan di Google Sheet:", "", ...d.sheet.baris].join("\n"));
+  if (d.perubahan) parts.push(...listParts("📝 Akan disimpan di Pengingat:", d.perubahan.baris));
+  if (d.absensi) parts.push(...listParts("📝 Akan dicatat di absensi:", d.absensi.baris));
+  if (d.sheet) parts.push(...listParts("📝 Akan disimpan di Google Sheet:", d.sheet.baris));
   if (d.items.length) parts.push(itemsPreview(d.items));
   const act = [d.perubahan || d.absensi || d.sheet ? "menyimpan" : "", d.items.length ? "mengirim" : ""].filter(Boolean).join(" lalu ");
   parts[parts.length - 1] += `\n\nBalas *ya* untuk ${act}, atau *tidak* untuk batal. Bila ingin mengubah, tulis saja perubahannya.`;

@@ -80,8 +80,8 @@ export async function loadMediaId(mediaId: string): Promise<LoadedMedia | string
 
 /**
  * For Claude. `simpan`: cache it, so the next steps of the same answer don't
- * pay for every page again (at most 4 such marks per request, the system
- * prompt's included).
+ * pay for every page again. Only for a file attached to the request: the API
+ * refuses such a mark inside a tool's result.
  */
 export function mediaBlock(m: LoadedMedia, simpan = false): Anthropic.Beta.BetaImageBlockParam | Anthropic.Beta.BetaRequestDocumentBlock {
   const cache = simpan ? { cache_control: { type: "ephemeral" as const } } : {};

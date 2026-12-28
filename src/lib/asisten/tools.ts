@@ -13,7 +13,7 @@ import { readPiket } from "../piket/store";
 import type { PiketData } from "../piket/types";
 import { type CalendarEvent, calendarText, daysInMonth, WARNA_NAMES } from "./calendar";
 import { renderCalendarPng } from "./calendar-image";
-import { loadMedia, mediaBlock, pagesNote, PDF_HALAMAN, PDF_TYPE } from "./media";
+import { loadMedia, mediaBlock, pagesNote, PDF_HALAMAN } from "./media";
 import { addNote, deleteNote, readArchive, readCalendar, saveCalendar } from "./store";
 import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./schema";
 import { infoFor, infoText, isStandIn, namesOf } from "./group-info";
@@ -396,7 +396,6 @@ export function buildTools(ctx: ToolContext) {
     },
   });
 
-  let opened = 0;
   const lihatGambar = betaZodTool({
     name: "lihat_gambar",
     description: `Buka gambar atau PDF dari percakapan, yang ditandai [gambar N] atau [PDF N] (mis. kalender desa, poster, atau surat yang dikirim sebelumnya). PDF dibaca paling banyak ${PDF_HALAMAN} halaman sekali buka.`,
@@ -408,8 +407,8 @@ export function buildTools(ctx: ToolContext) {
       const m = await loadMedia(pic.media, dari_halaman);
       if (typeof m === "string") return `Nomor ${nomor} tidak bisa dibuka: ${m}`;
       const who = pic.name || pic.from;
-      // The attached file and the system prompt may hold a cache mark already; four is the most.
-      return [mediaBlock(m, m.mime === PDF_TYPE && opened++ < 2), { type: "text" as const, text: `Nomor ${nomor} dari ${who}${pic.at ? `, ${formatInTimeZone(pic.at)}` : ""}${pic.text && pic.text !== "[lampiran]" ? `: "${pic.text}"` : ""}. ${pagesNote(m, nomor)}`.trim() }];
+      // No cache mark: the API refuses the whole request when one is inside a tool's result.
+      return [mediaBlock(m), { type: "text" as const, text: `Nomor ${nomor} dari ${who}${pic.at ? `, ${formatInTimeZone(pic.at)}` : ""}${pic.text && pic.text !== "[lampiran]" ? `: "${pic.text}"` : ""}. ${pagesNote(m, nomor)}`.trim() }];
     },
   });
 

@@ -71,7 +71,8 @@ export const KHOTBAH = z.object({
       }),
     )
     .min(1)
-    .max(30),
+    // A whole year at once.
+    .max(60),
 });
 
 export const BERHALANGAN = z.object({

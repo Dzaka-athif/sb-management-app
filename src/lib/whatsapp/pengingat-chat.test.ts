@@ -231,6 +231,20 @@ describe("what the scheduled job then does", () => {
     expect((await piket()).records.filter((r) => r.jenis === "jumat").map((r) => r.status)).toEqual(["batal"]);
   });
 
+  it("saves a whole year of khotbah themes with one ya, shown in messages WhatsApp takes", async () => {
+    const fridays = Array.from({ length: 53 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + 7 * i)).toISOString().slice(0, 10));
+    const jumat = fridays.map((tanggal, i) => ({ tanggal, tema: `Menjaga Sholat Berjama'ah bagian ${i + 1}`, jilid_halaman: `Jilid 1, Halaman ${i + 1}` }));
+    const shown = (await say(ADMIN, "simpan untuk satu tahun", ["ubah_jadwal_khotbah", { jumat }])).slice(1);
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown.every((m) => m.length < 4096)).toBe(true);
+    expect(shown.filter((m) => m.includes("Balas *ya*"))).toEqual([shown.at(-1)]);
+    const all = shown.join("\n");
+    expect(jumat.filter((j) => !all.includes(`${j.tema}; `))).toEqual([]);
+    expect(await say(ADMIN, "ya")).toEqual(["✅ Tersimpan."]);
+    const saved = (await piket()).khotbah;
+    expect(jumat.filter((j) => !saved.some((k) => k.tanggal === j.tanggal && k.tema === j.tema && k.jilid_halaman === j.jilid_halaman))).toEqual([]);
+  });
+
   it("shows a waiting draft again, with its buttons, after a change to it", async () => {
     await job("2026-12-30", 9);
     await say(ADMIN, "khotib", ["ubah_jadwal_khotbah", { jumat: [{ tanggal: "2027-01-01", khotib: "Fikri", muadzin: "Vino" }] }]);

@@ -463,7 +463,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
 
 **How a change is made.** The assistant's tools prepare changes; none of them saves.
 1. The tools of one answer add to one list of changes (`Change`, `src/lib/piket/changes.ts`). `planChanges` works the list out on a copy of the tabs, checks every rule, and describes each change as "before → after", with warnings last.
-2. The bot shows exactly those lines under the assistant's answer and asks for `ya`. It is the same draft as `kirim_pesan` (one "ya" can do both; saving goes first, and if it fails nothing is sent). Any other message drops it; `perubahan_menunggu` picks it up again when the person is adding to it.
+2. The bot shows exactly those lines under the assistant's answer and asks for `ya`. It is the same draft as `kirim_pesan` (one "ya" can do both; saving goes first, and if it fails nothing is sent). A long list (a year of khotbah) goes out as several messages with one question at the end, up to 9,000 characters in all. Any other message drops it; `perubahan_menunggu` picks it up again when the person is adding to it.
 3. On `ya` the Sheet is read again and the list worked out again. If the lines differ from what was shown, nothing is saved. Otherwise only the changed cells are written, in one call, then new rows (`diffRaw`, `writePiketRaw`).
 4. Waiting drafts whose announcement changed are shown again with their buttons (admins only). Approving stays with the button.
 
@@ -790,7 +790,7 @@ A row typed by hand that isn't clear gets the careful choice: admin only, readin
 
 The assistant reads PDFs the way it reads pictures (`media.ts`), in a private chat, in groups and on "Coba asisten". Claude gets each page as text and as an image, so scans work too.
 
-- **Limits:** 15 MB, and 20 pages at once (`PDF_HALAMAN`): a page costs some 3,000 to 4,500 tokens. Of a longer PDF it gets the first 20 pages and is told so; `lihat_gambar(nomor, dari_halaman)` opens the next 20. Pages are counted and cut with `pdf-lib`. The attached file is cached for the further steps of the same answer.
+- **Limits:** 15 MB, and 20 pages at once (`PDF_HALAMAN`): a page costs some 3,000 to 4,500 tokens. Of a longer PDF it gets the first 20 pages and is told so; `lihat_gambar(nomor, dari_halaman)` opens the next 20. Pages are counted and cut with `pdf-lib`. The attached file is cached for the further steps of the same answer; one opened with `lihat_gambar` isn't, because the API refuses a request with a cache mark inside a tool's result.
 - **Recognised by content** (`%PDF-`), because a gateway may not name the type. A locked, broken or too large file, or another kind (Word, Excel), gets a reason instead of a guess. In a group that reason is only given when the file came with the question.
 - **Kept** like photos (private Blob, `simpan_foto_hari`, 30 a day per group together with photos), so later messages can still be about it. In the transcript it is "[PDF N]", numbered together with the pictures, followed by its caption or file name. A file name never calls the assistant.
 - **When it is opened:** when it comes with the question. An earlier one only when the assistant decides it needs it; unlike a photo it isn't attached because it was sent in the last 10 minutes.

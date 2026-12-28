@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type DateStr, isDateStr, monthKey } from "../dates";
 import { type AbsenChange, absensiText, mergeAbsen, STATUS } from "./absensi";
 import { openAbsensi, previewAbsen } from "./absensi-sheet";
-import { matchContacts } from "./private-logic";
+import { matchContacts, MAX_PREVIEW } from "./private-logic";
 import { idDigits } from "./schema";
 import type { PrivateToolContext } from "./tools";
 
@@ -17,7 +17,6 @@ import type { PrivateToolContext } from "./tools";
 const TGL = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isDateStr, "Tanggal tidak ada di kalender.").describe("Tanggal YYYY-MM-DD.");
 /** Months in one answer. */
 const MAX_MONTHS = 6;
-const MAX_PREVIEW = 3300;
 const AKU = /^(aku|saya|gue|gw|diriku)$/i;
 const UNREADABLE = "Sheet absensi sedang tidak bisa dibuka. Katakan begitu dan jangan menebak isinya; link dan aksesnya bisa diperiksa di halaman Pengaturan asisten.";
 

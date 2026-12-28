@@ -2,7 +2,7 @@ import "server-only";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { nowIso } from "../dates";
-import { matchByNames } from "./private-logic";
+import { matchByNames, MAX_PREVIEW } from "./private-logic";
 import { isOwnSheet, isRefused, openTables, previewEdits } from "./sheet-access";
 import { mergeEdits, type SheetEdit, tableText } from "./sheet-edit";
 import { type AsistenSheet, plainSheets } from "./sheet-list";
@@ -15,7 +15,6 @@ import type { PrivateToolContext } from "./tools";
  * the private chat, saved after "ya".
  */
 
-const MAX_PREVIEW = 3300;
 const NILAI = z.union([z.string().max(2000), z.number()]);
 
 export function sheetTools(sheets: AsistenSheet[], p: PrivateToolContext | undefined, mark: (name: string) => void) {

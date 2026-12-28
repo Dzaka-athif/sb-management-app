@@ -15,7 +15,7 @@ import { readPiketRaw } from "../piket/store";
 import { ISIAN, TEKS_BAWAAN } from "../piket/teks";
 import { BUILTIN_KINDS, type Person, type PiketData } from "../piket/types";
 import { env, isAdminPhone } from "../env";
-import { type Contact, matchByNames, matchContacts } from "./private-logic";
+import { type Contact, matchByNames, matchContacts, MAX_PREVIEW } from "./private-logic";
 import type { PrivateToolContext } from "./tools";
 import { type AsistenGroup, idDigits } from "./schema";
 
@@ -24,9 +24,6 @@ import { type AsistenGroup, idDigits } from "./schema";
  * (spec §15.1): private chat, only the admin the drafts go to (ADMIN_PHONES). Every tool here only prepares a
  * change; it is saved after the person has read it and answered "ya".
  */
-
-/** The preview goes out as one WhatsApp message (4,096 characters at most). */
-const MAX_PREVIEW = 3300;
 
 const NOT_ADMIN = "Pengingat hanya bisa dilihat isinya dan diubah oleh admin yang menerimanya. Sampaikan dengan sopan.";
 

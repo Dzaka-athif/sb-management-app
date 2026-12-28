@@ -198,7 +198,8 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   const runner = client.beta.messages.toolRunner(
     {
       model: MODEL,
-      max_tokens: 8000,
+      // A year of khotbah in one tool call is some 5,000 tokens, thinking comes on top.
+      max_tokens: 16_000,
       output_config: { effort: "medium" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
