@@ -5,7 +5,9 @@ import { MemoryBackend } from "../db/memory-backend";
 import { newId } from "../db/store";
 import { env } from "../env";
 import { PIKET_COLUMNS, PIKET_TABS, type PiketTab, objectToRow, parsePiket, rowToObject } from "./schema";
+import { diffRaw } from "./raw";
 import { buildPiketSeed } from "./seed";
+import type { PiketRaw } from "./schema";
 import type { Attendance, PiketData, PiketRecord } from "./types";
 
 /**
@@ -43,6 +45,20 @@ export async function readPiket(): Promise<PiketData> {
   return parsePiket(await b.readTabs(ALL_TABS), todaySydney());
 }
 
+/** The tabs as they are in the Sheet, for a change made in chat (./changes.ts). */
+export async function readPiketRaw(): Promise<PiketRaw> {
+  return (await getPiketBackend()).readTabs(ALL_TABS);
+}
+
+/** Write what a change made different: the cells in one call (all or nothing), then new rows, so row numbers stay right. */
+export async function writePiketRaw(before: PiketRaw, after: PiketRaw): Promise<void> {
+  const b = await getPiketBackend();
+  const writes = diffRaw(before, after);
+  if (writes.appends.length) await b.ensureSchema(PIKET_COLUMNS, []);
+  await b.updateManyCells(writes.cells);
+  for (const a of writes.appends) await b.appendRows(a.tab, a.rows);
+}
+
 async function insert(tab: PiketTab, rows: object[]) {
   if (!rows.length) return;
   const b = await getPiketBackend();
@@ -62,7 +78,7 @@ async function updateById(tab: PiketTab, id: string, patch: Record<string, unkno
 
 // ---------- Weeks ----------
 export async function addRecord(rec: Omit<PiketRecord, "id" | "dibuat_pada"> & Partial<Pick<PiketRecord, "id">>): Promise<PiketRecord> {
-  const full: PiketRecord = { ...rec, id: rec.id ?? newId(rec.jenis === "jumat" ? "J" : rec.jenis === "bersih" ? "S" : "K"), dibuat_pada: nowIso() };
+  const full: PiketRecord = { ...rec, id: rec.id ?? newId(rec.jenis === "jumat" ? "J" : rec.jenis === "bersih" ? "S" : rec.jenis === "lain" ? "L" : "K"), dibuat_pada: nowIso() };
   await insert(PIKET_TABS.piket, [full]);
   return full;
 }

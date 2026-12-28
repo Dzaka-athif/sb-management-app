@@ -1,14 +1,21 @@
 import "server-only";
 import { nowIso, sydneyDate, todaySydney } from "../dates";
-import { clearBotSession, getBotSession, readSnapshot, setBotSession } from "../db/store";
-import { env } from "../env";
+import { clearBotSession, getBotSession, readSnapshot, readWaLogs, setBotSession } from "../db/store";
+import { storeGroupPhoto } from "../blob";
+import { env, isAdminPhone } from "../env";
 import { currentGateway } from "../gateway";
-import { sendImage, sendText, uploadMedia } from "../whatsapp/client";
+import { applyChanges } from "../piket/apply";
+import { applyAbsen, readMembers } from "./absensi-sheet";
+import { spreadsheetId } from "./pengajar";
+import { applyEdits } from "./sheet-access";
+import { sheetsFor } from "./sheet-list";
+import { sendPreview } from "../piket/jobs";
+import { sendImage, sendText as sendLogged, uploadMedia } from "../whatsapp/client";
 import { runAgent } from "./agent";
 import { renderCalendarPng } from "./calendar-image";
 import { sendReply } from "./handle";
 import type { LoadedImage } from "./media";
-import { type Contact, DRAFT_TTL_MINUTES, type Draft, type DraftItem, draftPreview, type PrivateAccess, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
+import { ASISTEN_JENIS, type Contact, DRAFT_TTL_MINUTES, type Draft, type DraftItem, draftMemory, draftPreviews, type PrivateAccess, privateAccess, readableGroups, uniqueContacts, withProgramMessages } from "./private-logic";
 import { infoFor, standInGroups } from "./group-info";
 import { failureText, withNotice } from "./long-answer";
 import { type AsistenGroup, type HistoryMessage, idDigits, privateChatId } from "./schema";
@@ -28,6 +35,9 @@ const PRIVATE_RIWAYAT = 40;
 
 const LIMIT = "Maaf, batas jawaban asisten untuk hari ini sudah tercapai. Insya Alloh besok bisa lagi.";
 
+/** Every message from here is marked as the assistant's in the WA log (see `withProgramMessages`). */
+const sendText = (to: string, text: string) => sendLogged(to, text, ASISTEN_JENIS);
+
 const draftKey = (from: string) => `${idDigits(from)}#asisten-draf`;
 
 /** Who may use the private assistant: reads the permit list (one Sheet read). */
@@ -39,7 +49,7 @@ export async function readPrivateAccess(from: string): Promise<PrivateAccess> {
 /** A draft from the last answer, still waiting for "ya". */
 export async function pendingDraft(from: string): Promise<Draft | null> {
   const d = await getBotSession<Draft>(draftKey(from));
-  return d && Array.isArray(d.items) && d.items.length ? d : null;
+  return d && Array.isArray(d.items) && (d.items.length || d.perubahan?.isi?.length || d.absensi?.isi?.length || d.sheet?.isi?.length) ? d : null;
 }
 
 export interface PrivateRequest {
@@ -49,10 +59,19 @@ export interface PrivateRequest {
   name?: string;
   text: string;
   image?: LoadedImage | null;
+  /** What the admin program already tried with this message. */
+  note?: string;
 }
 
 export async function handlePrivateMessage(req: PrivateRequest, access: PrivateAccess): Promise<void> {
-  const data = await readAsisten();
+  const [data, waLogs] = await Promise.all([
+    readAsisten(),
+    // Extra context only: without it the assistant still answers.
+    readWaLogs().catch((err) => {
+      console.error("[asisten] WA log not readable", err);
+      return [];
+    }),
+  ]);
   const chatId = privateChatId(req.from);
   const name = req.name || access.nama || env.contactNames.get(idDigits(req.from)) || req.from;
   const history = data.history.get(chatId)?.messages ?? [];
@@ -65,6 +84,14 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
     name,
     text: [req.image ? "[gambar]" : "", req.text].filter(Boolean).join(" ") || "[pesan kosong]",
   };
+  if (req.image) {
+    // Keep the picture, so the next messages ("ya, Januari 2027") can still be about it. Deleted with the groups' photos.
+    const media = await storeGroupPhoto(req.image.bytes, req.image.mime, "pribadi").catch((err) => {
+      console.error("[asisten] picture not kept", err);
+      return "";
+    });
+    if (media) Object.assign(incoming, { media, text: req.text || "[lampiran]" });
+  }
   const remember = (reply: string) => pushHistory(chatId, [incoming, { at: nowIso(), from: "bot", text: reply }], PRIVATE_RIWAYAT);
 
   if (answersToday(data.logs, chatId) >= data.settings.batasHarian) {
@@ -83,11 +110,24 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
   const peran = access.pengurus ? "pengurus" : `anggota grup ${groups.map((g) => g.nama || g.id).join(", ") || "-"}`;
 
   try {
-    const known = access.pengurus ? await contacts(data.users) : [];
+    const admin = isAdminPhone(req.from);
+    const sheets = sheetsFor(data.sheets, admin ? "admin" : access.pengurus ? "pengurus" : "anggota");
+    const absensi = sheets.find((s) => s.jenis === "absensi");
+    const absensiId = admin && absensi ? spreadsheetId(absensi.link) : "";
+    const [known, jamaah] = await Promise.all([
+      access.pengurus ? contacts(data.users) : [],
+      // Extra names and numbers only: without them the assistant still answers.
+      absensiId
+        ? readMembers(absensiId).catch((err) => {
+            console.error("[asisten] jamaah not readable", err);
+            return null;
+          })
+        : [],
+    ]);
     const result = await withNotice((text) => sendText(req.from, text), () => runAgent({
       group: chat,
-      jadwalPengajar: data.settings.jadwalPengajar,
-      history,
+      sheets,
+      history: withProgramMessages(history, waLogs, { from: req.from, name, now: Date.now(), keep: PRIVATE_RIWAYAT, currentId: req.id }),
       notes: data.notes.filter((n) => n.grup_id === chatId || n.grup_id === "*"),
       senderName: name,
       senderId: req.from,
@@ -96,14 +136,20 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
       image: req.image ?? null,
       private: {
         pengurus: access.pengurus,
+        admin,
+        nomor: req.from,
         peran,
         groups,
         standIns: access.pengurus ? standInGroups(data.infos, data.groups) : [],
         infos: access.pengurus ? data.infos : data.infos.filter((i) => groups.some((g) => infoFor(g, data.infos) === i)),
         history: data.history,
         allNotes: data.notes,
-        contacts: known,
+        contacts: jamaah?.length ? uniqueContacts([...known, ...jamaah]) : known,
+        absensiId,
+        absensiUbah: absensi?.akses === "ubah",
+        jamaahTerbaca: jamaah !== null,
         pendingDraft: pending,
+        note: req.note,
       },
     }));
     if (result.text || result.files.length) await replyPrivately(req.from, result.text, result.files);
@@ -112,10 +158,10 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
       // Only one question waits at a time: the next "ya" is for this draft, not an older admin command.
       await clearBotSession(req.from);
       await setBotSession(draftKey(req.from), draft, DRAFT_TTL_MINUTES);
-      await sendText(req.from, draftPreview(draft));
+      for (const part of draftPreviews(draft)) await sendText(req.from, part);
     }
     const labels = result.files.map((f) => `[${f.label}]`);
-    const remembered = [result.text, ...labels, draft ? `[draf ke ${draft.items.map((i) => i.label).join(", ")} menunggu "ya":\n${draft.items[0].teks}]` : ""].filter(Boolean).join("\n");
+    const remembered = [result.text, ...labels, draft ? draftMemory(draft) : ""].filter(Boolean).join("\n");
     await Promise.all([
       remember(remembered),
       addLog({ grup_id: chatId, dari: name, permintaan: req.text, jawaban: remembered, alat: result.tools.join(", "), status: result.demo ? "demo" : "ok", token_masuk: result.inputTokens, token_keluar: result.outputTokens }),
@@ -128,22 +174,58 @@ export async function handlePrivateMessage(req: PrivateRequest, access: PrivateA
 }
 
 /** "ya" / "tidak" to a waiting draft. */
-export async function answerDraft(from: string, send: boolean): Promise<void> {
+export async function answerDraft(from: string, send: boolean, id?: string): Promise<void> {
   const draft = await pendingDraft(from);
   await clearBotSession(draftKey(from));
   if (!draft) return;
   const chatId = privateChatId(from);
-  const yesNo: HistoryMessage = { at: nowIso(), from, text: send ? "ya" : "tidak" };
+  const yesNo: HistoryMessage = { ...(id ? { id } : {}), at: nowIso(), from, text: send ? "ya" : "tidak" };
   if (!send) {
-    const text = "Dibatalkan, tidak ada yang dikirim.";
+    const text = `Dibatalkan, tidak ada yang ${[draft.perubahan || draft.absensi || draft.sheet ? "diubah" : "", draft.items.length ? "dikirim" : ""].filter(Boolean).join(" atau ")}.`;
     await sendText(from, text);
     await pushHistory(chatId, [yesNo, { at: nowIso(), from: "bot", text }], PRIVATE_RIWAYAT);
     return;
   }
 
-  const data = await readAsisten({ withLogs: false });
   const lines: string[] = [];
-  for (const item of draft.items) {
+  let saved: Awaited<ReturnType<typeof applyChanges>> | null = null;
+  if (draft.perubahan) {
+    // Asked again here: only the admin's own "ya" saves.
+    saved = !isAdminPhone(from)
+      ? { ok: false, message: "Pengingat hanya bisa diubah oleh admin." }
+      : await applyChanges(draft.perubahan).catch((err) => {
+          console.error("[asisten] changes not saved", err);
+          return { ok: false as const, failed: true, message: err instanceof Error ? err.message : String(err) };
+        });
+    lines.push(saved.ok
+        ? "✅ Tersimpan."
+        : `${"failed" in saved ? `❌ Gagal menyimpan, mungkin baru sebagian (${saved.message}). Tanya dulu keadaannya sekarang sebelum mengulang.` : `❌ Belum disimpan. ${saved.message} Tulis lagi perubahannya bila masih perlu.`}${draft.items.length ? " Pesannya juga tidak dikirim." : ""}`);
+  }
+  let noted: { ok: boolean } | null = null;
+  if (draft.absensi) {
+    const r = !isAdminPhone(from)
+      ? { ok: false as const, message: "Absensi hanya bisa diubah oleh admin." }
+      : await applyAbsen(draft.absensi).catch((err) => {
+          console.error("[asisten] attendance not saved", err);
+          return { ok: false as const, message: `Sheet absensi tidak bisa ditulis (${err instanceof Error ? err.message : String(err)}).` };
+        });
+    noted = r;
+    lines.push(r.ok ? "✅ Absensi tersimpan." : `❌ Absensi belum disimpan. ${r.message} Minta lagi bila masih perlu.${draft.items.length ? " Pesannya juga tidak dikirim." : ""}`);
+  }
+  let written: { ok: boolean } | null = null;
+  if (draft.sheet) {
+    const r = !isAdminPhone(from)
+      ? { ok: false as const, message: "Google Sheet hanya bisa diubah oleh admin." }
+      : await applyEdits(draft.sheet).catch((err) => {
+          console.error("[asisten] sheet not saved", err);
+          return { ok: false as const, message: `Sheetnya tidak bisa ditulis (${err instanceof Error ? err.message : String(err)}). Pastikan dibagikan ke akun aplikasi sebagai Editor.` };
+        });
+    written = r;
+    lines.push(r.ok ? "✅ Google Sheet tersimpan." : `❌ Google Sheet belum disimpan. ${r.message} Minta lagi bila masih perlu.${draft.items.length ? " Pesannya juga tidak dikirim." : ""}`);
+  }
+  const items = [saved, noted, written].some((r) => r && !r.ok) ? [] : draft.items;
+  const data = items.length ? await readAsisten({ withLogs: false }) : { groups: [] };
+  for (const item of items) {
     try {
       const live = await deliver(item, data.groups);
       lines.push(live ? `✅ Terkirim ke ${item.label}.` : `✅ (Mode demo, tidak benar-benar dikirim) ${item.label}.`);
@@ -154,10 +236,14 @@ export async function answerDraft(from: string, send: boolean): Promise<void> {
   }
   const text = lines.join("\n");
   await sendText(from, text);
+  // Drafts that read differently now: shown again with their buttons.
+  if (saved?.ok) {
+    for (const rec of saved.waiting) await sendPreview(from, saved.data, rec).catch((err) => console.error("[asisten] draft not shown again", rec.id, err));
+  }
   const name = env.contactNames.get(idDigits(from)) || from;
   await Promise.all([
     pushHistory(chatId, [yesNo, { at: nowIso(), from: "bot", text }], PRIVATE_RIWAYAT),
-    addLog({ grup_id: chatId, dari: name, permintaan: "ya (kirim draf)", jawaban: `${text}\n\n${draft.items[0].teks}`, alat: "kirim_pesan", status: "ok", token_masuk: 0, token_keluar: 0 }),
+    addLog({ grup_id: chatId, dari: name, permintaan: "ya (setuju draf)", jawaban: `${text}\n\n${draftMemory(draft)}`, alat: [draft.perubahan ? "simpan_perubahan" : "", draft.absensi ? "simpan_absensi" : "", draft.sheet ? "simpan_sheet" : "", draft.items.length ? "kirim_pesan" : ""].filter(Boolean).join(", "), status: "ok", token_masuk: 0, token_keluar: 0 }),
   ]);
 }
 
@@ -192,7 +278,7 @@ async function replyPrivately(to: string, text: string, files: OutFile[]): Promi
   for (const [i, f] of files.entries()) {
     const caption = i === 0 && captionFits ? text : undefined;
     const media = await uploadMedia(f.bytes, f.mime, [to]);
-    if (media) await sendImage(to, media, caption);
+    if (media) await sendImage(to, media, caption, ASISTEN_JENIS);
     else await sendText(to, [caption, `(${f.label} tersimpan; gambarnya bisa dibuka di website, menu Asisten → Kalender.)`].filter(Boolean).join("\n\n"));
   }
 }

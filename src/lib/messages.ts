@@ -355,11 +355,11 @@ export const TEXT = {
     "• *status <nama>* — status satu penyewa",
     "• *mode penyewa* — coba bot sebagai penyewa (jika nomor ini juga tercatat sebagai penyewa)",
     "• *mode admin2* — coba bot seperti nomor pengurus yang hanya menerima pemberitahuan",
-    "• *piket* — tampilkan pengumuman piket yang menunggu dicek",
+    "• *pengingat* (atau *piket*) — tampilkan pengumuman yang menunggu dicek",
     "• *khotbah* — status jadwal khotbah bulan ini dan depan (dan buat pengumumannya bila lengkap)",
     "• *bantuan* — daftar perintah",
     "",
-    "Pesan lain dijawab *asisten* (AI): mis. \"rangkum grup Pengurus minggu ini\", \"buatkan pengumuman …\", \"kirim ke grup …\". Awali dengan *asisten* bila pesannya mirip perintah di atas. Pesan ke grup atau orang lain baru dikirim setelah Anda membalas *ya*.",
+    "Pesan lain dijawab *asisten* (AI): mis. \"rangkum grup Pengurus minggu ini\", \"buatkan pengumuman …\", \"kirim ke grup …\". Awali dengan *asisten* bila pesannya mirip perintah di atas. Pengingat dan piket juga diubah di sini: \"ganti nomor Ahmad jadi 0412…\", \"piket Jumatan tanpa pesan pribadi\", \"buat piket dapur tiap Sabtu\", atau kirim foto jadwalnya. Absensi kelompok juga: \"siapa yang belum absen tadi malam?\", \"Ahmad kemarin hadir, tolong dibetulkan\". Pesan baru dikirim dan perubahan baru disimpan setelah Anda membalas *ya*.",
   ].join("\n"),
 };
 

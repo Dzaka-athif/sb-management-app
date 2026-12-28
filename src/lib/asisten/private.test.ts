@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAsistenPrefix } from "../whatsapp/commands";
-import { draftPreview, editUser, matchByName, membersToRecord, privateAccess, readableGroups, uniqueContacts } from "./private-logic";
-import { type AsistenGroup, type AsistenUser, findUser, isHiddenId, parseGroup, parseUser, privateChatId, userKey } from "./schema";
+import { ASISTEN_JENIS, draftPreview, editUser, matchByName, membersToRecord, privateAccess, readableGroups, uniqueContacts, withProgramMessages } from "./private-logic";
+import { type AsistenGroup, type AsistenUser, findUser, type HistoryMessage, isHiddenId, parseGroup, parseUser, privateChatId, userKey } from "./schema";
 
 const user = (id: string, over: Partial<AsistenUser> = {}): AsistenUser => ({ id, nama: "", grup: [], izin: true, diperbarui_pada: "", id_wa: "", ...over });
 const group = (id: string, nama: string): AsistenGroup => ({
@@ -210,5 +210,43 @@ describe("schema", () => {
     expect(privateChatId("123456789012345@lid")).toBe("pribadi:123456789012345");
     expect(userKey("123456789012345@lid")).toBe("123456789012345@lid");
     expect(userKey("+62 812 3456 7890")).toBe("6281234567890");
+  });
+});
+
+describe("withProgramMessages", () => {
+  const ME = "61400000023";
+  const now = Date.parse("2026-12-24T10:00:00Z");
+  const opts = { from: ME, name: "Athif", now, keep: 40, currentId: "now" };
+  const log = (dibuat_pada: string, isi: string, over: object = {}) => ({ wa_message_id: "", arah: "keluar" as const, no_wa: ME, jenis: "text", isi, status: "ok" as const, dibuat_pada, ...over });
+  const mine = (at: string, text: string, over: Partial<HistoryMessage> = {}): HistoryMessage => ({ at, from: ME, name: "Athif", text, ...over });
+  const texts = (m: HistoryMessage[]) => m.map((x) => `${x.name ?? x.from}: ${x.text}`);
+
+  it("puts the program's messages between the assistant's own, by time", () => {
+    const history = [mine("2026-12-24T08:00:00Z", "halo", { id: "a" }), { at: "2026-12-24T08:01:00Z", from: "bot", text: "Halo." }];
+    const out = withProgramMessages(history, [log("2026-12-24T08:30:00Z", "Pembayaran baru: Budi"), log("2026-12-24T07:00:00Z", "Pengingat")], opts);
+    expect(texts(out)).toEqual(["Program admin: Pengingat", "Athif: halo", "bot: Halo.", "Program admin: Pembayaran baru: Budi"]);
+  });
+
+  it("skips what the assistant knows, wrote itself, or never arrived, and other people's chats", () => {
+    const logs = [
+      log("2026-12-24T08:00:00Z", "halo", { arah: "masuk", wa_message_id: "a" }),
+      log("2026-12-24T08:01:00Z", "Halo.", { jenis: ASISTEN_JENIS }),
+      log("2026-12-24T08:02:00Z", "gagal", { status: "error" }),
+      log("2026-12-24T08:03:00Z", "orang lain", { no_wa: "61400000001" }),
+      log("2026-12-24T09:59:00Z", "pertanyaan sekarang", { arah: "masuk", wa_message_id: "now" }),
+      log("2026-12-10T08:00:00Z", "dua minggu lalu"),
+    ];
+    const history = [mine("2026-12-24T08:00:00Z", "halo", { id: "a" })];
+    expect(withProgramMessages(history, logs, opts)).toEqual(history);
+  });
+
+  it("goes no further back than a full memory, and keeps the newest 30", () => {
+    const history = [mine("2026-12-24T08:00:00Z", "halo", { id: "a" })];
+    const old = [log("2026-12-24T07:00:00Z", "lebih lama")];
+    expect(withProgramMessages(history, old, { ...opts, keep: 1 })).toEqual(history);
+    const many = Array.from({ length: 35 }, (_, i) => log(new Date(now - (35 - i) * 60_000).toISOString(), `p${i}`));
+    const out = withProgramMessages([], many, opts);
+    expect(out).toHaveLength(30);
+    expect(out.at(-1)?.text).toBe("p34");
   });
 });

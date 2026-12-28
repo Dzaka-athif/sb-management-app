@@ -38,9 +38,9 @@ function sectionOf(pathname: string): Section {
 }
 
 const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; mark: string }> = {
-  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Piket masjid · Asisten", mark: "SS" },
+  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Pengingat · Asisten", mark: "SS" },
   sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", mark: "SB" },
-  piket: { href: "/announcements", title: "Piket & Pengumuman", sub: "Jumatan · Bersih masjid", mark: "PK" },
+  piket: { href: "/announcements", title: "Pengingat", sub: "Piket · Khotbah · Pengumuman", mark: "PG" },
   asisten: { href: "/asisten", title: "Asisten WhatsApp", sub: "Grup · Kalender · Catatan", mark: "AS" },
 };
 

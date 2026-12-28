@@ -1,4 +1,5 @@
 import "server-only";
+import { type AsistenSheet, sheetsFor } from "./sheet-list";
 import { nowIso, sydneyDate, todaySydney } from "../dates";
 import { env, isAdminPhone } from "../env";
 import type { Gateway, GatewayIncoming } from "../gateway/types";
@@ -107,6 +108,8 @@ export async function handleGroupMessage(gateway: Gateway, m: GatewayIncoming): 
     history,
     notes: data.notes,
     settings: data.settings,
+    // Everyone in the group reads the answer.
+    sheets: sheetsFor(data.sheets, "anggota"),
     incoming,
     senderName,
     request: ask.request,
@@ -132,6 +135,8 @@ export async function simulateGroupRequest(gateway: Gateway, grupId: string, sen
     history,
     notes: data.notes,
     settings: data.settings,
+    // Everyone in the group reads the answer.
+    sheets: sheetsFor(data.sheets, "anggota"),
     incoming,
     senderName: `${senderName} (simulasi)`,
     request,
@@ -149,6 +154,7 @@ async function answer(
     history: HistoryMessage[];
     notes: AsistenNote[];
     settings: AsistenSettings;
+    sheets: AsistenSheet[];
     incoming: HistoryMessage;
     senderName: string;
     request: string;
@@ -167,7 +173,7 @@ async function answer(
       group,
       info: a.info,
       reads: a.reads,
-      jadwalPengajar: a.settings.jadwalPengajar,
+      sheets: a.sheets,
       history: a.history,
       notes: a.notes.filter((n) => n.grup_id === group.id || n.grup_id === "*"),
       senderName: a.senderName,

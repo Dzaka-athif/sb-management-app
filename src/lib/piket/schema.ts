@@ -8,13 +8,19 @@ import type { Cell } from "../db/schema";
 import {
   type Attendance,
   type Away,
+  BUILTIN_KINDS,
+  type BuiltinKind,
   type BersihGroup,
   HADIR_STATUSES,
   type HadirStatus,
   type JumatGroup,
   KAFAROH_STATUSES,
   type KafarohStatus,
+  type JadwalPengingat,
   type KhotbahDay,
+  LANGKAH,
+  type Langkah,
+  type Pengingat,
   PERAN,
   type Peran,
   type Person,
@@ -26,6 +32,8 @@ import {
   type PiketSettings,
   type PiketStatus,
   type PiketWarning,
+  ULANG,
+  type Ulang,
 } from "./types";
 
 export const PIKET_TABS = {
@@ -37,6 +45,8 @@ export const PIKET_TABS = {
   piket: "Piket",
   kehadiran: "Kehadiran",
   pengaturan: "Pengaturan",
+  pengingat: "Pengingat",
+  jadwalPengingat: "JadwalPengingat",
 } as const;
 
 export const PIKET_COLUMNS = {
@@ -63,6 +73,7 @@ export const PIKET_COLUMNS = {
     "diingatkan_pada",
     "dikirim_pada",
     "catatan",
+    "pengingat",
   ],
   [PIKET_TABS.kehadiran]: [
     "id",
@@ -80,6 +91,29 @@ export const PIKET_COLUMNS = {
     "catatan",
   ],
   [PIKET_TABS.pengaturan]: ["kunci", "nilai", "keterangan"],
+  [PIKET_TABS.pengingat]: [
+    "id",
+    "nama",
+    "aktif",
+    "ulang",
+    "tiap",
+    "hari",
+    "mulai",
+    "sampai",
+    "grup",
+    "mulai_grup",
+    "keterangan",
+    "teks",
+    "teks_pribadi",
+    "langkah",
+    "kirim_hmin",
+    "kirim_jam",
+    "cek_hplus",
+    "cek_jam",
+    "ke_grup",
+    "sungguhan",
+  ],
+  [PIKET_TABS.jadwalPengingat]: ["pengingat", "tanggal", "petugas", "keterangan", "libur"],
 } as const;
 
 export type PiketTab = keyof typeof PIKET_COLUMNS;
@@ -120,7 +154,14 @@ export const DEFAULT_SETTINGS: PiketSettings = {
   kafaroh: "$50",
   jumatMulai: { tanggal: "2026-11-20", grup: 17, urutan: 1 },
   bersihMulai: { tanggal: "2026-11-21", grup: 12 },
+  tanpa: { jumat: [], bersih: [], khotbah: [] },
+  teks: { jumat: "", bersih: "", khotbah: "" },
+  keGrup: { jumat: "", bersih: "", khotbah: "" },
+  jumatHmin: 2,
+  bersihHmin: 1,
 };
+
+const KIND_LABEL: Record<BuiltinKind, string> = { jumat: "piket Jumatan", bersih: "piket bersih masjid", khotbah: "jadwal khotbah bulanan" };
 
 /** Pengaturan rows: key, value, and a note for the owner. */
 export const SETTING_ROWS: { kunci: string; nilai: (s: PiketSettings) => string; keterangan: string }[] = [
@@ -136,6 +177,13 @@ export const SETTING_ROWS: { kunci: string; nilai: (s: PiketSettings) => string;
   { kunci: "jumat_mulai_urutan", nilai: (s) => String(s.jumatMulai.urutan), keterangan: "Mulai dari anggota ke berapa di grup itu (1 = pertama)" },
   { kunci: "bersih_mulai_tanggal", nilai: (s) => s.bersihMulai.tanggal, keterangan: "Sabtu pertama yang diatur bot" },
   { kunci: "bersih_mulai_grup", nilai: (s) => String(s.bersihMulai.grup), keterangan: "Grup bersih masjid pada weekend itu" },
+  { kunci: "jumat_draf_hmin", nilai: (s) => String(s.jumatHmin), keterangan: "Draf piket Jumatan dibuat berapa hari sebelum Jumat (1-6)" },
+  { kunci: "bersih_draf_hmin", nilai: (s) => String(s.bersihHmin), keterangan: "Draf piket bersih masjid dibuat berapa hari sebelum Sabtu (1-5)" },
+  ...BUILTIN_KINDS.flatMap((k) => [
+    { kunci: `${k}_tanpa`, nilai: (s: PiketSettings) => s.tanpa[k].join(", "), keterangan: `Langkah ${KIND_LABEL[k]} yang dimatikan (kosong = semua jalan): ${LANGKAH.join(", ")}` },
+    { kunci: `${k}_teks`, nilai: (s: PiketSettings) => s.teks[k], keterangan: `Teks pengumuman ${KIND_LABEL[k]} sendiri (kosong = teks bawaan)` },
+    { kunci: `${k}_ke_grup`, nilai: (s: PiketSettings) => s.keGrup[k], keterangan: `Grup WhatsApp tujuan pengumuman ${KIND_LABEL[k]}: Nama <id@g.us> (kosong = diteruskan admin)` },
+  ]),
 ];
 
 // ---------------------------------------------------------------------------
@@ -297,6 +345,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
       diingatkan_pada: cellStr(o.diingatkan_pada),
       dikirim_pada: cellStr(o.dikirim_pada),
       catatan: cellStr(o.catatan),
+      pengingat: cellStr(o.pengingat),
     });
   }
 
@@ -329,6 +378,59 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     });
   }
 
+  const pengingat: Pengingat[] = [];
+  for (const { r, i } of rows(PIKET_TABS.pengingat)) {
+    const o = rowToObject(PIKET_TABS.pengingat, r);
+    const ulang = pick<Ulang>(ULANG, o.ulang, "minggu");
+    const mulai = parseLooseDate(o.mulai, today);
+    if (!cellStr(o.id) || !cellStr(o.nama) || !ulang || !mulai) {
+      warn(PIKET_TABS.pengingat, i, "baris tidak lengkap (id, nama, ulang, mulai)");
+      continue;
+    }
+    const int = (v: Cell, fallback: number, min: number, max: number) => {
+      const n = cellStr(v) === "" ? fallback : Number(cellStr(v));
+      return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+    };
+    const aktif = cellStr(o.aktif).toLowerCase();
+    pengingat.push({
+      id: cellStr(o.id),
+      nama: cellStr(o.nama),
+      aktif: aktif === "hapus" ? "hapus" : aktif === "ya" ? "ya" : "tidak",
+      ulang,
+      tiap: int(o.tiap, 1, 1, 52),
+      hari: splitList(o.hari).map((h) => h.toLowerCase()),
+      mulai,
+      sampai: parseLooseDate(o.sampai, today) ?? "",
+      grup: cellStr(o.grup)
+        .split("\n")
+        .map(splitList)
+        .filter((g) => g.length),
+      mulai_grup: int(o.mulai_grup, 1, 1, 99),
+      keterangan: cellStr(o.keterangan),
+      teks: cellStr(o.teks),
+      teks_pribadi: cellStr(o.teks_pribadi),
+      langkah: parseLangkah(o.langkah),
+      kirim_hmin: int(o.kirim_hmin, 1, 0, 14),
+      kirim_jam: int(o.kirim_jam, 9, 0, 23),
+      cek_hplus: int(o.cek_hplus, 0, 0, 7),
+      cek_jam: int(o.cek_jam, 19, 0, 23),
+      ke_grup: cellStr(o.ke_grup),
+      sungguhan: cellStr(o.sungguhan).toLowerCase() === "ya",
+    });
+  }
+
+  const jadwalPengingat: JadwalPengingat[] = [];
+  for (const { r, i } of rows(PIKET_TABS.jadwalPengingat)) {
+    const o = rowToObject(PIKET_TABS.jadwalPengingat, r);
+    const tanggal = parseLooseDate(o.tanggal, today);
+    if (!cellStr(o.pengingat) || !tanggal) {
+      warn(PIKET_TABS.jadwalPengingat, i, "isi pengingat (id) dan tanggal");
+      continue;
+    }
+    jadwalPengingat.push({ pengingat: cellStr(o.pengingat), tanggal, petugas: splitList(o.petugas), keterangan: cellStr(o.keterangan), libur: cellStr(o.libur).toLowerCase() === "ya" });
+  }
+  jadwalPengingat.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+
   const settings = parseSettings(raw[PIKET_TABS.pengaturan] ?? [], today, (i, m) => warn(PIKET_TABS.pengaturan, i, m));
 
   // Cross-checks: every roster name should be in Orang.
@@ -338,7 +440,12 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
   for (const g of bersihGroups) for (const n of [g.leader, ...g.anggota]) if (n && !known.has(n.toLowerCase())) missing.add(n);
   for (const n of missing) warnings.push({ tab: PIKET_TABS.orang, row: 0, message: `${n} ada di grup tapi belum ada di tab Orang` });
 
-  return { people, jumatGroups, bersihGroups, khotbah, away, records, attendance, settings, warnings };
+  return { people, jumatGroups, bersihGroups, khotbah, away, records, attendance, pengingat, jadwalPengingat, settings, warnings };
+}
+
+export function parseLangkah(v: Cell): Langkah[] {
+  const on = splitList(v).map((s) => s.toLowerCase());
+  return LANGKAH.filter((l) => on.includes(l));
 }
 
 export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, m: string) => void = () => {}): PiketSettings {
@@ -358,6 +465,9 @@ export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, 
     const n = Number(text(k, String(fallback)).trim());
     return Number.isInteger(n) && n > 0 ? n : fallback;
   };
+  const perKind = <T>(suffix: string, read: (v: string) => T) =>
+    Object.fromEntries(BUILTIN_KINDS.map((k) => [k, read(text(`${k}_${suffix}`, ""))])) as Record<BuiltinKind, T>;
+  const between = (n: number, max: number, fallback: number) => (n <= max ? n : fallback);
   const date = (k: string, fallback: DateStr) => parseLooseDate(text(k, fallback).trim(), today) ?? fallback;
   const yes = (k: string, fallback: boolean) => {
     const v = text(k, fallback ? "ya" : "tidak").trim().toLowerCase();
@@ -383,5 +493,10 @@ export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, 
       tanggal: date("bersih_mulai_tanggal", d.bersihMulai.tanggal),
       grup: num("bersih_mulai_grup", d.bersihMulai.grup),
     },
+    tanpa: perKind("tanpa", parseLangkah),
+    teks: perKind("teks", (v) => v.replace(/\r\n/g, "\n").trim()),
+    keGrup: perKind("ke_grup", (v) => v.trim()),
+    jumatHmin: between(num("jumat_draf_hmin", d.jumatHmin), 6, d.jumatHmin),
+    bersihHmin: between(num("bersih_draf_hmin", d.bersihHmin), 5, d.bersihHmin),
   };
 }

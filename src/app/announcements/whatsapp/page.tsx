@@ -7,7 +7,7 @@ export const metadata = { title: "WhatsApp" };
 export default function PiketWhatsAppPage() {
   return (
     <>
-      <PageTitle sub="Bot piket: pesan pribadi ke petugas, khotib dan muadzin, dan pengumuman ke grup.">WhatsApp</PageTitle>
+      <PageTitle sub="Bot pengingat: pesan pribadi ke petugas, khotib dan muadzin, dan pengumuman ke grup.">WhatsApp</PageTitle>
       <Suspense fallback={<Skeleton rows={6} />}>
         <WhatsAppConsole section="piket" />
       </Suspense>

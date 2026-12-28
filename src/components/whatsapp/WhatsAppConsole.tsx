@@ -189,13 +189,13 @@ export async function WhatsAppConsole({ section }: { section: CatalogSection }) 
             ))}
           </Row>
           {!sewa ? (
-            <Row label="Grup piket" hint={env.piketGroupId ? "Pengumuman yang disetujui langsung dikirim ke grup ini." : "Pengumuman piket tetap diteruskan manual ke grup."}>
+            <Row label="Grup piket" hint={env.piketGroupId ? "Pengumuman yang disetujui langsung dikirim ke grup ini, kecuali yang diberi grup sendiri lewat asisten." : "Pengumuman diteruskan manual ke grup, kecuali yang diberi grup sendiri lewat asisten."}>
               {env.piketGroupId ? <span className="tabular text-ink">{env.piketGroupId}</span> : "Belum diatur (PIKET_GROUP_ID)"}
             </Row>
           ) : null}
         </dl>
         <p className="border-t border-line bg-well px-4 py-3 text-[0.95rem] text-ink-2 sm:px-6">
-          Nomor dan pengaturan ini dipakai bersama {sewa ? "bagian Piket & Pengumuman" : "Rumah Sabilillah"}.{" "}
+          Nomor dan pengaturan ini dipakai bersama {sewa ? "bagian Pengingat" : "Rumah Sabilillah"}.{" "}
           {sewa ? <TextLink href="/sb-management/admin/log">Log pesan</TextLink> : null}
         </p>
       </Panel>

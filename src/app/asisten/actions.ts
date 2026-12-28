@@ -6,13 +6,17 @@ import { recordGroupMembers, simulateGroupRequest } from "@/lib/asisten/handle";
 import { IMAGE_TYPES, type LoadedImage } from "@/lib/asisten/media";
 import { parsePengajar, spreadsheetId } from "@/lib/asisten/pengajar";
 import { readPengajarSheet, serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
-import { editUser } from "@/lib/asisten/private-logic";
+import { openAbsensi, readMembers } from "@/lib/asisten/absensi-sheet";
+import { checkAccess, checkAllSheets, isOwnSheet } from "@/lib/asisten/sheet-access";
+import { type AsistenSheet, JENIS_LABEL, STATUS_LABEL } from "@/lib/asisten/sheet-list";
+import { editUser, fold } from "@/lib/asisten/private-logic";
 import { DEFAULT_RIWAYAT, MAX_RIWAYAT, findUser, idDigits, userKey } from "@/lib/asisten/schema";
 import {
   addNote,
   clearHistory,
   deleteCalendar,
   deleteNote,
+  deleteSheet,
   deleteUser,
   forgetGroup,
   linkGroupInfo,
@@ -20,14 +24,16 @@ import {
   registerGroup,
   replaceUser,
   saveSettings,
+  saveSheet,
   saveUsers,
   setupAsistenTabs,
   updateGroup,
 } from "@/lib/asisten/store";
 import { requireAdmin } from "@/lib/auth";
+import { nowIso } from "@/lib/dates";
 import { getBotSession, setBotSession } from "@/lib/db/store";
 import { infoFor } from "@/lib/asisten/group-info";
-import { tanggalPanjang } from "@/lib/piket/messages";
+import { bulanTahun, tanggalPanjang } from "@/lib/piket/messages";
 import { currentGateway } from "@/lib/gateway";
 import { createDemoGateway } from "@/lib/gateway/demo";
 import { REFRESH_WAIT_MINUTES, type RefreshGuard, registerWithGateway } from "@/lib/gateway/register-group";
@@ -168,17 +174,71 @@ export async function deleteNoteAction(_prev: ActionState, fd: FormData): Promis
   return run(async () => ((await deleteNote(field(fd, "id"))) ? done("Catatan dihapus.") : fail("Catatan tidak ditemukan.")));
 }
 
-/** Open the schedule once on saving, so a sheet that isn't shared shows up here and not in a group. */
-async function checkPengajar(link: string, i: number, all: string[]): Promise<string> {
+/** What was found on saving: the real access, and whether a special layout is recognised. */
+async function sheetReport(s: AsistenSheet, found: Awaited<ReturnType<typeof checkAccess>>): Promise<string> {
+  const email = serviceAccountEmail() || "akun layanan Google situs ini";
+  if (!found) return "Aksesnya belum bisa dicek sekarang. Coba “Cek akses” sebentar lagi.";
+  if (found.status === "tidak") return `Sheetnya belum bisa dibuka. Periksa linknya dan bagikan ke ${email} sebagai ${s.akses === "ubah" ? "Editor" : "Viewer"}, lalu tekan “Cek akses”.`;
+  const lines = [`"${found.judul}" ${STATUS_LABEL[found.status]}.`];
+  if (s.akses === "ubah" && found.status === "baca") lines.push(`Supaya bisa diubah, bagikan ke ${email} sebagai Editor.`);
+  const id = spreadsheetId(s.link);
   try {
-    const { judul, tabs } = await readPengajarSheet(spreadsheetId(link));
-    const days = [...parsePengajar(tabs).keys()].sort();
-    if (!days.length) return `Jadwal pengajar "${judul}" terbuka, tetapi susunannya tidak dikenali: tidak ada baris tanggal.`;
-    return `Jadwal pengajar "${judul}" terbaca, sampai ${tanggalPanjang(days[days.length - 1])}.`;
+    if (s.jenis === "jadwal_pengajar") {
+      const days = [...parsePengajar((await readPengajarSheet(id)).tabs).keys()].sort();
+      lines.push(days.length ? `Jadwalnya terbaca sampai ${tanggalPanjang(days[days.length - 1])}.` : "Susunannya tidak dikenali sebagai jadwal pengajar: tidak ada baris tanggal.");
+    }
+    if (s.jenis === "absensi") {
+      const [months, members] = await Promise.all([openAbsensi(id).months(), readMembers(id)]);
+      lines.push(months.length ? `Absensinya terbaca sampai ${bulanTahun(months[months.length - 1])}, dengan ${members.length} nomor jamaah.` : 'Susunannya tidak dikenali sebagai absensi: tidak ada tab bulanan seperti "Des 26".');
+    }
   } catch (err) {
-    console.error("Jadwal pengajar tidak terbaca", err);
-    return `Jadwal pengajar${all.length > 1 ? ` (link ke-${i + 1})` : ""} belum bisa dibuka. Bagikan sheetnya ke ${serviceAccountEmail() || "service account"} sebagai Viewer, lalu simpan lagi.`;
+    console.error("Susunan sheet tidak terbaca", err);
+    lines.push(`Isinya belum terbaca sebagai ${JENIS_LABEL[s.jenis]}. Periksa jenisnya.`);
   }
+  return lines.join(" ");
+}
+
+/** Add a sheet, or change the one named in `sekarang`. */
+export async function saveSheetAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const current = field(fd, "sekarang");
+    const nama = field(fd, "nama").replace(/\s+/g, " ").slice(0, 80);
+    const link = field(fd, "link");
+    const jenis = (["jadwal_pengajar", "absensi"] as const).find((j) => j === field(fd, "jenis")) ?? "umum";
+    if (!nama) return fail("Isi namanya.");
+    if (!spreadsheetId(link)) return fail("Link tidak dikenali. Salin link Google Sheet-nya dari browser.");
+    if (isOwnSheet(link)) return fail("Ini sheet milik aplikasi sendiri dan sudah otomatis ada di daftar. Datanya diatur lewat menunya masing-masing.");
+    const others = (await readAsisten({ withLogs: false })).sheets.filter((s) => s.nama !== current);
+    if (others.some((s) => fold(s.nama) === fold(nama))) return fail(`Nama "${nama}" sudah dipakai di daftar ini.`);
+    const twin = others.find((s) => spreadsheetId(s.link) === spreadsheetId(link));
+    if (twin) return fail(`Sheet ini sudah ada di daftar sebagai "${twin.nama}".`);
+    if (jenis === "absensi" && others.some((s) => s.jenis === "absensi")) return fail("Sudah ada sheet absensi di daftar. Ubah yang itu, atau hapus dulu.");
+    const siapa = jenis === "absensi" ? "admin" : ((["pengurus", "semua"] as const).find((x) => x === field(fd, "siapa")) ?? "admin");
+    const found = await checkAccess(link);
+    const sheet: AsistenSheet = {
+      nama,
+      link,
+      untuk: field(fd, "untuk").slice(0, 300),
+      siapa,
+      akses: field(fd, "akses") === "ubah" ? "ubah" : "baca",
+      jenis,
+      status: found?.status ?? "",
+      dicek_pada: found ? nowIso() : "",
+    };
+    if (!(await saveSheet(sheet, current))) return fail("Sheet tidak ditemukan di daftar. Muat ulang halaman.");
+    return done(`Tersimpan. ${await sheetReport(sheet, found)}`);
+  });
+}
+
+export async function deleteSheetAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => ((await deleteSheet(field(fd, "nama"))) ? done("Dihapus dari daftar.") : fail("Sheet tidak ditemukan di daftar.")));
+}
+
+export async function checkSheetsAction(): Promise<ActionState> {
+  return run(async () => {
+    const bad = (await checkAllSheets()).filter((s) => s.status !== "ubah" && (s.akses === "ubah" || s.jenis === "aplikasi" || s.status !== "baca"));
+    return done(bad.length ? `Perlu diperiksa: ${bad.map((s) => s.nama).join(", ")}.` : "Semua sheet bisa dibuka sesuai izinnya.");
+  });
 }
 
 export async function saveSettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -187,17 +247,14 @@ export async function saveSettingsAction(_prev: ActionState, fd: FormData): Prom
     if (!Number.isFinite(batas) || batas < 1 || batas > 500) return fail("Batas harian harus 1 sampai 500.");
     const foto = Number(field(fd, "simpan_foto_hari"));
     if (!Number.isFinite(foto) || foto < 1 || foto > 3650) return fail("Simpan foto harus 1 sampai 3650 hari.");
-    const jadwalPengajar = list(field(fd, "jadwal_pengajar"));
-    if (jadwalPengajar.some((l) => !spreadsheetId(l))) return fail("Link jadwal pengajar tidak dikenali. Salin link Google Sheet-nya dari browser.");
     await saveSettings({
       identitas: list(field(fd, "identitas")).map(idDigits).filter(Boolean),
       kataPanggil: list(field(fd, "kata_panggil")).map((w) => w.toLowerCase().replace(/^@/, "")),
       pengirimTambahan: list(field(fd, "pengirim_tambahan")).map(idDigits).filter(Boolean),
       batasHarian: Math.round(batas),
       simpanFotoHari: Math.round(foto),
-      jadwalPengajar,
     });
-    return done(["Pengaturan disimpan.", ...(await Promise.all(jadwalPengajar.map(checkPengajar)))].join("\n"));
+    return done("Pengaturan disimpan.");
   });
 }
 

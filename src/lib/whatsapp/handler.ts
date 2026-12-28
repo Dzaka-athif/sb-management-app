@@ -111,7 +111,7 @@ export async function handleIncoming(msg: IncomingMessage): Promise<void> {
   // People on the assistant's permit list (spec §17.6): everything goes to the assistant, except that a
   // renter keeps the renter flows and reaches the assistant by starting with "asisten".
   if (!renter) return (await tryAsisten(msg)) ? undefined : handleUnknown(msg);
-  if (asistenCalled(msg) !== null && (await tryAsisten(msg, renter.nama))) return;
+  if (asistenCalled(msg) !== null && (await tryAsisten(msg, { name: renter.nama }))) return;
   return handleRenter(msg, renter, snap);
 }
 
@@ -126,26 +126,37 @@ function asistenCalled(msg: IncomingMessage): string | null {
   return parseAsistenPrefix(text);
 }
 
+interface AsistenOpts {
+  request?: string;
+  name?: string;
+  /** What the admin program already tried with this message, for the assistant to know. */
+  note?: string;
+}
+
+/** `status <nama>` found no renter: it may be a question ("cek jadwal khotbah bulan depan") or a typo in a name. */
+const noRenterNote = (name: string) =>
+  `Program admin sudah mencari penyewa dengan nama "${name}" dan tidak menemukannya. Bila ini pertanyaan lain, jawab seperti biasa; bila tampaknya memang nama penyewa, katakan penyewa itu tidak ditemukan dan sarankan mengetik "status" untuk melihat daftar nama.`;
+
 /** Hand a private message to the assistant. `request` defaults to the whole text, minus a leading "asisten". */
-async function toAsisten(msg: IncomingMessage, access: PrivateAccess, opts: { request?: string; name?: string } = {}): Promise<void> {
+async function toAsisten(msg: IncomingMessage, access: PrivateAccess, opts: AsistenOpts = {}): Promise<void> {
   const image = imageOf(msg);
   const raw = textOf(msg) ?? image?.caption ?? "";
   const request = opts.request ?? parseAsistenPrefix(raw) ?? raw.trim();
   // "ya" / "tidak" answers a draft the assistant is waiting on.
   if (!image) {
     const cmd = parseCommand(request, todaySydney());
-    if ((cmd.type === "yes" || cmd.type === "no") && (await pendingDraft(msg.from))) return answerDraft(msg.from, cmd.type === "yes");
+    if ((cmd.type === "yes" || cmd.type === "no") && (await pendingDraft(msg.from))) return answerDraft(msg.from, cmd.type === "yes", msg.id);
   }
   const loaded = image ? await loadMediaId(image.id).catch(() => null) : null;
   if (image && !loaded && !request) {
     await sendText(msg.from, "Gambarnya tidak bisa dibuka. Kirim sebagai foto (JPG/PNG), bukan dokumen, lalu coba lagi.");
     return;
   }
-  await handlePrivateMessage({ from: msg.from, id: msg.id, name: opts.name, text: request, image: loaded }, access);
+  await handlePrivateMessage({ from: msg.from, id: msg.id, name: opts.name, text: request, image: loaded, note: opts.note }, access);
 }
 
 /** For numbers that aren't admins: use the assistant if they're on its permit list. */
-async function tryAsisten(msg: IncomingMessage, name?: string): Promise<boolean> {
+async function tryAsisten(msg: IncomingMessage, opts: AsistenOpts = {}): Promise<boolean> {
   if (msg.interactive || msg.button) return false;
   if (!textOf(msg) && !imageOf(msg)) return false;
   const access = await readPrivateAccess(msg.from).catch((err) => {
@@ -153,7 +164,7 @@ async function tryAsisten(msg: IncomingMessage, name?: string): Promise<boolean>
     return null;
   });
   if (!access?.allowed) return false;
-  await toAsisten(msg, access, { name });
+  await toAsisten(msg, access, opts);
   return true;
 }
 
@@ -165,7 +176,12 @@ async function handleNotifyOnly(msg: IncomingMessage): Promise<void> {
   const text = textOf(msg);
   const today = todaySydney();
   const cmd = text ? parseCommand(text, today) : null;
-  if (cmd?.type === "status") return adminStatus(msg.from, cmd.name, today);
+  if (cmd?.type === "status") {
+    if (await adminStatus(msg.from, cmd.name, today)) return;
+    if (await tryAsisten(msg, { note: noRenterNote(cmd.name ?? "") })) return;
+    await sendText(msg.from, `Penyewa "${cmd.name}" tidak ditemukan.`);
+    return;
+  }
   if (cmd?.type === "help") {
     await sendText(msg.from, TEXT.notifyHelp);
     return;
@@ -762,7 +778,9 @@ async function handleAdmin(msg: IncomingMessage): Promise<void> {
       return;
     }
     case "status":
-      return adminStatus(from, cmd.name, today);
+      // "cek jadwal khotbah bulan depan" looks like a status check, but no renter has that name: a question for the assistant.
+      if (await adminStatus(from, cmd.name, today)) return;
+      return toAsisten(msg, PENGURUS, { note: noRenterNote(cmd.name ?? "") });
     case "help":
       await sendText(from, TEXT.adminHelp);
       return;
@@ -995,21 +1013,19 @@ const BADGE: Record<StatusResult["status"], string> = {
   keluar: "⚪",
 };
 
-async function adminStatus(from: string, name: string | null, today: DateStr) {
+/** Send the status of one renter or of everyone. False (nothing sent) when no renter matches `name`. */
+async function adminStatus(from: string, name: string | null, today: DateStr): Promise<boolean> {
   const snap = await readSnapshot();
 
   if (name) {
     const matches = matchRenters(name, snap.renters).slice(0, 3);
-    if (!matches.length) {
-      await sendText(from, `Penyewa "${name}" tidak ditemukan.`);
-      return;
-    }
+    if (!matches.length) return false;
     const blocks = matches.map((r) => {
       const s = computeStatus(r, snap.payments, today);
       return [`${BADGE[s.status]} *${r.nama}* (${roomLabel(snap, r)})`, ...statusSummaryLines(s), renterLink(r)].join("\n");
     });
     await sendText(from, [...blocks, ringkasanLink()].join("\n\n"));
-    return;
+    return true;
   }
 
   const rows = snap.renters
@@ -1047,6 +1063,7 @@ async function adminStatus(from: string, name: string | null, today: DateStr) {
   // Trim the list, never the link, if the message gets too long for WhatsApp.
   const footer = `\n\n${ringkasanLink()}`;
   await sendText(from, body.slice(0, 4000 - footer.length) + footer);
+  return true;
 }
 
 function ringkasanLink(): string {

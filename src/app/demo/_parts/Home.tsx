@@ -41,7 +41,7 @@ export function DemoDoors() {
       />
       <Door
         href={`${DEMO}/announcements`}
-        title="Piket & Pengumuman"
+        title="Pengingat"
         description="The mosque’s duty roster: whose turn it is, who steps in, and the messages that tell them."
         status={
           <span className="mt-4 flex items-center gap-4 md:mt-0">

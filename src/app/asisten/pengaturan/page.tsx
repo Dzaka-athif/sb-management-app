@@ -5,6 +5,7 @@ import { ActionForm, Field, FieldGroup } from "@/components/ActionForm";
 import { inputCls } from "@/components/styles";
 import { buttonCls, FormCard, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { BlockTitle } from "../_parts/ui";
+import { SheetList } from "./SheetList";
 import { type Suggestion, Suggestions } from "./Suggestions";
 import { mentionTokens } from "@/lib/asisten/address";
 import { serviceAccountEmail } from "@/lib/asisten/pengajar-sheet";
@@ -70,12 +71,6 @@ async function Settings() {
             </Field>
           </FieldGroup>
 
-          <FieldGroup title="Jadwal pengajar" description="Supaya asisten bisa menjawab siapa yang mengajar dan mengisi “Kelas belakang” di pengumuman. Hanya dibaca.">
-            <Field label="Link Google Sheet" optional className="wrap-anywhere sm:col-span-2" hint="Boleh lebih dari satu (mis. tahun ini dan tahun depan), pisahkan dengan koma.">
-              <textarea name="jadwal_pengajar" rows={2} defaultValue={s.jadwalPengajar.join(",\n")} className={`${inputCls} h-auto py-2.5 break-all`} placeholder="https://docs.google.com/spreadsheets/d/…" />
-            </Field>
-          </FieldGroup>
-
           {/* Fields only Dzaka needs: folded, but still sent with the form. */}
           <details className="group/teknis mt-6 border-t border-line pt-4">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-ink [&::-webkit-details-marker]:hidden">
@@ -114,13 +109,12 @@ async function Settings() {
                   <input type="number" name="simpan_foto_hari" min={1} max={3650} defaultValue={s.simpanFotoHari} className={`${inputCls} tabular max-w-32`} />
                 </Field>
               </FieldGroup>
-              <p className="mt-4 text-sm text-muted">
-                Jadwal pengajar harus dibagikan ke {serviceAccountEmail() || "akun layanan Google situs ini"} (Viewer) supaya bisa dibaca.
-              </p>
             </div>
           </details>
         </ActionForm>
       </FormCard>
+
+      <SheetList sheets={data.sheets} email={serviceAccountEmail()} />
 
       <section aria-labelledby="lainnya">
         <BlockTitle id="lainnya">Lainnya</BlockTitle>
@@ -128,7 +122,7 @@ async function Settings() {
           <ul className="divide-y divide-line">
             <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div className="min-w-0">
-                <p className="font-semibold text-ink">Google Sheet</p>
+                <p className="font-semibold text-ink">Data asisten</p>
                 <p className="text-sm text-muted">
                   {env.asistenDemoMode
                     ? "Data contoh di komputer ini: Google Sheet asisten belum disambungkan."

@@ -21,15 +21,20 @@ function credentials(): { client_email: string; private_key: string } | null {
 /** The account the sheet must be shared with. */
 export const serviceAccountEmail = () => credentials()?.client_email ?? "";
 
-export async function readPengajarSheet(id: string): Promise<PengajarSheet> {
+/** The Sheets API with the app's own account. */
+export function sheetsApi(mode: "read" | "write") {
   const c = credentials();
   if (!c) throw new Error("Service account belum diisi");
   const auth = new google.auth.JWT({
     email: c.client_email,
     key: c.private_key.replace(/\\n/g, "\n"),
-    scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
+    scopes: [`https://www.googleapis.com/auth/spreadsheets${mode === "read" ? ".readonly" : ""}`],
   });
-  const api = google.sheets({ version: "v4", auth, timeout: 15_000 });
+  return google.sheets({ version: "v4", auth, timeout: 15_000 });
+}
+
+export async function readPengajarSheet(id: string): Promise<PengajarSheet> {
+  const api = sheetsApi("read");
   const meta = await api.spreadsheets.get({ spreadsheetId: id, fields: "properties.title,sheets(properties(title,sheetType),merges)" });
   const sheets = (meta.data.sheets ?? []).filter((s) => s.properties?.title && (s.properties.sheetType ?? "GRID") === "GRID");
   const judul = meta.data.properties?.title ?? "";

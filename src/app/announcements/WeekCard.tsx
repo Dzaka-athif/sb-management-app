@@ -4,6 +4,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { Panel, StatusIcon } from "@/components/ui";
 import { announcementFor, recordLabel, recordWarnings } from "@/lib/piket/plan";
 import { displayName, sameName } from "@/lib/piket/people";
+import { inTest, sendsPrivately, stepOn, targetGroup, groupNameOf } from "@/lib/piket/steps";
 import type { Attendance, PiketData, PiketRecord } from "@/lib/piket/types";
 
 /** What the buttons do: Server Actions on the site, local changes in the public demo. */
@@ -59,13 +60,16 @@ export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRe
   const text = announcementFor(data, rec);
   const pending = rec.status === "menunggu";
   const warnings = pending ? recordWarnings(data, rec) : [];
+  const priv = sendsPrivately(data, rec);
+  const ask = `${priv ? "Kirim pesan pribadi" : "Setujui pengumuman"} untuk ${recordLabel(rec, data)}${priv && inTest(data, rec) ? " (mode uji: ke nomor admin)" : ""}?`;
+  const group = stepOn(data, rec, "grup") ? groupNameOf(targetGroup(data, rec)) : "";
   const attendance = data.attendance.filter((a) => a.piket_id === rec.id);
 
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
         <div className="min-w-0">
-          <h3 className="display text-[1.45rem] first-letter:uppercase">{recordLabel(rec)}</h3>
+          <h3 className="display text-[1.45rem] first-letter:uppercase">{recordLabel(rec, data)}</h3>
           {rec.jenis === "jumat" && rec.grup ? <p className="text-sm text-muted">Grup {rec.grup}</p> : null}
           {rec.jenis === "bersih" && rec.grup ? <p className="text-sm text-muted">Grup {rec.grup}, leader {rec.anggota[0] ? dn(rec.anggota[0]) : "-"}</p> : null}
         </div>
@@ -73,9 +77,9 @@ export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRe
       </div>
 
       <div className="space-y-5 px-4 py-4 sm:px-6">
-        {pending && rec.jenis !== "khotbah" ? (
+        {pending && (rec.jenis === "jumat" || rec.jenis === "bersih" || rec.anggota.length || rec.ditandai.length) ? (
           <div>
-            <h4 className="mb-2 font-semibold">{rec.jenis === "jumat" ? "Petugas piket" : "Anggota"}</h4>
+            <h4 className="mb-2 font-semibold">{rec.jenis === "bersih" ? "Anggota" : rec.jenis === "jumat" ? "Petugas piket" : "Petugas"}</h4>
             <ul className="divide-y divide-line rounded-md border border-line">
               {rec.anggota.map((n) => {
                 const marked = rec.ditandai.some((m) => sameName(m, n));
@@ -99,7 +103,7 @@ export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRe
                   </li>
                 );
               })}
-              {rec.jenis === "jumat"
+              {rec.jenis !== "bersih"
                 ? rec.ditandai.map((n) => (
                     <li key={`m-${n}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-muted">
                       <span>
@@ -158,7 +162,7 @@ export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRe
         ) : null}
 
         <details open={pending} className="rounded-md border border-line">
-          <summary className="min-h-11 cursor-pointer content-center px-3 py-2 font-semibold">Teks pengumuman untuk grup</summary>
+          <summary className="min-h-11 cursor-pointer content-center px-3 py-2 font-semibold">Teks pengumuman untuk grup{group ? ` ${group}` : ""}</summary>
           <div className="border-t border-line bg-well px-3 py-3">
             <pre className="max-h-[28rem] overflow-auto font-sans text-[0.95rem] whitespace-pre-wrap text-ink-2">{text}</pre>
             <div className="mt-3">
@@ -170,9 +174,9 @@ export function WeekCard({ data, rec, actions }: { data: PiketData; rec: PiketRe
         {pending ? (
           <ActionForm
             action={actions.approve}
-            submitLabel="Siap, kirim pesan pribadi"
+            submitLabel={priv ? "Siap, kirim pesan pribadi" : "Siap, sudah dicek"}
             pendingLabel="Mengirim…"
-            confirmText={`Kirim pesan pribadi untuk ${recordLabel(rec)}${data.settings.modeUji ? " (mode uji: ke nomor admin)" : ""}?`}
+            confirmText={ask}
           >
             <input type="hidden" name="id" value={rec.id} />
           </ActionForm>

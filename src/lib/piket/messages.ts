@@ -3,7 +3,8 @@
  * announcements go to the owner to forward; the private messages use the
  * templates in `./templates.ts`.
  */
-import type { DateStr } from "../dates";
+import { type DateStr, isoWeekday } from "../dates";
+import { fillTeks, TEKS_BAWAAN, TEKS_LAIN, TEKS_LAIN_PRIBADI, TEKS_INGATKAN_PRIBADI } from "./teks";
 
 export const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
@@ -23,6 +24,13 @@ export function dmy(d: DateStr): string {
 export function tanggalPanjang(d: DateStr, withYear = true): string {
   const { y, m, day } = parts(d);
   return `${day} ${BULAN[m - 1]}${withYear ? ` ${y}` : ""}`;
+}
+
+export const HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+
+/** "Jumat, 20 November 2026" */
+export function hariTanggal(d: DateStr): string {
+  return `${HARI[isoWeekday(d)]}, ${tanggalPanjang(d)}`;
 }
 
 /** "November 2026" for a "YYYY-MM" month. */
@@ -72,34 +80,17 @@ export interface JumatAnnouncement {
   tugas: string[];
 }
 
-export function jumatAnnouncement(a: JumatAnnouncement): string {
-  return [
-    "Assalamualaikum wr wb",
-    "",
-    "MENGINGATKAN…",
-    "Jadwal khotbah dan muadzin",
-    "",
-    `Jumat, ${dmy(a.friday)}:`,
-    `Jam ${a.jamKhotbah}`,
-    "",
-    `Khotbah : ${a.khotib || "-"}`,
-    `Tema : ${temaLine(a.tema, a.jilidHalaman)}`,
-    `Muadzin : ${a.muadzin || "-"}`,
-    "",
-    "Amal sholih muadzin untuk datang 30 menit sebelum khotbah dimulai dan langsung adzan pertama.",
-    "🤝🤝",
-    "",
-    `Untuk giliran piket jumatan, mulai jam ${a.jamPiket}:`,
-    "",
-    ...numbered(a.team),
-    "",
-    "TUGAS-TUGAS PIKET :",
-    ...numbered(a.tugas),
-    "",
-    "Kerjakan karena Alloh, semoga Alloh paring sehat, lancar dan barokah.",
-    "",
-    "Alhamdulillahi jaza kumullohu khoiro 🤝",
-  ].join("\n");
+export function jumatAnnouncement(a: JumatAnnouncement, teks = TEKS_BAWAAN.jumat): string {
+  return fillTeks(teks || TEKS_BAWAAN.jumat, {
+    tanggal: dmy(a.friday),
+    jam_khotbah: a.jamKhotbah,
+    khotib: a.khotib || "-",
+    tema: temaLine(a.tema, a.jilidHalaman),
+    muadzin: a.muadzin || "-",
+    jam_piket: a.jamPiket,
+    petugas: numbered(a.team).join("\n"),
+    tugas: numbered(a.tugas).join("\n"),
+  });
 }
 
 export interface BersihAnnouncement {
@@ -112,34 +103,15 @@ export interface BersihAnnouncement {
   kafaroh: string;
 }
 
-export function bersihAnnouncement(a: BersihAnnouncement): string {
-  return [
-    "Assalamualaikum wr wb",
-    "",
-    "MENGINGATKAN.",
-    "",
-    "Giliran PIKET BERSIH2 MASJID",
-    `Weekend, Tgl ${weekendDmy(a.saturday, a.sunday)}:`,
-    "",
-    ...numbered(a.members),
-    "",
-    `LEADER: ${a.leader || "-"}`,
-    "",
-    "TUGAS - TUGAS:",
-    "",
-    a.tugas,
-    "",
-    a.catatanDalamMasjid,
-    "",
-    "NOTE :",
-    "1. AMSOL THE LEADER MENGECEK JOB ANGGOTA2-nya.",
-    `2. BAGI YANG TIDAK MELAKSANAKAN SUPAYA MEMBAYAR KAFAROH ${a.kafaroh}.`,
-    "3. Semua job 1-5 HARUS ADA YANG MENGERJAKAN, walaupun ada yang bayar kafaroh.",
-    "",
-    "✅ Amal Soleh dikerjakan sakpol kemampuan, semoga Allah paring sehat, kuat, barokah ✅",
-    "",
-    "Alhamdulillah jaza kumullohu khoiro.",
-  ].join("\n");
+export function bersihAnnouncement(a: BersihAnnouncement, teks = TEKS_BAWAAN.bersih): string {
+  return fillTeks(teks || TEKS_BAWAAN.bersih, {
+    tanggal: weekendDmy(a.saturday, a.sunday),
+    petugas: numbered(a.members).join("\n"),
+    leader: a.leader || "-",
+    tugas: a.tugas,
+    catatan: a.catatanDalamMasjid,
+    kafaroh: a.kafaroh,
+  });
 }
 
 export interface KhotbahMonthDay {
@@ -150,19 +122,31 @@ export interface KhotbahMonthDay {
   muadzin: string;
 }
 
-export function khotbahMonthAnnouncement(month: string, days: KhotbahMonthDay[]): string {
+export function khotbahMonthAnnouncement(month: string, days: KhotbahMonthDay[], teks = TEKS_BAWAAN.khotbah): string {
   const blocks = days.map((d) =>
     [`*${tanggalPanjang(d.tanggal, false)}*`, `Khotbah : ${d.khotib || "-"}`, `Tema : ${temaLine(d.tema, d.jilidHalaman)}`, `Muadzin : ${d.muadzin || "-"}`].join("\n"),
   );
-  return [
-    "Assalamualaikum wr wb",
-    "",
-    `Berikut adalah jadwal Khotbah dan Muadzin bulan ${bulanTahun(month)}`,
-    "",
-    blocks.join("\n\n"),
-    "",
-    "Amal sholih dikerjakan karena Alloh, semoga Alloh paring aman, selamat, lancar dan barokah.  Alhamdulillahi jazakumullohu khoiro",
-  ].join("\n");
+  return fillTeks(teks || TEKS_BAWAAN.khotbah, { bulan: bulanTahun(month), jadwal: blocks.join("\n\n") });
+}
+
+/** The announcement of a pengingat made in chat. */
+export interface LainAnnouncement {
+  nama: string;
+  tanggal: DateStr;
+  petugas: string[];
+  grup: string;
+  keterangan: string;
+  /** Teams take turns. */
+  bergilir: boolean;
+}
+
+export function lainAnnouncement(a: LainAnnouncement, teks = ""): string {
+  return fillTeks(teks || TEKS_LAIN, { nama: a.nama, tanggal: hariTanggal(a.tanggal), petugas: numbered(a.petugas).join("\n"), grup: a.grup, keterangan: a.keterangan });
+}
+
+/** Its private message to one person. */
+export function lainPribadi(panggilan: string, a: LainAnnouncement, teks = ""): string {
+  return fillTeks(teks || (a.bergilir ? TEKS_LAIN_PRIBADI : TEKS_INGATKAN_PRIBADI), { panggilan, nama: a.nama, tanggal: hariTanggal(a.tanggal), petugas: a.petugas.join(", "), grup: a.grup, keterangan: a.keterangan });
 }
 
 // ---------------------------------------------------------------------------

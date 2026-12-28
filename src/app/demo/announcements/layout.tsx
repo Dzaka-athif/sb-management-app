@@ -8,7 +8,7 @@ const NAV = [
 
 export default function Layout({ children }: LayoutProps<"/demo/announcements">) {
   return (
-    <SideNav title="Piket" label="Menu piket" items={NAV}>
+    <SideNav title="Pengingat" label="Menu pengingat" items={NAV}>
       {children}
     </SideNav>
   );

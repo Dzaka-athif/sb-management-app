@@ -39,7 +39,7 @@ function serialDate(c: SheetCell): DateStr | null {
 const MONTHS = [["jan"], ["feb"], ["mar"], ["apr"], ["may", "mei"], ["jun"], ["jul"], ["aug", "agu", "ags"], ["sep"], ["oct", "okt"], ["nov"], ["dec", "des"]];
 
 /** "Sept" → 9; 0 when the tab isn't named after a month. */
-function tabMonth(name: string): number {
+export function tabMonth(name: string): number {
   const n = name.trim().toLowerCase().slice(0, 3);
   return MONTHS.findIndex((m) => m.includes(n)) + 1;
 }

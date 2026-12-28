@@ -1,12 +1,14 @@
 import "server-only";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { type DateStr, monthKey } from "../dates";
+import { addDays, type DateStr, monthKey } from "../dates";
 import { bulanTahun, tanggalPanjang, temaLine } from "../piket/messages";
 import { khotbahMonthText } from "../piket/plan";
-import { nextPiket, nextPiketTeam } from "../piket/next";
+import { nextActivePiket, nextPiketTeam } from "../piket/next";
+import { upcoming } from "../piket/pengingat";
 import { displayName } from "../piket/people";
 import { khotbahMonthStatus } from "../piket/rotation";
+import type { AgreedChanges } from "../piket/apply";
 import { readPiket } from "../piket/store";
 import type { PiketData } from "../piket/types";
 import { type CalendarEvent, calendarText, daysInMonth, WARNA_NAMES } from "./calendar";
@@ -16,9 +18,15 @@ import { addNote, deleteNote, readArchive, readCalendar, saveCalendar } from "./
 import type { AsistenGroup, AsistenNote, GroupInfo, HistoryMessage } from "./schema";
 import { infoFor, infoText, isStandIn, namesOf } from "./group-info";
 import { searchArchive } from "./address";
-import { type Contact, type Draft, type DraftItem, listJoin, matchByName, matchByNames } from "./private-logic";
+import { type Contact, type Draft, type DraftItem, listJoin, matchByNames, matchContacts } from "./private-logic";
 import { MAX_HARI, parsePengajar, pengajarText, spreadsheetId } from "./pengajar";
 import { readPengajarSheet } from "./pengajar-sheet";
+import { pengingatTools } from "./pengingat-tools";
+import type { AgreedAbsen } from "./absensi";
+import { absensiTools } from "./absensi-tools";
+import type { AgreedSheet } from "./sheet-edit";
+import type { AsistenSheet } from "./sheet-list";
+import { sheetTools } from "./sheet-tools";
 import { sydneyDate } from "../dates";
 import { formatInTimeZone } from "./time";
 
@@ -27,7 +35,7 @@ import { formatInTimeZone } from "./time";
  * keeps a note, and the reply goes to that group. In a private chat (§17.6)
  * the group tools take the group's name, it can read other groups, and
  * kirim_pesan prepares messages for groups or people, sent only after the
- * user answers "ya".
+ * user answers "ya". Changes to Pengingat work the same way (./pengingat-tools.ts).
  */
 
 export interface ToolContext {
@@ -46,8 +54,8 @@ export interface ToolContext {
   files: OutFile[];
   /** Pictures in the remembered chat; "[gambar N]" is pictures[N - 1]. */
   pictures: HistoryMessage[];
-  /** Links of the teachers' schedule sheets (spec §17.9). */
-  jadwalPengajar?: string[];
+  /** The listed Google Sheets the asker may see (spec §17.12), the teachers' schedule (§17.9) included. */
+  sheets?: AsistenSheet[];
   /** Set in a private chat. */
   private?: PrivateToolContext;
   /** Set in a group that may read the others (spec §17.8): reading only, nothing is sent or saved elsewhere. */
@@ -71,10 +79,28 @@ export interface GroupReadContext {
 export interface PrivateToolContext extends GroupReadContext {
   /** Pengurus read every group and may send; others read their own groups and can't send. */
   pengurus: boolean;
-  /** People messages can go to. */
+  /** The admin the Pengingat drafts go to (ADMIN_PHONES): the only one who may change Pengingat. */
+  admin: boolean;
+  /** The number the asker writes from. */
+  nomor: string;
+  /** People messages can go to; for the admin also the jamaah from the attendance sheet. */
   contacts: Contact[];
+  /** The attendance sheet (spec §17.11); "" when it isn't listed. Only the admin gets its tools. */
+  absensiId?: string;
+  /** Whether it may be corrected, or only read. */
+  absensiUbah?: boolean;
+  /** Whether the jamaah in it could be read. */
+  jamaahTerbaca?: boolean;
   /** Set by kirim_pesan: sent once the user answers "ya". */
   draft: Draft | null;
+  /** Changes to Pengingat prepared in this answer: saved once the user answers "ya". */
+  perubahan: AgreedChanges | null;
+  /** Attendance corrections prepared in this answer: the same. */
+  absensi: AgreedAbsen | null;
+  /** Changes to other listed sheets prepared in this answer: the same. */
+  sheet: AgreedSheet | null;
+  /** Changes to Pengingat of the previous answer, still waiting. */
+  pendingChanges: AgreedChanges | null;
 }
 
 export interface OutFile {
@@ -213,14 +239,18 @@ export function buildTools(ctx: ToolContext) {
 
   const piketBerikutnya = betaZodTool({
     name: "piket_berikutnya",
-    description: "Piket berikutnya (Jumatan atau bersih masjid): tanggal dan siapa yang bertugas, menurut data piket.",
+    description: "Piket dan pengingat berikutnya: Jumatan atau bersih masjid, dan pengingat lain dalam dua minggu ke depan, dengan tanggal dan siapa yang bertugas.",
     inputSchema: z.object({}),
     run: async () => {
       mark("piket_berikutnya");
       const d = await data();
-      const next = nextPiket(ctx.today);
-      const team = nextPiketTeam(d, next);
-      return `${next.label} (${tanggalPanjang(next.tanggal)}). Petugas: ${team ?? "belum diketahui"}.`;
+      const next = nextActivePiket(d, ctx.today);
+      const first = next ? `${next.label} (${tanggalPanjang(next.tanggal)}). Petugas: ${nextPiketTeam(d, next) ?? "belum diketahui"}.` : "Piket Jumatan dan bersih masjid sedang tidak berjalan.";
+      // In a group, only what is announced to a group anyway.
+      const others = d.pengingat
+        .filter((p) => p.aktif === "ya" && (priv?.pengurus || p.langkah.includes("grup")))
+        .flatMap((p) => upcoming(d, p, ctx.today, 1).filter((r) => r.tanggal <= addDays(ctx.today, 14)).map((r) => `${p.nama}, ${tanggalPanjang(r.tanggal)}. Petugas: ${r.anggota.map((n) => displayName(d.people, n)).join(", ") || "-"}.`));
+      return [first, ...others].join("\n");
     },
   });
 
@@ -239,7 +269,7 @@ export function buildTools(ctx: ToolContext) {
     },
   });
 
-  const pengajarIds = (ctx.jadwalPengajar ?? []).map(spreadsheetId).filter(Boolean);
+  const pengajarIds = (ctx.sheets ?? []).filter((s) => s.jenis === "jadwal_pengajar").map((s) => spreadsheetId(s.link)).filter(Boolean);
   let pengajar: Promise<ReturnType<typeof parsePengajar>> | null = null;
   const readPengajar = () => (pengajar ??= Promise.all(pengajarIds.map(readPengajarSheet)).then((s) => parsePengajar(s.flatMap((x) => x.tabs))));
 
@@ -429,7 +459,7 @@ export function buildTools(ctx: ToolContext) {
   });
 
   const common = [jadwalKhotbah, pengumumanKhotbah, piketBerikutnya, berhalangan, simpanCatatan, hapusCatatan, cariRiwayat, lihatGambar, lihatKalender, buatKalender];
-  return [...common, ...(pengajarIds.length ? [jadwalPengajar] : []), ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv)] : [])];
+  return [...common, ...(pengajarIds.length ? [jadwalPengajar] : []), ...sheetTools(ctx.sheets ?? [], priv, mark), ...(reads ? readTools(reads) : []), ...(priv ? [sendTool(priv), ...(priv.admin ? pengingatTools(priv, { today: ctx.today, mark, findGroup }) : []), ...(priv.admin && priv.absensiId ? absensiTools(priv, priv.absensiId, { today: ctx.today, ubah: !!priv.absensiUbah, mark }) : [])] : [])];
 
   // ---------- Other groups: in a private chat (spec §17.6), or a group that may read them all (§17.8) ----------
 
@@ -500,13 +530,13 @@ export function buildTools(ctx: ToolContext) {
     return betaZodTool({
       name: "kirim_pesan",
       description: [
-        "Siapkan pesan untuk dikirim dari nomor asisten ke satu atau beberapa grup, atau ke seseorang (penyewa, pengurus, pengguna asisten) lewat chat pribadi.",
+        "Siapkan pesan untuk dikirim dari nomor asisten ke satu atau beberapa grup, atau ke seseorang (penyewa, pengurus, pengguna asisten, jamaah) lewat chat pribadi.",
         "Pesan BELUM terkirim: sistem menampilkan teksnya dan tujuannya, lalu baru mengirim setelah penanya membalas \"ya\".",
         "Memanggil lagi mengganti draf sebelumnya; pakai ini juga untuk merevisi draf.",
         "Pakai hanya bila penanya jelas meminta mengirim / meneruskan / mengumumkan ke grup atau orang lain.",
       ].join(" "),
       inputSchema: z.object({
-        tujuan: z.array(z.string().min(1).max(100)).min(1).max(10).describe("Nama grup atau nama orang, satu per tujuan."),
+        tujuan: z.array(z.string().min(1).max(100)).min(1).max(10).describe('Nama grup atau nama orang, satu per tujuan. Bila namanya cocok dengan beberapa orang, tulis "Nama (peran)" atau nomornya.'),
         teks: z.string().min(1).max(4000).describe("Teks yang dikirim, persis seperti yang akan dibaca penerima."),
         kalender: z
           .object({ grup: GRUP.describe("Grup pemilik kalender."), bulan: MONTH })
@@ -529,7 +559,7 @@ export function buildTools(ctx: ToolContext) {
         for (const t of tujuan) {
           const groups = p.groups.find((g) => g.id === t) ? [p.groups.find((g) => g.id === t)!] : matchByNames(t, p.groups, (g) => namesOf(g, p.infos));
           const notJoined = matchByNames(t, p.standIns, (g) => namesOf(g, p.infos));
-          const people = matchByName(t, p.contacts, (c) => c.nama);
+          const people = matchContacts(t, p.contacts);
           if (groups.length === 1 && !people.length) {
             items.push({ to: groups[0].id, label: `Grup ${groupName(groups[0])}`, teks, ...(attach ? { kalender: attach } : {}) });
           } else if (people.length === 1 && !groups.length) {
@@ -539,7 +569,7 @@ export function buildTools(ctx: ToolContext) {
           } else if (!groups.length && !people.length) {
             problems.push(`"${t}" tidak ditemukan sebagai grup atau kontak.`);
           } else {
-            const options = [...groups.map((g) => `grup ${groupName(g)}`), ...people.map((c) => `${c.nama} (${c.peran})`)];
+            const options = [...groups.map((g) => `grup ${groupName(g)}`), ...people.map((c) => `${c.nama} (${c.peran})${p.admin && !c.no.includes("@") ? ` +${c.no}` : ""}`)];
             problems.push(`"${t}" cocok dengan beberapa tujuan: ${options.slice(0, 8).join("; ")}.`);
           }
         }

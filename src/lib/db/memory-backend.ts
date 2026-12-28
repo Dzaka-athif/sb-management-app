@@ -84,6 +84,10 @@ export class MemoryBackend implements Backend {
     this.save(data);
   }
 
+  async updateManyCells(rows: { tab: string; row: number; cells: { col: number; value: string | number }[] }[]): Promise<void> {
+    for (const r of rows) await this.updateCells(r.tab, r.row, r.cells);
+  }
+
   async clearRow(tab: string, rowIndex: number): Promise<void> {
     const data = this.load();
     const rows = data.tabs[tab];

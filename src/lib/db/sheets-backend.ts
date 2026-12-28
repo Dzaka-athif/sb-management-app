@@ -80,15 +80,13 @@ export class SheetsBackend implements Backend {
   }
 
   async updateCells(tab: string, rowIndex: number, cells: { col: number; value: string | number }[]): Promise<void> {
-    if (!cells.length) return;
-    const sheetRow = rowIndex + 2;
-    await this.api.spreadsheets.values.batchUpdate({
-      spreadsheetId: this.spreadsheetId,
-      requestBody: {
-        valueInputOption: "RAW",
-        data: cells.map((c) => ({ range: `${q(tab)}!${columnLetter(c.col)}${sheetRow}`, values: [[c.value]] })),
-      },
-    });
+    await this.updateManyCells([{ tab, row: rowIndex, cells }]);
+  }
+
+  async updateManyCells(rows: { tab: string; row: number; cells: { col: number; value: string | number }[] }[]): Promise<void> {
+    const data = rows.flatMap((r) => r.cells.map((c) => ({ range: `${q(r.tab)}!${columnLetter(c.col)}${r.row + 2}`, values: [[c.value]] })));
+    if (!data.length) return;
+    await this.api.spreadsheets.values.batchUpdate({ spreadsheetId: this.spreadsheetId, requestBody: { valueInputOption: "RAW", data } });
   }
 
   async clearRow(tab: string, rowIndex: number): Promise<void> {

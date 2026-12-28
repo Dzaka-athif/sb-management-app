@@ -2,6 +2,7 @@ import { addDays, isoWeekday, maxDate, type DateStr } from "@/lib/dates";
 import { formatDateShort } from "@/lib/format";
 import { displayName } from "./people";
 import { bersihGroupFor, bersihMembers, planJumatFor } from "./rotation";
+import { kindStep } from "./steps";
 import type { PiketData } from "./types";
 
 /** The next piket of either kind, for the landing page. */
@@ -34,6 +35,23 @@ export function nextPiket(today: DateStr): NextPiket {
     tanggal: friday,
     label: `Piket Jumatan, ${friday === today ? "hari ini" : formatDateShort(friday)}`,
   };
+}
+
+/** The same, without the kinds that are switched off and the weeks an admin cancelled. Null when neither runs. */
+export function nextActivePiket(data: PiketData, today: DateStr): NextPiket | null {
+  const runs = (n: NextPiket) => {
+    const recs = data.records.filter((r) => r.jenis === n.jenis && r.tanggal === n.tanggal);
+    if (recs.length) return recs.some((r) => r.status !== "batal");
+    return kindStep(data, n.jenis, "otomatis");
+  };
+  // Each step goes to the day after the piket just passed over: Friday, that weekend, the next Friday, …
+  let day = today;
+  for (let i = 0; i < 12; i++) {
+    const n = nextPiket(day);
+    if (runs(n)) return i === 0 ? n : { ...n, label: `Piket ${n.jenis === "jumat" ? "Jumatan" : "bersih masjid"}, ${formatDateShort(n.tanggal)}` };
+    day = addDays(n.tanggal, n.jenis === "jumat" ? 1 : 2);
+  }
+  return null;
 }
 
 /**

@@ -10,7 +10,7 @@ import { todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { answersToday, readAsisten } from "@/lib/asisten/store";
 import { getPiketCached } from "@/lib/piket/cached";
-import { nextPiket, nextPiketTeam } from "@/lib/piket/next";
+import { nextActivePiket, nextPiket, nextPiketTeam } from "@/lib/piket/next";
 import { buildOverview } from "@/lib/view";
 
 export const metadata = { title: { absolute: "Sabilillah Sydney" } };
@@ -34,7 +34,7 @@ export default function HomePage() {
         </Suspense>
       </div>
       <p className="mt-4 text-pretty text-ink-2">
-        Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, piket masjid, atau asisten WhatsApp.
+        Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, pengingat, atau asisten WhatsApp.
       </p>
 
       <p className="mt-1.5 text-pretty text-ink-2">
@@ -56,8 +56,8 @@ export default function HomePage() {
         />
         <Door
           href="/announcements"
-          title="Piket & Pengumuman"
-          description="Jadwal khotbah, piket Jumatan dan piket bersih masjid."
+          title="Pengingat"
+          description="Piket Jumatan dan bersih masjid, jadwal khotbah, dan pengingat lain."
           status={
             <Suspense fallback={<StatusBlank tall />}>
               <PiketStatus />
@@ -181,12 +181,11 @@ async function RentStatus() {
  */
 async function PiketStatus() {
   await connection();
-  const next = nextPiket(todaySydney());
-  const team = (await isAdmin())
-    ? await getPiketCached()
-        .then((data) => nextPiketTeam(data, next))
-        .catch(() => null)
-    : null;
+  const today = todaySydney();
+  const data = await getPiketCached().catch(() => null);
+  const next = data ? nextActivePiket(data, today) : nextPiket(today);
+  if (!next) return <span className="mt-4 block text-[0.95rem] text-muted md:mt-0">Piket sedang dihentikan.</span>;
+  const team = data && (await isAdmin()) ? nextPiketTeam(data, next) : null;
   return (
     <span className="mt-4 flex items-center gap-4 md:mt-0">
       <DateTile date={next.tanggal} />

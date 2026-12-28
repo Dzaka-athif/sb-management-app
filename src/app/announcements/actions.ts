@@ -3,7 +3,8 @@
 import { requireAdmin } from "@/lib/auth";
 import { isDateStr, nowIso, todaySydney } from "@/lib/dates";
 import { invalidatePiketFromAction } from "@/lib/piket/cached";
-import { approveRecord, createBersihDraft, createJumatDraft, createKhotbahDraft, setUnavailable } from "@/lib/piket/jobs";
+import { approveRecord, createBersihDraft, createJumatDraft, createKhotbahDraft, createLainDraft, setUnavailable } from "@/lib/piket/jobs";
+import { occurrences } from "@/lib/piket/pengingat";
 import { readPiket, setupPiketSheet, updateAttendance, updateRecord } from "@/lib/piket/store";
 
 export interface ActionState {
@@ -31,7 +32,7 @@ async function run(fn: () => Promise<ActionState>): Promise<ActionState> {
 export async function approveAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const r = await approveRecord(field(fd, "id"));
-    return r.ok ? done(r.postedToGroup ? r.message : `${r.message}\n\nJangan lupa teruskan pengumumannya ke grup.`) : fail(r.message);
+    return r.ok ? done(!r.forward ? r.message : `${r.message}\n\nJangan lupa teruskan pengumumannya ke grup.`) : fail(r.message);
   });
 }
 
@@ -50,7 +51,9 @@ export async function createDraftAction(_prev: ActionState, fd: FormData): Promi
     const date = field(fd, "tanggal");
     if (!isDateStr(date)) return fail("Tanggal tidak valid.");
     const data = await readPiket();
-    const d = kind === "jumat" ? await createJumatDraft(data, date) : kind === "bersih" ? await createBersihDraft(data, date) : null;
+    const p = kind === "lain" ? data.pengingat.find((x) => x.id === field(fd, "pengingat") && x.aktif === "ya") : undefined;
+    if (kind === "lain" && (!p || !occurrences(p, data.jadwalPengingat, date, date).length)) return fail("Pengingat ini tidak jatuh pada tanggal itu.");
+    const d = p ? await createLainDraft(data, p, date) : kind === "jumat" ? await createJumatDraft(data, date) : kind === "bersih" ? await createBersihDraft(data, date) : null;
     if (!d) return fail("Tanggal ini sebelum tanggal mulai di tab Pengaturan.");
     if (d.created) await updateRecord(d.rec.id, { diberitahu_pada: nowIso() });
     return done(d.created ? "Draf dibuat. Cek di bawah, lalu kirim." : "Draf sudah ada.");

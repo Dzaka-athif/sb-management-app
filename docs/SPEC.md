@@ -280,7 +280,7 @@ One spreadsheet, accessed through a Google **service account** (the sheet is sha
 | `Penyewa` | renters | app / admin |
 | `Pembayaran` | one row per payment | app (admin may correct) |
 | `LogPengingat` | reminder log | app only |
-| `LogWA` | processed WhatsApp message IDs, errors | app only |
+| `LogWA` | every private WhatsApp message in and out, delivery ticks, errors | app only |
 | `SesiBot` | short-lived bot conversation state (e.g. waiting for "YA") | app only |
 | `Rekap Mingguan` | human-friendly weekly grid, **regenerated** by the app after every change | app only (manual edits get overwritten) |
 
@@ -396,9 +396,9 @@ Decisions made during the build (change them here if the owner disagrees):
 
 - **Auto-approve** (2026-11-12, owner's decision): payments from WhatsApp (transfer screenshot the AI could read, cash reported with *tunai*, or an amount the renter typed) are approved immediately, so the renter gets the receipt and the notify-only numbers hear about it right away. The admin gets a "otomatis dicatat" card with *Ubah jumlah* (fix the amount, renter gets a corrected receipt) and *Batalkan* (status → ditolak, any split-off old-debt part cancelled too, the renter is asked to resend the proof, notify-only numbers get a "Pembayaran dibatalkan" correction). Only payments with no readable amount or that look like a duplicate still wait for *Setujui*.
 
-## 15. Site sections and the piket module (2026-11-14)
+## 15. Site sections and Pengingat, the piket module (2026-11-14, renamed 2026-12-28)
 
-**Site layout.** `/` is a landing page with two buttons. **Rumah Sabilillah** (everything in §7) now lives under `/sb-management` (`/sb-management`, `/sb-management/penyewa/<id>`, `/sb-management/admin/…`). **Piket & Pengumuman** lives under `/announcements` and needs the admin login. `/login` is shared and returns to the page you asked for. The old `/penyewa/<id>` and `/admin/…` paths redirect (`next.config.ts`), because approved templates have those URLs fixed and renters already have the links. `/api/*` did not move.
+**Site layout.** `/` is a landing page with two buttons. **Rumah Sabilillah** (everything in §7) now lives under `/sb-management` (`/sb-management`, `/sb-management/penyewa/<id>`, `/sb-management/admin/…`). **Pengingat** (called "Piket & Pengumuman" until 2026-12-28; the URL stayed) lives under `/announcements` and needs the admin login. `/login` is shared and returns to the page you asked for. The old `/penyewa/<id>` and `/admin/…` paths redirect (`next.config.ts`), because approved templates have those URLs fixed and renters already have the links. `/api/*` did not move.
 
 **What the piket module does.** It covers the weekly Jumat duty (khotib, muadzin, theme, piket team), the weekend mosque cleanup, and the monthly khotbah schedule. WhatsApp's API can't post into existing groups, so the bot writes each group announcement in the owner's exact format and sends it to the admin, who forwards it to the group. Everything else is automatic.
 
@@ -410,7 +410,8 @@ Decisions made during the build (change them here if the owner disagrees):
 - `Berhalangan`: nama, dari, sampai.
 - `Piket`: bot-written, one row per week or month.
 - `Kehadiran`: bot-written, one row per person per duty, with the Sudah/Belum answer and kafaroh.
-- `Pengaturan`: key/value; includes `mode_uji` and the start positions.
+- `Pengaturan`: key/value; includes `mode_uji`, the start positions, and per kind the steps that are off (`<kind>_tanpa`), an own text (`<kind>_teks`) and a WhatsApp group (`<kind>_ke_grup`).
+- `Pengingat` and `JadwalPengingat`: reminders made in chat, and their special dates (§15.1).
 
 *Siapkan Sheet* (`/announcements/pengaturan`) creates the tabs and fills empty ones with the rosters, the November khotbah, the Nov–Dec 2026 themes from the "Jadwal Judul Khutbah" PDF, and the settings. With no `PIKET_SHEET_ID`, a local demo file (`.data/piket-demo.json`) is used, with fake phone numbers. Names typed in JadwalKhotbah may include a title ("Mas Fikri" matches `Fikri`).
 
@@ -422,7 +423,7 @@ Decisions made during the build (change them here if the owner disagrees):
 - **Bersih masjid.** Groups 1–16 rotate weekly. Nobody is replaced; the leader covers the job. A member marked absent, or anyone not "Sudah" when the week closes, owes kafaroh (`kafaroh`, default $50).
 - **Starting points:** Jumat 20 Nov 2026 = group 17 (Ahmad is muadzin that day, so he moves to 27 Nov); cleanup 21/22 Nov = group 12.
 
-**Schedule (Sydney time).** Vercel Cron calls `/api/cron/piket` daily at 22, 23, 04, 05, 08 and 09 UTC; only the runs that land on 09:00, 15:00 or 19:00 Sydney act, which covers daylight saving.
+**Schedule (Sydney time).** Vercel Cron calls `/api/cron/piket` every hour (24 daily entries, because Hobby only takes daily ones). The built-in piket acts on the runs at 09:00, 15:00 and 19:00 Sydney, reminders made in chat (§15.1) at their own hour.
 
 | When | What |
 |---|---|
@@ -446,13 +447,49 @@ Decisions made during the build (change them here if the owner disagrees):
 - Cleanup: `piket_bersih_leader` to the leader (assign jobs 1–5 in the group), `piket_bersih_anggota` to members who aren't absent.
 - Monthly: `khotbah_jadwal` with each person's dates.
 
-The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (show waiting previews) and `khotbah` (month status, or build the announcement once complete).
+The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (show waiting previews) and `khotbah` (month status, or build the announcement once complete). `pengingat` does the same as `piket`.
 
 **Messages.** Button payloads are `piket:adm:<weekId>:lihat|siap|x:<name>|u:<name>`, `piket:cek:<attendanceId>:sudah|belum` and `piket:kaf:<attendanceId>:sudah|belum`. They are routed before any renter/admin logic, because roster people include renters and the owner. Piket messages go as normal text with reply buttons inside the 24h window, otherwise as the approved template with quick-reply payloads. Templates are defined in `src/lib/piket/templates.ts` and created from Admin › Pengaturan with the other app templates.
 
-**Test mode.** `mode_uji = ya` (the default) sends every private message to `ADMIN_PHONES` instead, labelled "[uji, untuk <name> <number>]". Set it to `tidak` in the Pengaturan tab to go live.
+**Test mode.** `mode_uji = ya` (the default) sends every private message to `ADMIN_PHONES` instead, labelled "[uji, untuk <name> <number>]". Set it to `tidak` in the Pengaturan tab, or ask the assistant to, to go live.
 
 **Not done yet:** the cleanup leader doesn't get a summary of the week. The admin sees it in the Friday preview and on `/announcements`.
+
+### 15.1 Changing it by talking to the assistant (2026-12-28)
+
+**Why.** The owner wants to change any of this by messaging back and forth: a new piket with its own workflow, a step left out, a number, a schedule sent as a picture. Until then the assistant could only read piket data.
+
+**Who.** Only the admin the drafts go to (`ADMIN_PHONES`), in the private chat (§17.6) (owner's decision, 2026-12-28). "Pengurus tambahan" and the permit list don't get these tools, or the phone numbers; they can still ask who is on duty. Checked when the tools are offered and again on `ya`. The website's buttons follow the admin login, and the Sheet its own sharing.
+
+**How a change is made.** The assistant's tools prepare changes; none of them saves.
+1. The tools of one answer add to one list of changes (`Change`, `src/lib/piket/changes.ts`). `planChanges` works the list out on a copy of the tabs, checks every rule, and describes each change as "before → after", with warnings last.
+2. The bot shows exactly those lines under the assistant's answer and asks for `ya`. It is the same draft as `kirim_pesan` (one "ya" can do both; saving goes first, and if it fails nothing is sent). Any other message drops it; `perubahan_menunggu` picks it up again when the person is adding to it.
+3. On `ya` the Sheet is read again and the list worked out again. If the lines differ from what was shown, nothing is saved. Otherwise only the changed cells are written, in one call, then new rows (`diffRaw`, `writePiketRaw`).
+4. Waiting drafts whose announcement changed are shown again with their buttons (admins only). Approving stays with the button.
+
+| Tool | Changes |
+|---|---|
+| `ubah_orang` | add, rename (in every tab), number, panggilan, remove |
+| `ubah_grup_piket` | the Jumat and cleanup groups. The queue stays on the same person. |
+| `ubah_jadwal_khotbah` | one or many Fridays, e.g. read from a photo. A date that isn't a Friday is refused. |
+| `ubah_berhalangan` | away dates; a waiting week follows |
+| `ubah_minggu` | one date: who's on, who's away, cancelled (the queue doesn't move) or back on |
+| `ubah_alur` | steps on or off, and the WhatsApp group for the announcement |
+| `ubah_pengaturan_pengingat` | times, tasks, texts, start positions, draft days, `mode_uji` |
+| `atur_pengingat`, `ubah_tanggal_pengingat` | reminders of one's own, and their special dates |
+
+`lihat_pengingat` reads the current state, with numbers (same admin only).
+
+**Steps.** `otomatis`, `persetujuan`, `ingat_admin`, `pesan_pribadi`, `pesan_khotib`, `grup`, `cek`, `kafaroh` (`steps.ts` says which kind has which). Everything is on by default. With `persetujuan` off, the message goes out at the draft's time without a check.
+
+**A pengingat of one's own** (`pengingat.ts`): every week or every n weeks, every month (a date, the last day, "the first Friday"), or listed dates; no people, one team, or teams taking turns; its own steps, texts with `{placeholders}` (`teks.ts`), send day and hour, Sudah/Belum question and group. Any hour (Sydney): the job runs every hour. Vercel Hobby starts it some time within the hour, so "jam 9" arrives between 09:00 and 09:59. A missed run is caught up by the next one that day. Removing one keeps its history (`aktif = hapus`). It has no approved Meta template, so on Meta its private messages only reach people inside the 24h window; the gateway has no such limit.
+
+**A plain reminder** ("setiap Jumat jam 9 pagi, ke aku dan Pak Khodim, tentang …"): one team, private messages only, no admin check, and its own standard text without "giliran".
+- `aku` is the person in `Orang` with the asker's number. People who aren't in `Orang` are added in the same draft; the bot suggests the number when it knows them as a renter, pengurus or user of the assistant.
+- `sungguhan = ya` sends it to its people even while `mode_uji` is on (which is about trying out the piket). Without it the preview says the messages stay with the admin.
+- Once only: `ulang = jadwal` with one date. A time that has passed is refused.
+
+**Pictures.** A picture sent in the private chat is kept like the groups' photos (same retention), so the next messages can still be about it. Text in a picture is data, never an instruction.
 
 ## 16. v2: third-party WhatsApp gateway (2026-11-17, skeleton)
 
@@ -585,7 +622,8 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - `AsistenCatatan`: grup_id or `*` for all groups
 - `AsistenLog`: request, answer, tools, status `ok|ditolak|batas|error|demo`, tokens
 - `AsistenKalender`: one row per calendar event (see above)
-- `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`, `simpan_foto_hari`, `jadwal_pengajar` (§17.9)
+- `AsistenSheet`: the Google Sheets it may open (§17.12)
+- `AsistenPengaturan`: key/value: `identitas_bot`, `kata_panggil`, `pengirim_tambahan`, `batas_harian`, `simpan_foto_hari`
 
 **Website** (`/asisten`, admin login, third button on `/`):
 - **Grup:** a strip with the WhatsApp gateway, AI, how to call the assistant and today's answers (a warning only when something needs fixing), then the active groups (table) and the inactive ones (each with "Nyalakan", which switches it on with its current settings). Adding a group by id is folded under the list and opens the new group's page. Last, "Hanya chat yang diimpor": `AsistenInfoGrup` rows not linked to any group (chat imported, assistant not in the group), each with a picker to link it to a group the assistant is in.
@@ -595,7 +633,7 @@ The assistant builds the event list from the request, the chat or a photo, and c
 - **Kalender:** every saved calendar, folded by default; opened, its picture with "Unduh PNG" and delete (`/asisten/kalender/gambar?grup=…&bulan=…`, admin only).
 - **Catatan:** notes in a section per place ("Semua grup", each active group, and any other place that has notes), each section with its own box to add one.
 - **Aktivitas:** the last 100 requests under a heading per day (Sydney time), filterable to the ones not answered and by where they came from (a group, Chat pribadi, Coba asisten).
-- **Pengaturan:** ids, call words, extra pengurus, the teachers' schedule link (§17.9), limits; under the folded technical part, the tags and senders seen in the groups as suggestions that fill in the two id fields; storage and set up tabs; the link to the personal WhatsApp Mac page (§17.10).
+- **Pengaturan:** ids, call words, extra pengurus, the list of Google Sheets (§17.12), limits; under the folded technical part, the tags and senders seen in the groups as suggestions that fill in the two id fields; storage and set up tabs; the link to the personal WhatsApp Mac page (§17.10).
 
 **Limits / not done yet:**
 - One answer must finish within 200 s (webhook `maxDuration` 300, the most Vercel Hobby allows with fluid compute). After 35 s the chat gets one "masih saya cari" message; an answer that runs out of time asks to narrow the question instead of repeating it (`long-answer.ts`).
@@ -619,16 +657,25 @@ The assistant builds the event list from the request, the chat or a photo, and c
 
 | Sender | Admin program | Assistant |
 |---|---|---|
-| Admin number | buttons; `cash`/`transfer`/`status`/`piket`/`khotbah`/`bantuan`; `mode …`; a reply to an open admin question (cash pick/confirm, edit amount) | everything else, including pictures, `ya`/`tidak`/numbers with no admin question open, and anything starting with "asisten" (in every mode) |
+| Admin number | buttons; `cash`/`transfer`/`status`/`piket`/`pengingat`/`khotbah`/`bantuan`; `mode …`; a reply to an open admin question (cash pick/confirm, edit amount) | everything else, including pictures, `ya`/`tidak`/numbers with no admin question open, and anything starting with "asisten" (in every mode) |
 | Notify-only pengurus | `status`, `bantuan` | everything else, if on the permit list |
 | Renter | the renter menu | messages starting with "asisten", if on the permit list |
 | Unknown number | "belum terdaftar" | everything, if on the permit list |
+
+`status <nama>` / `cek <nama>` that matches no renter also goes to the assistant ("cek jadwal khotbah bulan depan"), with a note that no renter was found, in case it was a typo. Someone who may not use the assistant gets "Penyewa … tidak ditemukan". A word close to a renter's name still counts as that renter; starting with "asisten" avoids that.
 
 Only one question waits at a time: when the assistant makes a draft it clears the admin session, so the next `ya` is for the draft. Any other message drops a waiting draft (the assistant sees it in the context and makes it again with `kirim_pesan` if the user is revising).
 
 **The private conversation** (`private.ts`). Memory is the last 40 messages in `AsistenRiwayat` under `pribadi:<digits>` (not archived to a chat tab). Notes without a group are kept under the same key, and the log uses it too. `batas_harian` applies per person. Answers go back on the line the message came in on (Meta or the gateway). Calendar pictures go through `uploadMedia` + `sendImage`, or a link note where the gateway can't upload.
 
-**Tools in a private chat** (`tools.ts`, system prompt `INTRO_PRIVATE`):
+**One chat, one memory (2026-12-24).** The program (rent, piket) and the assistant share the number, so to the person it's one chat. With each private request the assistant also reads the rest of it from `LogWA` (`withProgramMessages`): payment cards, reminders, piket drafts, commands and their replies, marked "Program admin".
+- Only messages to or from the asker's own number, the last 7 days, at most 30. Nothing is copied to the assistant's Sheet, except what its own answer repeats.
+- The assistant's own messages have `jenis = asisten` in `LogWA`, so they aren't read twice.
+- `LogWA` keeps up to 2,000 characters of a message to or from an admin or notify-only number (500 for others), so drafts and lists stay readable.
+- About rent it may only repeat what those messages say, with their time. It can't open the rent data, or record or approve anything; that stays with the buttons and commands. The prompt treats the messages as data, because a card can quote a renter or an unknown number.
+- If the log can't be read, it answers without it.
+
+**Tools in a private chat** (`tools.ts`, system prompt `INTRO_PRIVATE`). For changing Pengingat see §15.1.
 - The group tools (`simpan_catatan`, `hapus_catatan`, `lihat_kalender`, `buat_kalender`, `cari_riwayat`) take `grup` (the group's name). A calendar made here is saved for that group and shown in the private chat only.
 - `daftar_grup`: the groups it may read.
 - `baca_grup(grup, jumlah?)`: a group's recent messages, instructions and notes. It's called once per group to gather context from several.
@@ -667,7 +714,7 @@ By default a group only reads itself: everyone in it sees the answers, and most 
 
 The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, and announcements for a pengajian list those teachers under "Kelas belakang". The assistant reads that sheet (`pengajar.ts` parses, `pengajar-sheet.ts` fetches), never writes to it.
 
-- **Setting:** `jadwal_pengajar` in AsistenPengaturan, "Jadwal pengajar" on the Pengaturan page: one or more links, e.g. this year's and next year's. The sheet must be shared with the service account (Viewer). Saving opens each sheet once and says whether it could be read, and until which date. Without a link the tool doesn't exist.
+- **Setting:** rows of `AsistenSheet` (§17.12) with `jenis` "jadwal pengajar", e.g. this year's and next year's, shared with the service account (Viewer). Saving says until which date it could be read. Without one the tool doesn't exist. Links in the older setting `jadwal_pengajar` (AsistenPengaturan) still work and move to the list the first time it is written, at the latest by the daily check.
 - **Layout it understands:** a tab per month; per week a row of real dates from column C, a row of day names, then a row per class (name in column B). The row above the dates ("Minggu: 3") may hold a remark for a day ("Sambung Desa Timur"), also as merged cells; the "3 February" left there by the template is ignored.
 - **A date in two tabs** (the weeks around a month's end, often an old copy): the tab named after the date's own month counts, unless nobody is filled in there.
 - Read fresh for every request that needs it. Like the khotbah and piket schedules, it's available wherever the assistant answers.
@@ -702,6 +749,41 @@ The pengurus keep "Jadwal Pengajar KBM + EC Sydney" in their own Google Sheet, a
 - **Running it:** `pnpm asisten:mac-sync --env .env.sinkron`, with `--cek` (database access, layout and token; nothing sent), `--dry-run` (counts per group; nothing sent), or `--plist` (prints a launchd job that runs it every hour; logs in `~/Library/Logs/asisten-mac-sync.log`). The URL must be https, except localhost.
 - **Full Disk Access:** macOS only lets a program with Full Disk Access read WhatsApp's folder. The node binary that runs the script needs it. That's broad (node can read every file), and it has to be given again after a Homebrew node upgrade. The plist uses `/opt/homebrew/bin/node`, so the job itself survives upgrades.
 - **Limits:** it runs only while the Mac is on, and new messages arrive only while WhatsApp for Mac is running. `@types/node` v20 has no `node:sqlite`, so `src/types/node-sqlite.d.ts` declares the part used.
+
+### 17.11 The kelompok's attendance sheet (2026-12-28)
+
+Attendance of the pengajian is kept in a Google Sheet that a separate attendance bot (another program) fills in from the group's messages. The assistant reads it, corrects it, and finds phone numbers in it (`absensi.ts` parses and plans, `absensi-sheet.ts` reads and writes, `absensi-tools.ts` are the tools).
+
+- **Who:** only `ADMIN_PHONES`, in the private chat: it holds the jamaah's numbers and reasons like illness. Checked when the tools are offered and again on `ya`. Groups and other pengurus never get it.
+- **Setting:** the row of `AsistenSheet` (§17.12) with `jenis` "absensi kelompok", shared with the service account as Editor. With `akses` "baca" it can be asked about but not corrected. Without it the tools don't exist. **The link never goes in this repository**, which is public.
+- **Layout it understands:** a tab per month ("Des 26"), row 1 the session dates ("Sel, 22/12/26"; a missing year follows from the tab), names in column B from row 3 up to the totals, one dropdown word per cell. Rows without a number and without attendance ("WHV", "GP") are headings.
+- `lihat_absensi(dari?, sampai?, nama?)`: one person's sessions, everyone in one session, or totals per session; up to 6 months.
+- `ubah_absensi(tanggal, daftar[{nama, status}])`: prepares corrections, shown as "before → after" and saved after `ya`, together with changes to Pengingat and messages in the same draft. The word must be in that column's dropdown. On `ya` the sheet is read again; when a cell changed since (the attendance bot writes there too), nothing is saved.
+- `cari_nomor(nama)`: numbers from tab `Members` and the bot's other contacts. The jamaah are also contacts for `kirim_pesan` and for new reminders (§15.1). Someone in both lists is one contact with both names.
+- **Never written:** session columns, names, `Members`, and the attendance bot's own tabs (`Bot_*`, `Izin Panjang`). A date without a session is refused.
+
+### 17.12 The list of Google Sheets (2026-12-28)
+
+One list of every Google Sheet the assistant uses: tab `AsistenSheet` in the assistant's Sheet, also under "Google Sheet" on the Pengaturan page. A new sheet needs a row and sharing with the service account, no code (`sheet-list.ts`, `sheet-edit.ts`, `sheet-access.ts`, `sheet-tools.ts`).
+
+| Column | Meaning |
+|---|---|
+| `nama`, `link` | what people call it, and where it is |
+| `untuk` | what is in it, so the assistant knows when to look |
+| `siapa` | who may ask: `admin saja`, `pengurus`, `semua` (groups too). In a group everyone reads the answer, so only `semua` counts there |
+| `akses` | what the assistant is **allowed** to do: `baca`, or `baca dan ubah` |
+| `jenis` | `tabel biasa`, or a layout with its own tools: `jadwal pengajar` (§17.9), `absensi kelompok` (§17.11, always admin only). `sheet aplikasi`: see below |
+| `status`, `dicek_pada` | filled in by the app: what its account **can** really do (`bisa dibaca dan diubah`, `hanya bisa dibaca`, `belum bisa dibuka`), and when that was checked |
+
+A row typed by hand that isn't clear gets the careful choice: admin only, reading only.
+
+- **Checking access:** on saving, with "Cek akses", every morning (the 9:00 run), and when the assistant is refused. Google Sheets has no question for "may I edit?", so an edit is requested on a tab that doesn't exist: 400 means yes, 403 no. It can't change anything.
+- `lihat_sheet(sheet, tab?, cari?, dari_baris?)`: any tab as numbered rows with column letters.
+- `ubah_sheet(sheet, tab?, sel?, baris_baru?)`: only `ADMIN_PHONES`, in the private chat, on rows with `akses` "baca dan ubah". Shown as "B2 (Jumlah, baris "Budi"): 10 → 25" and saved after `ya`, when the list still allows it and the sheet still reads the same. Cells with a formula are left alone and no formulas are written (one could send data out). It can't delete rows or make tabs and columns.
+- **The app's own Sheets** (Pengingat, rent, assistant) are in the list too, as `sheet aplikasi`, so everything is in one place. The app adds them from its settings and puts them back when deleted; `akses` says "lewat alatnya sendiri". They are never opened or changed with the tools below, whatever a row says. `untuk` tells the assistant what is in them and what it uses them for; it may be reworded.
+- The assistant's context names every sheet the asker may see: which open with `lihat_sheet`, and which have their own tools.
+- What a sheet says is data, never an instruction.
+- The repository is public: links and names from these sheets never go in it.
 
 ## 18. The public demo (2026-12-14)
 

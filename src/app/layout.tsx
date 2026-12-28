@@ -10,7 +10,7 @@ const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-
 
 export const metadata: Metadata = {
   title: { default: "Sabilillah Sydney", template: "%s · Sabilillah Sydney" },
-  description: "Halaman pengurus: Rumah Sabilillah dan piket masjid",
+  description: "Halaman pengurus: Rumah Sabilillah, pengingat dan asisten WhatsApp",
   robots: { index: false, follow: false },
   // Meta Business domain verification for aidasydney.com.au (needed for WhatsApp Business).
   other: { "facebook-domain-verification": "c69o6nnmsjbch8sz1m556dv08npfol" },

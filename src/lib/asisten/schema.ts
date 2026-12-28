@@ -16,6 +16,8 @@ export const ASISTEN_TABS = {
   info: "AsistenInfoGrup",
   /** Khusus Dzaka (§17.10): devices allowed to call the WhatsApp Mac sync API. */
   perangkat: "AsistenPerangkat",
+  /** Google Sheets the assistant may open (spec §17.12), see `sheet-list.ts`. */
+  sheet: "AsistenSheet",
 } as const;
 
 export type AsistenTab = (typeof ASISTEN_TABS)[keyof typeof ASISTEN_TABS];
@@ -34,6 +36,7 @@ export const ASISTEN_COLUMNS = {
   [ASISTEN_TABS.info]: ["nama", "nama_lain", "ringkasan", "anggota", "pengumuman", "id_grup", "tab_chat", "chat_sampai"],
   /** One row per device token (only its SHA-256 hash), see `sync-token.ts`. */
   [ASISTEN_TABS.perangkat]: ["id", "nama", "hash", "dibuat_pada", "terakhir_dipakai", "dicabut_pada"],
+  [ASISTEN_TABS.sheet]: ["nama", "link", "untuk", "siapa", "akses", "jenis", "status", "dicek_pada"],
 } as const satisfies Record<AsistenTab, readonly string[]>;
 
 /** Who may give the assistant requests in a group. */
@@ -153,7 +156,7 @@ export interface AsistenSettings {
   batasHarian: number;
   /** Photos from groups are kept this many days in Blob storage (the text stays in the chat tab). */
   simpanFotoHari: number;
-  /** Links of the teachers' schedule sheets (spec §17.9), e.g. this year's and next year's. */
+  /** Teachers' schedules set before AsistenSheet existed; moved there the first time the list is written. */
   jadwalPengajar: string[];
 }
 

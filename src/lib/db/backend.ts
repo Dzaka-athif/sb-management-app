@@ -24,6 +24,8 @@ export interface Backend {
   clearRows(tab: string, rowIndexes: number[]): Promise<void>;
   /** Write only the given cells of one row (0-based row among data rows, 0-based column). */
   updateCells(tab: string, rowIndex: number, cells: { col: number; value: string | number }[]): Promise<void>;
+  /** The same for many rows, in any tabs, in one write. */
+  updateManyCells(rows: { tab: string; row: number; cells: { col: number; value: string | number }[] }[]): Promise<void>;
   /** Replace the whole Rekap tab with a formatted grid. */
   writeGrid(tab: string, grid: RekapCell[][], frozenRows: number, frozenCols: number): Promise<void>;
   /** Create missing tabs and header rows. Returns a list of what was done. */

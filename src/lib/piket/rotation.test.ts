@@ -39,6 +39,7 @@ function record(over: Partial<PiketRecord>): PiketRecord {
     diingatkan_pada: "",
     dikirim_pada: "",
     catatan: "",
+    pengingat: "",
     ...over,
   };
 }

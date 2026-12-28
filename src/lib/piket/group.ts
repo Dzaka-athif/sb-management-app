@@ -4,13 +4,14 @@ import { activeGateway, anyGatewayConfigured, liveGateway } from "../gateway";
 
 /**
  * v2 (spec §16): post an approved announcement straight into the WhatsApp
- * group, which Meta's API can't do. Runs only when PIKET_GROUP_ID is set and a
+ * group, which Meta's API can't do. Runs only when the piket has a group of its
+ * own (`groupId`, set in chat with the assistant) or PIKET_GROUP_ID is set, and a
  * gateway is available (the one forced for this request, else the provider picked on the WhatsApp page).
  * In test mode it goes to the admin numbers instead of the group.
  * Returns a line for the approval summary ("" when switched off) and whether it reached the group.
  */
-export async function postAnnouncementToGroup(text: string, testMode: boolean): Promise<{ line: string; posted: boolean }> {
-  const groupId = env.piketGroupId;
+export async function postAnnouncementToGroup(text: string, testMode: boolean, ownGroup = ""): Promise<{ line: string; posted: boolean }> {
+  const groupId = ownGroup || env.piketGroupId;
   const gw = activeGateway() ?? (await liveGateway());
   if (!groupId || !gw) return { line: "", posted: false };
 
@@ -24,6 +25,6 @@ export async function postAnnouncementToGroup(text: string, testMode: boolean): 
 }
 
 /** True when approved announcements go into the group by themselves (no manual forward). */
-export function groupPostingEnabled(): boolean {
-  return !!env.piketGroupId && (!!activeGateway() || anyGatewayConfigured());
+export function groupPostingEnabled(ownGroup = ""): boolean {
+  return !!(ownGroup || env.piketGroupId) && (!!activeGateway() || anyGatewayConfigured());
 }

@@ -104,10 +104,10 @@ async function logOut(to: string, jenis: string, isi: string, r: SendResult) {
   }
 }
 
-/** Free-form text (works inside the 24-hour customer service window). */
-export async function sendText(to: string, body: string): Promise<SendResult> {
+/** Free-form text (works inside the 24-hour customer service window). `jenis` is its kind in the WA log. */
+export async function sendText(to: string, body: string, jenis = "text"): Promise<SendResult> {
   const r = await post({ to, type: "text", text: { body, preview_url: false } });
-  await logOut(to, "text", body, r);
+  await logOut(to, jenis, body, r);
   return r;
 }
 
@@ -382,9 +382,9 @@ export async function uploadMedia(bytes: Uint8Array, mime: string, forRecipients
   return data.id;
 }
 
-export async function sendImage(to: string, mediaId: string, caption?: string): Promise<SendResult> {
+export async function sendImage(to: string, mediaId: string, caption?: string, jenis = "image"): Promise<SendResult> {
   const r = await post({ to, type: "image", image: { id: mediaId, ...(caption ? { caption: caption.slice(0, 1024) } : {}) } });
-  await logOut(to, "image", caption ?? "", r);
+  await logOut(to, jenis, caption ?? "", r);
   return r;
 }
 

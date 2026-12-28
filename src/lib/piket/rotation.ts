@@ -124,10 +124,10 @@ export function planJumatWeek(input: JumatWeekInput): JumatWeek {
   };
 }
 
-/** The queue state before `friday`: from the latest earlier week, else the configured start. */
+/** The queue state before `friday`: from the latest earlier week, else the configured start. A start set later than that week restarts the queue there. */
 export function jumatStateBefore(records: PiketRecord[], settings: PiketSettings, friday: DateStr): { cursor: Cursor; deferred: string[] } {
   const prev = records
-    .filter((r) => r.jenis === "jumat" && r.status !== "batal" && r.tanggal < friday)
+    .filter((r) => r.jenis === "jumat" && r.status !== "batal" && r.tanggal < friday && r.tanggal >= settings.jumatMulai.tanggal)
     .sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0];
   const cursor = prev ? parseCursor(prev.posisi_akhir) : null;
   if (prev && cursor) return { cursor, deferred: prev.ditunda_akhir };
@@ -169,10 +169,10 @@ export function nextBersihGroup(groups: BersihGroup[], after: number): BersihGro
   return groups.find((g) => g.grup > after) ?? groups[0];
 }
 
-/** The cleanup group for the weekend starting `saturday`. */
+/** The cleanup group for the weekend starting `saturday`: the one after the latest earlier weekend's, counting from the configured start. */
 export function bersihGroupFor(groups: BersihGroup[], records: PiketRecord[], settings: PiketSettings, saturday: DateStr): BersihGroup | null {
   const prev = records
-    .filter((r) => r.jenis === "bersih" && r.status !== "batal" && r.tanggal < saturday)
+    .filter((r) => r.jenis === "bersih" && r.status !== "batal" && r.tanggal < saturday && r.tanggal >= settings.bersihMulai.tanggal)
     .sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0];
   const prevGrup = prev ? Number(prev.grup) : NaN;
   if (prev && Number.isInteger(prevGrup)) return nextBersihGroup(groups, prevGrup);

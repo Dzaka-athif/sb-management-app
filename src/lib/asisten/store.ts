@@ -35,6 +35,7 @@ import {
   rowToObject,
   SETTING_KEYS,
 } from "./schema";
+import { type AsistenSheet, parseSheet, sheetRow, withOldLinks, withOwnSheets } from "./sheet-list";
 import { infoFor, isStandIn, standInChatTab, withLiveSince } from "./group-info";
 import { MAC_KEYS, type MacStatus, newMacMessages, parseMacGroups, parseMacStatus } from "./mac-sync";
 import { deviceRow, hashToken, newToken, parseDevice, type SyncDevice } from "./sync-token";
@@ -86,6 +87,8 @@ export interface AsistenData {
   users: AsistenUser[];
   /** What each group is for, also groups the assistant isn't in (spec §17.7). */
   infos: GroupInfo[];
+  /** Google Sheets the assistant may open (spec §17.12). */
+  sheets: AsistenSheet[];
 }
 
 // The device tokens (§17.10) are read only when a token is checked.
@@ -101,6 +104,7 @@ export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<As
     const id = String(o.grup_id ?? "").trim();
     if (id) history.set(id, { grup_id: id, messages: parseHistory(o.pesan_json), diperbarui_pada: String(o.diperbarui_pada ?? "") });
   }
+  const settings = parseSettings(raw[ASISTEN_TABS.pengaturan] ?? []);
   return {
     groups: (raw[ASISTEN_TABS.grup] ?? []).map(parseGroup).filter((g): g is AsistenGroup => !!g),
     history,
@@ -109,10 +113,11 @@ export async function readAsisten(opts: { withLogs?: boolean } = {}): Promise<As
       .map(parseLog)
       .filter((l): l is AsistenLogEntry => !!l)
       .reverse(),
-    settings: parseSettings(raw[ASISTEN_TABS.pengaturan] ?? []),
+    settings,
     calendars: parseCalendars(raw[ASISTEN_TABS.kalender] ?? [], todaySydney()),
     users: (raw[ASISTEN_TABS.pengguna] ?? []).map(parseUser).filter((u): u is AsistenUser => !!u),
     infos: (raw[ASISTEN_TABS.info] ?? []).map(parseGroupInfo).filter((i): i is GroupInfo => !!i),
+    sheets: withOwnSheets(withOldLinks((raw[ASISTEN_TABS.sheet] ?? []).map(parseSheet).filter((s): s is AsistenSheet => !!s), settings.jadwalPengajar), ownSheets()),
   };
 }
 
@@ -473,9 +478,60 @@ export async function deleteUser(id: string): Promise<boolean> {
   return true;
 }
 
+// ---------- Google Sheets the assistant may open (spec §17.12) ----------
+
+/** The app's own data, with what the assistant does with it. The first of two with the same sheet wins. */
+const ownSheets = () => [
+  { id: env.piketSheetId, nama: "Pengingat", untuk: "Piket Jumat dan bersih-bersih, jadwal khotbah, pengumuman, pengingat, siapa yang berhalangan, serta nama dan nomor petugas. Dilihat dan diubah lewat alat pengingat." },
+  { id: env.sheetId, nama: "Sewa (SB Management)", untuk: "Penyewa, pembayaran, dan catatan pesan WhatsApp. Asisten hanya memakai nama dan nomor penyewa aktif untuk mengirim pesan; pembayaran tidak bisa dilihat asisten, adanya di menu SB Management." },
+  { id: env.asistenSheetId, nama: "Asisten", untuk: "Data asisten sendiri: percakapan grup, catatan, kalender, aktivitas dan pengaturan. Dibuka lewat alat riwayat, catatan dan kalender." },
+];
+
+/** The list as it is in the tab, after adding what belongs there: links from the old setting, and the app's own sheets. */
+async function sheetTab(): Promise<{ b: Backend; names: string[] }> {
+  const { sheets, settings } = await readAsisten({ withLogs: false });
+  const b = await getBackend();
+  const read = async () => ((await b.readTabs([ASISTEN_TABS.sheet]))[ASISTEN_TABS.sheet] ?? []).map((r) => parseSheet(r)?.nama ?? "");
+  const names = await read();
+  const missing = sheets.filter((s) => !names.includes(s.nama));
+  if (!missing.length && !settings.jadwalPengajar.length) return { b, names };
+  if (missing.length) await b.appendRows(ASISTEN_TABS.sheet, missing.map(sheetRow));
+  if (settings.jadwalPengajar.length) await setSettingRow(SETTING_KEYS.jadwalPengajar, "", "Pindah ke tab AsistenSheet.");
+  return { b, names: await read() };
+}
+
+/** Add a sheet, or write over the one now called `current`. */
+export async function saveSheet(sheet: AsistenSheet, current = ""): Promise<boolean> {
+  const { b, names } = await sheetTab();
+  const idx = current ? names.indexOf(current) : -1;
+  if (current && idx < 0) return false;
+  if (idx >= 0) await b.updateRow(ASISTEN_TABS.sheet, idx, sheetRow(sheet));
+  else await b.appendRows(ASISTEN_TABS.sheet, [sheetRow(sheet)]);
+  return true;
+}
+
+export async function deleteSheet(nama: string): Promise<boolean> {
+  const { b, names } = await sheetTab();
+  const idx = names.indexOf(nama);
+  if (idx < 0) return false;
+  await b.clearRow(ASISTEN_TABS.sheet, idx);
+  return true;
+}
+
+/** Note what the app's account can do with these sheets; the rest of each row stays as it is in the tab. */
+export async function setSheetStatuses(found: Pick<AsistenSheet, "nama" | "status" | "dicek_pada">[]): Promise<void> {
+  const { b } = await sheetTab();
+  const rows = (await b.readTabs([ASISTEN_TABS.sheet]))[ASISTEN_TABS.sheet] ?? [];
+  for (const [i, r] of rows.entries()) {
+    const s = parseSheet(r);
+    const f = s && found.find((x) => x.nama === s.nama);
+    if (s && f && (f.status !== s.status || f.dicek_pada !== s.dicek_pada)) await b.updateRow(ASISTEN_TABS.sheet, i, sheetRow({ ...s, status: f.status, dicek_pada: f.dicek_pada }));
+  }
+}
+
 // ---------- Settings ----------
 
-export async function saveSettings(s: AsistenSettings): Promise<void> {
+export async function saveSettings(s: Omit<AsistenSettings, "jadwalPengajar">): Promise<void> {
   const b = await getBackend();
   const rows = (await b.readTabs([ASISTEN_TABS.pengaturan]))[ASISTEN_TABS.pengaturan] ?? [];
   const values: [string, string, string][] = [
@@ -484,7 +540,6 @@ export async function saveSettings(s: AsistenSettings): Promise<void> {
     [SETTING_KEYS.pengirimTambahan, s.pengirimTambahan.join(", "), "Nomor/LID selain ADMIN_PHONES yang boleh memberi perintah di grup \"admin\"."],
     [SETTING_KEYS.batasHarian, String(s.batasHarian), "Jawaban paling banyak per grup per hari."],
     [SETTING_KEYS.simpanFotoHari, String(s.simpanFotoHari), "Foto grup disimpan sekian hari di Vercel Blob; teksnya tetap di tab Chat."],
-    [SETTING_KEYS.jadwalPengajar, s.jadwalPengajar.join(", "), "Link Google Sheet jadwal pengajar (dibaca saja)."],
   ];
   for (const [key, value, note] of values) {
     const idx = rows.findIndex((r) => String(r[0] ?? "").trim().toLowerCase() === key);

@@ -9,6 +9,7 @@ import { canonicalName, displayName, sameName } from "../piket/people";
 import { bersihDraft, findRecord, jumatDraft, khotbahDraft, type PiketDraft, recipientsOf, recordLabel, unavailableChange } from "../piket/plan";
 import { fridaysOf, nextMonth, planJumatFor } from "../piket/rotation";
 import { bersihDeadline } from "../piket/schedule";
+import { DEFAULT_SETTINGS } from "../piket/schema";
 import { fillPiketTemplate } from "../piket/templates";
 import type { Attendance, KhotbahDay, PiketData, PiketRecord } from "../piket/types";
 
@@ -106,6 +107,8 @@ export function demoPiket(today: DateStr): PiketData {
     away: [],
     records: [],
     attendance: [],
+    pengingat: [],
+    jadwalPengingat: [],
     settings: {
       modeUji: false,
       jamPiketJumat: "12.30 PM",
@@ -122,6 +125,11 @@ export function demoPiket(today: DateStr): PiketData {
       kafaroh: "$50",
       jumatMulai: { tanggal: addDays(friday, -28), grup: 2, urutan: 1 },
       bersihMulai: { tanggal: addDays(saturday, -28), grup: 1 },
+      tanpa: DEFAULT_SETTINGS.tanpa,
+      teks: DEFAULT_SETTINGS.teks,
+      keGrup: DEFAULT_SETTINGS.keGrup,
+      jumatHmin: DEFAULT_SETTINGS.jumatHmin,
+      bersihHmin: DEFAULT_SETTINGS.bersihHmin,
     },
     warnings: [],
   };

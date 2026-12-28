@@ -7,7 +7,7 @@ import { getPiketCached } from "@/lib/piket/cached";
 import { approveAction, createDraftAction, createKhotbahAction, markAction, setAttendanceAction } from "./actions";
 import { PiketWeek } from "./PiketWeek";
 
-export const metadata = { title: { absolute: "Piket & Pengumuman" } };
+export const metadata = { title: { absolute: "Pengingat" } };
 
 export default function AnnouncementsPage() {
   return (

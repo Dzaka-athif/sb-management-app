@@ -1,7 +1,7 @@
 import "server-only";
 import { todaySydney, nowIso } from "../dates";
-import { env } from "../env";
-import { samePhone } from "../phone";
+import { env, isAdminPhone } from "../env";
+import { normalizePhone, samePhone } from "../phone";
 import type {
   BotSession,
   HistoryWeek,
@@ -160,7 +160,9 @@ export async function readWaLogs(): Promise<WaLog[]> {
   return parseWaLogs((await b.readTabs([TABS.logWa]))[TABS.logWa], todaySydney());
 }
 export async function addWaLog(log: Omit<WaLog, "id" | "dibuat_pada" | "status_wa" | "status_wa_pada" | "wa_diterima" | "wa_dibaca">) {
-  const isi = log.isi.length > 500 ? `${log.isi.slice(0, 497)}...` : log.isi;
+  // Admins' messages are kept longer: the assistant reads them back as context (spec §17.6), e.g. a piket draft.
+  const max = isAdminPhone(log.no_wa) || env.paymentNotifyPhones.includes(normalizePhone(log.no_wa)) ? 2000 : 500;
+  const isi = log.isi.length > max ? `${log.isi.slice(0, max - 3)}...` : log.isi;
   await insert(TABS.logWa, { ...log, isi, id: newId("W"), dibuat_pada: nowIso() });
 }
 /**

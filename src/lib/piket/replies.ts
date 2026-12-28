@@ -40,7 +40,7 @@ export async function handlePiketButton(from: string, payload: string): Promise<
     }
     if (action === "siap") {
       const r = await approveRecord(id);
-      await sendText(from, r.ok && !r.postedToGroup ? `${r.message}\n\nJangan lupa teruskan pengumuman di atas ke grup.` : r.message);
+      await sendText(from, r.ok && r.forward ? `${r.message}\n\nJangan lupa teruskan pengumuman di atas ke grup.` : r.message);
       return;
     }
     if (action === "x" || action === "u") {
@@ -56,17 +56,17 @@ export async function handlePiketButton(from: string, payload: string): Promise<
   }
 }
 
-/** Admin text commands for piket: "khotbah" and "piket". Returns false if the text isn't one. */
+/** Admin text commands: "khotbah" and "piket" (or "pengingat"). Returns false if the text isn't one. */
 export async function handlePiketCommand(from: string, text: string): Promise<boolean> {
   const t = text.trim().toLowerCase();
-  if (t !== "khotbah" && t !== "khutbah" && t !== "piket") return false;
+  if (t !== "khotbah" && t !== "khutbah" && t !== "piket" && t !== "pengingat") return false;
   const data = await readPiket();
   const today = todaySydney();
 
-  if (t === "piket") {
+  if (t === "piket" || t === "pengingat") {
     const pending = data.records.filter((r) => r.status === "menunggu").sort((a, b) => a.tanggal.localeCompare(b.tanggal));
     if (!pending.length) {
-      await sendText(from, "Tidak ada pengumuman piket yang menunggu dicek.\n\nKetik *khotbah* untuk status jadwal khotbah.");
+      await sendText(from, "Tidak ada pengumuman yang menunggu dicek.\n\nKetik *khotbah* untuk status jadwal khotbah. Untuk mengubah piket, orang atau jadwal, tulis saja perubahannya di sini.");
       return true;
     }
     for (const rec of pending) await sendPreview(from, data, rec);
@@ -75,7 +75,7 @@ export async function handlePiketCommand(from: string, text: string): Promise<bo
 
   const months = khotbahMonthsReady(data.khotbah, data.records, today);
   if (!months.length) {
-    await sendText(from, `${khotbahStatusText(data, today)}\n\nIsi khotib dan muadzin di tab JadwalKhotbah; pengumuman dibuat begitu satu bulan lengkap.`);
+    await sendText(from, `${khotbahStatusText(data, today)}\n\nTulis khotib dan muadzinnya di sini (atau kirim foto jadwalnya), atau isi tab JadwalKhotbah; pengumuman dibuat begitu satu bulan lengkap.`);
     return true;
   }
   for (const m of months) {
