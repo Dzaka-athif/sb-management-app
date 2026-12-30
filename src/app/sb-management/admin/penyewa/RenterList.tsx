@@ -3,45 +3,50 @@
 import Link from "next/link";
 import { useState } from "react";
 import { inputCls } from "@/components/styles";
+import { useLang, useT } from "@/components/Lang";
 import { RoomCode } from "@/components/OverviewTable";
 import { Panel, StatusBadge, tableCls, tdCls, thCls, theadCls } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
-import { FREQUENCY_LABEL } from "@/lib/types";
+import { frequencyLabel } from "@/lib/types";
+import type { Translate } from "@/lib/i18n/shared";
 import type { PublicRenterRow } from "@/lib/view";
 
 /** Admin list rows: the public row plus the WhatsApp number. */
 export type AdminRenterRow = PublicRenterRow & { noWa: string };
 
 function Amount({ r }: { r: AdminRenterRow }) {
+  const t = useT();
   const old =
     r.oldDebt > 0 ? (
       <span className="block text-sm font-normal text-muted">
-        tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+        {t("tunggakan lama", "old arrears")} <span className="tabular">{formatMoney(r.oldDebt)}</span>
       </span>
     ) : null;
   if (r.overdue > 0)
     return (
       <span>
         <span className="numeral block text-[1.3rem] text-late">{formatMoney(r.overdue)}</span>
-        <span className="mt-0.5 block text-sm text-muted">{r.overdueWeeks} minggu</span>
+        <span className="mt-0.5 block text-sm text-muted">{t(`${r.overdueWeeks} minggu`, `${r.overdueWeeks} week${r.overdueWeeks === 1 ? "" : "s"}`)}</span>
         {old}
       </span>
     );
   if (r.credit > 0)
     return (
       <span className="text-ok">
-        kredit <span className="numeral text-[1.3rem]">{formatMoney(r.credit)}</span>
+        {t("kredit", "credit")} <span className="numeral text-[1.3rem]">{formatMoney(r.credit)}</span>
         {old}
       </span>
     );
   return old ? <span>–{old}</span> : <span className="text-muted">–</span>;
 }
 
-function phoneText(r: AdminRenterRow) {
-  return r.noWa ? `+${r.noWa}` : "tanpa nomor WA";
+function phoneText(r: AdminRenterRow, t: Translate) {
+  return r.noWa ? `+${r.noWa}` : t("tanpa nomor WA", "no WhatsApp number");
 }
 
 function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
+  const t = useT();
+  const lang = useLang();
   return (
     <Panel className="overflow-hidden">
       {/* Phones: stacked rows */}
@@ -55,7 +60,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
                   <div className="min-w-0">
                     <div className="font-semibold">{r.nama}</div>
                     <div className="text-sm text-muted">
-                      <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
+                      <span className="tabular">{formatMoney(r.tarif)}</span>{t("/mgg", "/wk")} · {frequencyLabel(r.frekuensi, lang)}
                     </div>
                   </div>
                 </div>
@@ -65,7 +70,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
                 <StatusBadge status={r.status} oldDebt={r.oldDebt > 0} />
-                <span>{phoneText(r)}</span>
+                <span>{phoneText(r, t)}</span>
               </div>
             </Link>
           </li>
@@ -83,10 +88,10 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
         </colgroup>
         <thead className={theadCls}>
           <tr>
-            <th className={thCls}>Kamar</th>
-            <th className={thCls}>Penyewa</th>
-            <th className={`${thCls} whitespace-nowrap`}>Lunas s/d</th>
-            <th className={`${thCls} text-right`}>Tunggakan</th>
+            <th className={thCls}>{t("Kamar", "Room")}</th>
+            <th className={thCls}>{t("Penyewa", "Renter")}</th>
+            <th className={`${thCls} whitespace-nowrap`}>{t("Lunas s/d", "Paid up to")}</th>
+            <th className={`${thCls} text-right`}>{t("Tunggakan", "Overdue")}</th>
             <th className={thCls}>Status</th>
           </tr>
         </thead>
@@ -101,11 +106,11 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
                   {r.nama}
                 </Link>
                 <div className="text-sm text-muted">
-                  <span className="tabular">{formatMoney(r.tarif)}</span>/mgg · {FREQUENCY_LABEL[r.frekuensi]}
+                  <span className="tabular">{formatMoney(r.tarif)}</span>{t("/mgg", "/wk")} · {frequencyLabel(r.frekuensi, lang)}
                 </div>
-                <div className="text-sm text-muted">{phoneText(r)}</div>
+                <div className="text-sm text-muted">{phoneText(r, t)}</div>
               </td>
-              <td className={`${tdCls} tabular whitespace-nowrap text-ink`}>{r.paidUntil ? formatDate(r.paidUntil) : "–"}</td>
+              <td className={`${tdCls} tabular whitespace-nowrap text-ink`}>{r.paidUntil ? formatDate(r.paidUntil, lang) : "–"}</td>
               <td className={`${tdCls} text-right`}>
                 <Amount r={r} />
               </td>
@@ -122,6 +127,7 @@ function RenterTable({ rows }: { rows: AdminRenterRow[] }) {
 
 /** The admin renter list with a name/number search; moved-out renters in their own section. */
 export function RenterList({ rows }: { rows: AdminRenterRow[] }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const digits = q.replace(/\D/g, "");
@@ -135,18 +141,20 @@ export function RenterList({ rows }: { rows: AdminRenterRow[] }) {
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Cari nama atau nomor WA…"
-        aria-label="Cari penyewa"
+        placeholder={t("Cari nama atau nomor WA…", "Search name or number…")}
+        aria-label={t("Cari penyewa", "Search renters")}
         className={`${inputCls} sm:max-w-sm`}
       />
       {active.length ? (
         <RenterTable rows={active} />
       ) : (
-        <Panel className="px-5 py-10 text-center text-muted">{q ? "Tidak ada penyewa yang cocok." : "Belum ada penyewa."}</Panel>
+        <Panel className="px-5 py-10 text-center text-muted">
+          {q ? t("Tidak ada penyewa yang cocok.", "No matching renters.") : t("Belum ada penyewa.", "No renters yet.")}
+        </Panel>
       )}
       {left.length ? (
         <section>
-          <h2 className="mb-3 display text-[1.45rem] text-ink-2">Sudah keluar ({left.length})</h2>
+          <h2 className="mb-3 display text-[1.45rem] text-ink-2">{t(`Sudah keluar (${left.length})`, `Moved out (${left.length})`)}</h2>
           <RenterTable rows={left} />
         </section>
       ) : null}

@@ -70,7 +70,7 @@ export function createDemoGateway(): Gateway {
       }
       return send(to, caption ?? "", `local:${name}`);
     },
-    status: async () => ({ connected: true, detail: "Mode demo: pesan tidak dikirim, hanya dicatat di outbox." }),
+    status: async () => ({ connected: true, detail: "Mode demo: pesan tidak dikirim, hanya dicatat di outbox.", detailEn: "Demo mode: messages aren't sent, only kept in the outbox." }),
     listGroups: async () => [{ id: "120363000000000000@g.us", name: "Grup demo" }],
   };
 }

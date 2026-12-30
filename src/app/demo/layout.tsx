@@ -7,7 +7,7 @@ import { DemoProvider } from "./_parts/DemoProvider";
 
 export const metadata: Metadata = {
   title: { default: "Demo", template: "%s · Demo Sabilillah Sydney" },
-  description: "A demo of the Sabilillah Sydney site with made-up data: rent for two shared houses, a mosque duty roster and a WhatsApp group assistant.",
+  description: "A demo of the Sabilillah Sydney site with made-up data: rent for two shared houses, a masjid duty roster and a WhatsApp group assistant.",
 };
 
 /**

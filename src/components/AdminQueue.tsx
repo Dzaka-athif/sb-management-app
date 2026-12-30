@@ -5,8 +5,10 @@ import type { DateStr } from "@/lib/dates";
 import { formatDate, formatMoney, formatRange } from "@/lib/format";
 import { suggestedOldDebtPart } from "@/lib/old-debt-part";
 import type { Payment, Renter, Snapshot } from "@/lib/types";
-import { roomLabel } from "@/lib/view";
+import { roomLabel, sheetWarningEn } from "@/lib/view";
 import { ActionForm, Field, type FormActionFn } from "./ActionForm";
+import { ConfirmForm } from "./ConfirmForm";
+import { T } from "./Lang";
 import { DateTile } from "./RenterDetail";
 import { inputCls } from "./styles";
 import { buttonCls, Card } from "./ui";
@@ -51,18 +53,26 @@ export function AdminQueue({
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar) || b.dibuat_pada.localeCompare(a.dibuat_pada))
     .slice(0, 8);
   const renterName = new Map(snap.renters.map((r) => [r.id, r]));
+  const todo = late.length + (pending.length ? 1 : 0) + (failedSends ? 1 : 0);
 
   return (
     <div className="space-y-10">
       {snap.warnings.length ? (
         <Card className="border-wait/40">
-          <h2 className="mb-2 display text-[1.45rem] text-wait">Peringatan data Sheet ({snap.warnings.length})</h2>
-          <p className="mb-2 text-sm text-muted">Baris berikut dilewati atau perlu diperiksa. Perbaiki langsung di Google Sheet.</p>
+          <h2 className="mb-2 display text-[1.45rem] text-wait">
+            <T id={`Peringatan data Sheet (${snap.warnings.length})`} en={`Sheet data warnings (${snap.warnings.length})`} />
+          </h2>
+          <p className="mb-2 text-sm text-muted">
+            <T
+              id="Baris berikut dilewati atau perlu diperiksa. Perbaiki langsung di Google Sheet."
+              en="These rows were skipped or need checking. Fix them in the Google Sheet."
+            />
+          </p>
           <ul className="list-disc space-y-1 pl-5">
             {snap.warnings.map((w, i) => (
               <li key={i}>
                 <span className="font-semibold">{w.tab}</span>
-                {w.row ? ` baris ${w.row}` : ""}: {w.message}
+                {w.row ? <T id={` baris ${w.row}`} en={` row ${w.row}`} /> : null}: <T id={w.message} en={sheetWarningEn(w.message)} />
               </li>
             ))}
           </ul>
@@ -70,12 +80,17 @@ export function AdminQueue({
       ) : null}
 
       <section>
-        <SheetHead title="Perlu tindakan" aside={late.length || pending.length ? `${late.length + (pending.length ? 1 : 0) + (failedSends ? 1 : 0)} hal` : undefined} />
+        <SheetHead title={<T id="Perlu tindakan" en="Needs action" />} aside={late.length || pending.length ? <T id={`${todo} hal`} en={`${todo} item${todo === 1 ? "" : "s"}`} /> : undefined} />
         <ul className="divide-y divide-line">
           {pending.length ? (
-            <AttentionRow tone="wait" title="Bukti transfer menunggu verifikasi" figure={String(pending.length)} text="Periksa jumlahnya, lalu Setujui atau Tolak.">
+            <AttentionRow
+              tone="wait"
+              title={<T id="Bukti transfer menunggu verifikasi" en="Transfer proofs awaiting verification" />}
+              figure={String(pending.length)}
+              text={<T id="Periksa jumlahnya, lalu Setujui atau Tolak." en="Check the amount, then Approve or Reject." />}
+            >
               <a href="#antrian" className={buttonCls("secondary")}>
-                Lihat
+                <T id="Lihat" en="View" />
               </a>
             </AttentionRow>
           ) : null}
@@ -85,39 +100,66 @@ export function AdminQueue({
               tone="late"
               title={r.nama}
               figure={formatMoney(s.overdue)}
-              text={`Terlambat · ${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end)}` : ""}`}
+              text={
+                <T
+                  id={`Terlambat · ${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} minggu${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end)}` : ""}`}
+                  en={`Overdue · ${roomLabel(r, snap.rooms)} · ${s.overdueWeeks} week${s.overdueWeeks === 1 ? "" : "s"}${s.overdueRange ? ` · ${formatRange(s.overdueRange.start, s.overdueRange.end, false, "en")}` : ""}`}
+                />
+              }
             >
               {r.no_wa ? (
-                <ActionForm
+                <ConfirmForm
                   action={actions.remind}
-                  submitLabel="Kirim pengingat"
-                  pendingLabel="Mengirim…"
+                  submitLabel={<T id="Kirim pengingat" en="Send reminder" />}
+                  pendingLabel={<T id="Mengirim…" en="Sending…" />}
                   variant="secondary"
                   layout="button"
-                  confirmText={`Kirim pengingat WhatsApp ke ${r.nama} sekarang?`}
+                  confirm={{ id: `Kirim pengingat WhatsApp ke ${r.nama} sekarang?`, en: `Send ${r.nama} a WhatsApp reminder now?` }}
                 >
                   <input type="hidden" name="id" value={r.id} />
-                </ActionForm>
+                </ConfirmForm>
               ) : null}
               <Link href={renterHref(r.id)} className={buttonCls("secondary")}>
-                Buka
+                <T id="Buka" en="Open" />
               </Link>
             </AttentionRow>
           ))}
           {failedSends ? (
-            <AttentionRow tone="late" title={`${failedSends} pesan WhatsApp gagal terkirim (7 hari terakhir)`} text="Lihat siapa dan alasannya di Log.">
+            <AttentionRow
+              tone="late"
+              title={
+                <T
+                  id={`${failedSends} pesan WhatsApp gagal terkirim (7 hari terakhir)`}
+                  en={`${failedSends} WhatsApp message${failedSends === 1 ? "" : "s"} failed to send (last 7 days)`}
+                />
+              }
+              text={<T id="Lihat siapa dan alasannya di Log." en="See who and why in the Log." />}
+            >
               <Link href="/sb-management/admin/log?gagal=1" className={buttonCls("secondary")}>
-                Lihat
+                <T id="Lihat" en="View" />
               </Link>
             </AttentionRow>
           ) : null}
           {attention}
           {!pending.length && !late.length && !failedSends ? (
-            <li className="py-5 text-ink-2">Alhamdulillah, tidak ada yang perlu ditindaklanjuti.</li>
+            <li className="py-5 text-ink-2">
+              <T id="Alhamdulillah, tidak ada yang perlu ditindaklanjuti." en="Alhamdulillah, nothing needs doing." />
+            </li>
           ) : null}
           {oldDebt.size ? (
             <li className="py-3 text-[0.85rem] text-muted">
-              <span className="font-medium text-wait">Tunggakan lama</span> (dicicil terpisah):{" "}
+              <T
+                id={
+                  <>
+                    <span className="font-medium text-wait">Tunggakan lama</span> (dicicil terpisah):
+                  </>
+                }
+                en={
+                  <>
+                    <span className="font-medium text-wait">Old arrears</span> (paid off separately):
+                  </>
+                }
+              />{" "}
               {[...oldDebt].map(([id, v]) => `${renterName.get(id)?.nama.split(" ")[0] ?? id} ${formatMoney(v)}`).join(", ")}
             </li>
           ) : null}
@@ -126,7 +168,10 @@ export function AdminQueue({
 
       {pending.length === 0 ? null : (
         <section id="antrian" className="scroll-mt-6">
-          <SheetHead title="Menunggu verifikasi" aside={`${pending.length} bukti`} />
+          <SheetHead
+            title={<T id="Menunggu verifikasi" en="Awaiting verification" />}
+            aside={<T id={`${pending.length} bukti`} en={`${pending.length} proof${pending.length === 1 ? "" : "s"}`} />}
+          />
           <div className="mt-4 space-y-4">
           {pending.map((p) => {
           const renter = snap.renters.find((r) => r.id === p.penyewa_id);
@@ -137,37 +182,47 @@ export function AdminQueue({
               <div className="flex flex-col gap-4 md:flex-row">
                 {proof(p, renter)}
                 <div className="flex-1">
-                  <h3 className="display text-[1.6rem]">{renter?.nama ?? `(penyewa ${p.penyewa_id} tidak ditemukan)`}</h3>
+                  <h3 className="display text-[1.6rem]">{renter?.nama ?? <T id={`(penyewa ${p.penyewa_id} tidak ditemukan)`} en={`(renter ${p.penyewa_id} not found)`} />}</h3>
                   {renter ? <p className="text-muted">{roomLabel(renter, snap.rooms)}</p> : null}
                   <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-line py-3">
-                    <dt className="text-muted">Jumlah (dibaca AI)</dt>
+                    <dt className="text-muted"><T id="Jumlah (dibaca AI)" en="Amount (read by AI)" /></dt>
                     <dd className="numeral text-[1.6rem] text-wait">{formatMoney(p.ai_jumlah ?? p.jumlah)}</dd>
-                    <dt className="text-muted">Tanggal transfer</dt>
-                    <dd className="font-semibold">{formatDate(p.ai_tanggal ?? p.tanggal_bayar)}</dd>
-                    <dt className="text-muted">Keyakinan AI</dt>
+                    <dt className="text-muted"><T id="Tanggal transfer" en="Transfer date" /></dt>
+                    <dd className="font-semibold"><T id={formatDate(p.ai_tanggal ?? p.tanggal_bayar)} en={formatDate(p.ai_tanggal ?? p.tanggal_bayar, "en")} /></dd>
+                    <dt className="text-muted"><T id="Keyakinan AI" en="AI confidence" /></dt>
                     <dd className={`font-semibold ${lowConfidence ? "text-late" : ""}`}>
                       {p.ai_keyakinan === null ? "-" : `${Math.round(p.ai_keyakinan * 100)}%`}
                     </dd>
                     {status ? (
                       <>
-                        <dt className="text-muted">Tunggakan saat ini</dt>
+                        <dt className="text-muted"><T id="Tunggakan saat ini" en="Overdue now" /></dt>
                         <dd className="tabular font-semibold">{formatMoney(status.overdue)}</dd>
                       </>
                     ) : null}
                   </dl>
-                  {p.catatan ? <p className="mt-2 rounded-md bg-wait-soft px-3 py-2 text-wait">{p.catatan}</p> : null}
+                  {p.catatan ? <p lang="id" className="mt-2 rounded-md bg-wait-soft px-3 py-2 text-wait">{p.catatan}</p> : null}
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
-                    <ActionForm action={actions.approve} submitLabel="Setujui" className="flex-1">
+                    <ActionForm action={actions.approve} submitLabel={<T id="Setujui" en="Approve" />} className="flex-1">
                       <input type="hidden" name="id" value={p.id} />
-                      <Field label="Ubah jumlah (opsional)" hint={`Kosongkan untuk ${formatMoney(p.jumlah)}`}>
+                      <Field
+                        label={<T id="Ubah jumlah (opsional)" en="Change the amount (optional)" />}
+                        hint={<T id={`Kosongkan untuk ${formatMoney(p.jumlah)}`} en={`Leave blank for ${formatMoney(p.jumlah)}`} />}
+                      >
                         <input name="jumlah" inputMode="decimal" placeholder={String(p.jumlah)} className={inputCls} />
                       </Field>
                       {oldDebt.get(p.penyewa_id) ? (
                         <Field
-                          label="Bagian untuk tunggakan lama ($)"
-                          hint={`Sisa tunggakan lama ${formatMoney(oldDebt.get(p.penyewa_id)!)}. ${
-                            suggestedOldDebtPart(p) !== null ? "Diisi dari saran AI. " : ""
-                          }0 = semua untuk sewa.`}
+                          label={<T id="Bagian untuk tunggakan lama ($)" en="Part for old arrears ($)" />}
+                          hint={
+                            <T
+                              id={`Sisa tunggakan lama ${formatMoney(oldDebt.get(p.penyewa_id)!)}. ${
+                                suggestedOldDebtPart(p) !== null ? "Diisi dari saran AI. " : ""
+                              }0 = semua untuk sewa.`}
+                              en={`${formatMoney(oldDebt.get(p.penyewa_id)!)} of old arrears left. ${
+                                suggestedOldDebtPart(p) !== null ? "Filled in from the AI's suggestion. " : ""
+                              }0 = all for rent.`}
+                            />
+                          }
                         >
                           <input
                             name="utang"
@@ -178,15 +233,18 @@ export function AdminQueue({
                         </Field>
                       ) : null}
                     </ActionForm>
-                    <ActionForm
+                    <ConfirmForm
                       action={actions.reject}
-                      submitLabel="Tolak"
+                      submitLabel={<T id="Tolak" en="Reject" />}
                       variant="danger"
-                      confirmText="Tolak pembayaran ini? Penyewa akan diminta menghubungi pengurus."
+                      confirm={{
+                        id: "Tolak pembayaran ini? Penyewa akan diminta menghubungi pengurus.",
+                        en: "Reject this payment? The renter will be asked to contact the committee.",
+                      }}
                       className="sm:self-end"
                     >
                       <input type="hidden" name="id" value={p.id} />
-                    </ActionForm>
+                    </ConfirmForm>
                   </div>
                 </div>
               </div>
@@ -198,9 +256,12 @@ export function AdminQueue({
       )}
 
       <section>
-        <SheetHead title="Pembayaran terbaru" aside="Kelola di halaman penyewa" />
+        <SheetHead
+          title={<T id="Pembayaran terbaru" en="Latest payments" />}
+          aside={<T id="Kelola di halaman penyewa" en="Manage on the renter's page" />}
+        />
         {recent.length === 0 ? (
-          <p className="py-6 text-muted">Belum ada pembayaran.</p>
+          <p className="py-6 text-muted"><T id="Belum ada pembayaran." en="No payments yet." /></p>
         ) : (
           <ul className="divide-y divide-line">
             {recent.map((p) => {
@@ -208,12 +269,12 @@ export function AdminQueue({
               return (
                 <li key={p.id}>
                   <Link href={renterHref(p.penyewa_id)} className="-mx-2 flex items-center gap-4 rounded-[4px] px-2 py-3 hover:bg-well/70">
-                    <DateTile date={p.tanggal_bayar} />
+                    <T id={<DateTile date={p.tanggal_bayar} lang="id" />} en={<DateTile date={p.tanggal_bayar} lang="en" />} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{r?.nama ?? p.penyewa_id}</span>
                       <span className="block text-[0.85rem] text-muted">
-                        {p.metode === "tunai" ? "Tunai" : "Transfer"}
-                        {p.untuk === "utang_lama" ? " · tunggakan lama" : ""} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
+                        {p.metode === "tunai" ? <T id="Tunai" en="Cash" /> : "Transfer"}
+                        {p.untuk === "utang_lama" ? <T id=" · tunggakan lama" en=" · old arrears" /> : null} · via {p.sumber === "wa" ? "WhatsApp" : "website"}
                       </span>
                     </span>
                     <span className="numeral shrink-0 text-[1.45rem] text-ok">{formatMoney(p.jumlah)}</span>
@@ -229,7 +290,7 @@ export function AdminQueue({
 }
 
 /** A section heading on the calendar sheet: condensed title over the ink rule, a quiet note at right. */
-function SheetHead({ title, aside }: { title: string; aside?: string }) {
+function SheetHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-ink pb-2.5">
       <h2 className="display text-[1.6rem]">{title}</h2>
@@ -246,8 +307,8 @@ export function AttentionRow({
   children,
 }: {
   tone: "late" | "wait";
-  title: string;
-  text: string;
+  title: ReactNode;
+  text: ReactNode;
   /** The amount or count, printed as a calendar numeral in the row's state ink. */
   figure?: string;
   children?: ReactNode;

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, type MouseEvent, type ReactNode } from "react";
+import type { Pair, Translate } from "@/lib/i18n/shared";
+import { T, useT } from "./Lang";
 
 export interface NavItem {
   href: string;
-  label: string;
+  label: ReactNode;
   /** Other paths (and their sub-pages) that also mark this item as current, e.g. a list's detail pages. */
   also?: string[];
 }
@@ -37,11 +39,11 @@ function sectionOf(pathname: string): Section {
   return "home";
 }
 
-const SECTION_BRAND: Record<Section, { href: string; title: string; sub: string; mark: string }> = {
-  home: { href: "/", title: "Sabilillah Sydney", sub: "Rumah Sabilillah · Pengingat · Asisten", mark: "SS" },
-  sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: "Status sewa SB3 & SB7", mark: "SB" },
-  piket: { href: "/announcements", title: "Pengingat", sub: "Piket · Khotbah · Pengumuman", mark: "PG" },
-  asisten: { href: "/asisten", title: "Asisten WhatsApp", sub: "Grup · Kalender · Catatan", mark: "AS" },
+const SECTION_BRAND: Record<Section, { href: string; title: ReactNode; sub: ReactNode; mark: string }> = {
+  home: { href: "/", title: "Sabilillah Sydney", sub: <T id="Rumah Sabilillah · Pengingat · Asisten" en="Rumah Sabilillah · Reminders · Assistant" />, mark: "SS" },
+  sb: { href: "/sb-management", title: "Rumah Sabilillah", sub: <T id="Status sewa SB3 & SB7" en="Rent status for SB3 & SB7" />, mark: "SB" },
+  piket: { href: "/announcements", title: <T id="Pengingat" en="Reminders" />, sub: <T id="Piket · Khotbah · Pengumuman" en="Duty roster · Khotbah · Announcements" />, mark: "PG" },
+  asisten: { href: "/asisten", title: <T id="Asisten WhatsApp" en="WhatsApp assistant" />, sub: <T id="Grup · Kalender · Catatan" en="Groups · Calendar · Notes" />, mark: "AS" },
 };
 
 /** A renter's own page, opened from their private link. The header offers no way to the admin-only rest; a signed-in pengurus gets that on the page itself. */
@@ -53,18 +55,18 @@ function isRenterPage(pathname: string) {
  * Pages that sit under another page. On a phone the header's top-left (where a
  * thumb looks for "back") leads to that page, by name, instead of the brand.
  */
-function parentOf(pathname: string): { href: string; label: string } | null {
-  if (/^\/sb-management\/admin\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management/admin/penyewa", label: "Semua penyewa" };
-  if (/^\/asisten\/grup\/[^/]+$/.test(pathname)) return { href: "/asisten", label: "Semua grup" };
-  if (pathname === "/asisten/pengaturan/whatsapp-mac") return { href: "/asisten/pengaturan", label: "Pengaturan" };
+function parentOf(pathname: string, t: Translate): { href: string; label: string } | null {
+  if (/^\/sb-management\/admin\/penyewa\/[^/]+$/.test(pathname)) return { href: "/sb-management/admin/penyewa", label: t("Semua penyewa", "All renters") };
+  if (/^\/asisten\/grup\/[^/]+$/.test(pathname)) return { href: "/asisten", label: t("Semua grup", "All groups") };
+  if (pathname === "/asisten/pengaturan/whatsapp-mac") return { href: "/asisten/pengaturan", label: t("Pengaturan", "Settings") };
   return null;
 }
 
-/** Site header: the brand and top links follow the section you're in. `admin`: whether the visitor can open the admin pages. */
-export function SiteHeader({ admin }: { admin: boolean }) {
+/** Site header: the brand and top links follow the section you're in. `langSwitch` is passed in, as the demo uses this file and may not load a Server Action. `admin`: whether the visitor can open the admin pages. */
+export function SiteHeader({ admin, langSwitch }: { admin: boolean; langSwitch: ReactNode }) {
   return (
-    <Suspense fallback={<SiteHeaderInner pathname="" admin={false} />}>
-      <SiteHeaderActive admin={admin} />
+    <Suspense fallback={<SiteHeaderInner pathname="" admin={false} langSwitch={langSwitch} />}>
+      <SiteHeaderActive admin={admin} langSwitch={langSwitch} />
     </Suspense>
   );
 }
@@ -74,7 +76,7 @@ export function SiteHeader({ admin }: { admin: boolean }) {
 let currentPath: string | null = null;
 let previousPath: string | null = null;
 
-function SiteHeaderActive({ admin }: { admin: boolean }) {
+function SiteHeaderActive({ admin, langSwitch }: { admin: boolean; langSwitch: ReactNode }) {
   const pathname = usePathname();
   useEffect(() => {
     if (pathname !== currentPath) {
@@ -82,11 +84,11 @@ function SiteHeaderActive({ admin }: { admin: boolean }) {
       currentPath = pathname;
     }
   }, [pathname]);
-  return <SiteHeaderInner pathname={pathname} admin={admin} />;
+  return <SiteHeaderInner pathname={pathname} admin={admin} langSwitch={langSwitch} />;
 }
 
 /** "‹ Semua penyewa": the browser's back when that is where you came from, else a plain link. */
-export function ParentLink({ parent, className = "" }: { parent: { href: string; label: string }; className?: string }) {
+export function ParentLink({ parent, className = "" }: { parent: { href: string; label: ReactNode }; className?: string }) {
   const router = useRouter();
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (previousPath !== parent.href || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -120,19 +122,20 @@ export function CalendarMark({ text, className = "" }: { text: string; className
   );
 }
 
-function SiteHeaderInner({ pathname: fullPath, admin }: { pathname: string; admin: boolean }) {
+function SiteHeaderInner({ pathname: fullPath, admin, langSwitch }: { pathname: string; admin: boolean; langSwitch: ReactNode }) {
+  const t = useT();
   const { base, path: pathname } = splitDemo(fullPath);
   const section = sectionOf(pathname);
   const home = base || "/";
   const brand = SECTION_BRAND[section];
-  const parent = parentOf(pathname);
+  const parent = parentOf(pathname, t);
   const items =
     // With a view-only link there is just the list, so no tabs.
     section === "sb" && !isRenterPage(pathname) && (admin || base || pathname.startsWith("/sb-management/admin"))
       ? [
           {
             href: `${base}/sb-management`,
-            label: "Ringkasan",
+            label: t("Ringkasan", "Overview"),
             active: pathname === "/sb-management",
           },
           { href: `${base}/sb-management/admin`, label: "Admin", active: pathname.startsWith("/sb-management/admin") },
@@ -148,7 +151,7 @@ function SiteHeaderInner({ pathname: fullPath, admin }: { pathname: string; admi
           // The site's own mark, then a slash before the section, so it reads as where you are, not as "back".
           // (On a phone, a page under another shows "‹ Semua penyewa" here instead.)
           <span className={`${parent ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-2.5 pr-2`}>
-            <Link href={home} className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label="Beranda Sabilillah Sydney">
+            <Link href={home} className="-ml-2 grid min-h-11 min-w-11 place-items-center rounded-md" aria-label={t("Beranda Sabilillah Sydney", "Sabilillah Sydney home")}>
               <CalendarMark text="SS" className="h-[2.1rem] w-[1.9rem]" />
             </Link>
             <span className="text-[1.1rem] text-faint" aria-hidden="true">
@@ -164,22 +167,25 @@ function SiteHeaderInner({ pathname: fullPath, admin }: { pathname: string; admi
           </span>
         </Link>
       </div>
-      {items.length ? (
-        <nav className={`shrink-0 items-center gap-1 ${parent ? "hidden sm:flex" : "flex"}`} aria-label="Utama">
-          {items.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              aria-current={n.active ? "page" : undefined}
-              className={`rounded-md px-3 py-2 text-[0.92rem] transition-colors ${
-                n.active ? "bg-well font-semibold text-ink" : "font-medium text-muted hover:text-ink"
-              }`}
-            >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+        {items.length ? (
+          <nav className={`shrink-0 items-center gap-1 ${parent ? "hidden sm:flex" : "flex"}`} aria-label={t("Utama", "Main")}>
+            {items.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={n.active ? "page" : undefined}
+                className={`rounded-md px-2 py-2 text-[0.92rem] transition-colors sm:px-3 ${
+                  n.active ? "bg-well font-semibold text-ink" : "font-medium text-muted hover:text-ink"
+                }`}
+              >
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        {langSwitch}
+      </div>
     </div>
   );
 }
@@ -191,7 +197,8 @@ function SiteHeaderInner({ pathname: fullPath, admin }: { pathname: string; admi
  */
 interface TabNavProps {
   items: NavItem[];
-  label: string;
+  /** Read out by screen readers, in both languages. */
+  label: Pair;
   /** Extra control (e.g. log out): right of the tabs on wide screens, last in the phone menu. */
   trailing?: ReactNode;
 }
@@ -214,10 +221,11 @@ function TabNavLinks({
   trailing,
   pathname,
 }: TabNavProps & { pathname: string }) {
+  const t = useT();
   const activeIndex = items.findIndex((n, i) => isActive(pathname, n.href, i === 0) || (n.also ?? []).some((p) => isActive(pathname, p, false)));
 
   return (
-    <nav aria-label={label}>
+    <nav aria-label={t(...label)}>
       {/* Phones and tablets: one row of tabs that scrolls sideways inside itself (one tap per page) */}
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
         <ul className="flex w-max items-center gap-1.5 py-1">

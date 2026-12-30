@@ -2,29 +2,36 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminQueue, AttentionRow } from "@/components/AdminQueue";
+import { T } from "@/components/Lang";
 import { buttonCls, Notice, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readSnapshot, readWaLogs } from "@/lib/db/store";
 import { addDays, todaySydney } from "@/lib/dates";
 import { env } from "@/lib/env";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import type { Payment, Renter } from "@/lib/types";
 import { listTemplates } from "@/lib/whatsapp/templates";
 import { approveAction, rejectAction, sendReminderAction } from "./actions";
 
-export const metadata = { title: "Beranda" };
+export const generateMetadata = () => pageTitle("Beranda", "Home");
 
 export default function AdminHome() {
   return (
     <>
       <PageTitle
-        sub="Yang perlu ditindaklanjuti, bukti transfer yang menunggu, dan pembayaran terbaru."
+        sub={
+          <T
+            id="Yang perlu ditindaklanjuti, bukti transfer yang menunggu, dan pembayaran terbaru."
+            en="What needs doing, transfer proofs to check, and the latest payments."
+          />
+        }
         action={
           <Link href="/sb-management/admin/catat" className={buttonCls("primary")}>
-            Catat bayar
+            <T id="Catat bayar" en="Record payment" />
           </Link>
         }
       >
-        Beranda
+        <T id="Beranda" en="Home" />
       </PageTitle>
       <Suspense fallback={<Skeleton rows={3} />}>
         <Queue />
@@ -36,6 +43,7 @@ export default function AdminHome() {
 async function Queue() {
   await requireAdmin();
   await connection();
+  const t = await getT();
   // Admin pages read fresh data (no cache) so the queue is always current.
   const snap = await readSnapshot();
   const today = todaySydney();
@@ -48,8 +56,10 @@ async function Queue() {
     <div className="space-y-10">
       {env.demoMode ? (
         <Notice>
-          Mode demo: data disimpan di file lokal (.data/demo-db.json), pesan WhatsApp hanya dicatat di log server. Atur
-          GOOGLE_SHEET_ID dan GOOGLE_SERVICE_ACCOUNT_JSON untuk memakai Google Sheet.
+          {t(
+            "Mode demo: data disimpan di file lokal (.data/demo-db.json), pesan WhatsApp hanya dicatat di log server. Atur GOOGLE_SHEET_ID dan GOOGLE_SERVICE_ACCOUNT_JSON untuk memakai Google Sheet.",
+            "Demo mode: data is kept in a local file (.data/demo-db.json) and WhatsApp messages only go to the server log. Set GOOGLE_SHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON to use Google Sheets.",
+          )}
         </Notice>
       ) : null}
       <AdminQueue
@@ -69,19 +79,20 @@ async function Queue() {
   );
 }
 
-function ProofPicture({ payment: p, renter }: { payment: Payment; renter: Renter | undefined }) {
+async function ProofPicture({ payment: p, renter }: { payment: Payment; renter: Renter | undefined }) {
+  const t = await getT();
   return p.bukti_url ? (
     <a href={`/api/admin/bukti/${p.id}`} target="_blank" className="block shrink-0 md:w-64" rel="noreferrer">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/api/admin/bukti/${p.id}`}
-        alt={`Bukti transfer ${renter?.nama ?? ""}`}
+        alt={t(`Bukti transfer ${renter?.nama ?? ""}`, `Transfer proof ${renter?.nama ?? ""}`)}
         className="max-h-96 w-full rounded-md border border-line object-contain"
       />
     </a>
   ) : (
     <div className="flex h-32 items-center justify-center rounded-[4px] border border-dashed border-line-strong text-[0.9rem] text-muted md:w-64">
-      Tanpa gambar
+      {t("Tanpa gambar", "No picture")}
     </div>
   );
 }
@@ -89,19 +100,23 @@ function ProofPicture({ payment: p, renter }: { payment: Payment; renter: Renter
 /** Templates Meta hasn't approved (yet): the bot can't use them outside the 24-hour window. */
 async function TemplateAttention() {
   if (!env.waEnabled) return null;
+  const t = await getT();
   const templates = await listTemplates().catch(() => null);
   if (!templates) return null;
-  const notApproved = templates.filter((t) => t.status !== "APPROVED");
+  const notApproved = templates.filter((x) => x.status !== "APPROVED");
   if (!notApproved.length) return null;
-  const rejected = notApproved.some((t) => t.status === "REJECTED");
+  const rejected = notApproved.some((x) => x.status === "REJECTED");
   return (
     <AttentionRow
       tone={rejected ? "late" : "wait"}
-      title={`${notApproved.length} template WhatsApp belum disetujui Meta`}
-      text={notApproved.map((t) => `${t.name} (${t.language}): ${t.status === "PENDING" ? "dalam review" : t.status.toLowerCase()}`).join(", ")}
+      title={t(
+        `${notApproved.length} template WhatsApp belum disetujui Meta`,
+        `${notApproved.length} WhatsApp template${notApproved.length === 1 ? "" : "s"} not approved by Meta yet`,
+      )}
+      text={notApproved.map((x) => `${x.name} (${x.language}): ${x.status === "PENDING" ? t("dalam review", "in review") : x.status.toLowerCase()}`).join(", ")}
     >
       <Link href="/sb-management/admin/pengaturan" className={buttonCls("secondary")}>
-        Lihat
+        {t("Lihat", "View")}
       </Link>
     </AttentionRow>
   );

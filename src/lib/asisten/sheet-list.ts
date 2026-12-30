@@ -34,9 +34,12 @@ export interface AsistenSheet {
 export const SIAPA_LABEL: Record<SheetSiapa, string> = { admin: "admin saja", pengurus: "pengurus", semua: "semua" };
 export const AKSES_LABEL: Record<SheetAkses, string> = { baca: "baca", ubah: "baca dan ubah" };
 export const JENIS_LABEL: Record<SheetJenis, string> = { umum: "tabel biasa", jadwal_pengajar: "jadwal pengajar", absensi: "absensi kelompok", aplikasi: "sheet aplikasi" };
+/** The English labels are for the website only: the sheet keeps the Indonesian ones. */
+export const JENIS_LABEL_EN: Record<SheetJenis, string> = { umum: "plain table", jadwal_pengajar: "teachers' schedule", absensi: "attendance list", aplikasi: "app sheet" };
 /** In `akses` for the app's own data: the list says nothing about it, its tools have their own rules. */
 export const OWN_AKSES = "lewat alatnya sendiri";
 export const STATUS_LABEL: Record<SheetStatus, string> = { ubah: "bisa dibaca dan diubah", baca: "hanya bisa dibaca", tidak: "belum bisa dibuka", "": "" };
+export const STATUS_LABEL_EN: Record<SheetStatus, string> = { ubah: "can be read and edited", baca: "can only be read", tidak: "can't be opened yet", "": "" };
 
 const str = (v: Cell) => String(v ?? "").trim();
 

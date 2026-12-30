@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { T } from "@/components/Lang";
 import { inputCls } from "@/components/styles";
 import { buttonCls, Card, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { readReminderLogs, readSnapshot, readWaLogs } from "@/lib/db/store";
 import { env } from "@/lib/env";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, type Lang } from "@/lib/format";
+import { getLang } from "@/lib/i18n/server";
+import { translator, type Pair } from "@/lib/i18n/shared";
 import { normalizePhone } from "@/lib/phone";
 import type { WaLog } from "@/lib/types";
 import { deliveryOf, displayText, groupWaLogs, type WaThread } from "@/lib/wa-log-view";
@@ -17,17 +20,24 @@ const LIMIT = 100;
 /** Messages shown per person in the WhatsApp log. */
 const PER_THREAD = 50;
 
-function formatTs(iso: string): string {
+function formatTs(iso: string, lang: Lang): string {
   if (!iso) return "-";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("id-ID", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString(lang === "en" ? "en-AU" : "id-ID", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
 }
 
 export default function LogPage({ searchParams }: PageProps<"/sb-management/admin/log">) {
   return (
     <>
-      <PageTitle sub={`${PER_THREAD} pesan terakhir per orang dan ${LIMIT} pengingat terbaru. Data lengkap ada di tab LogWA dan LogPengingat.`}>
+      <PageTitle
+        sub={
+          <T
+            id={`${PER_THREAD} pesan terakhir per orang dan ${LIMIT} pengingat terbaru. Data lengkap ada di tab LogWA dan LogPengingat.`}
+            en={`The last ${PER_THREAD} messages per person and the latest ${LIMIT} reminders. The full data is in the LogWA and LogPengingat tabs.`}
+          />
+        }
+      >
         Log
       </PageTitle>
       <Suspense fallback={<Skeleton rows={4} />}>
@@ -44,6 +54,8 @@ function param(v: string | string[] | undefined): string {
 async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/admin/log">["searchParams"] }) {
   await requireAdmin();
   await connection();
+  const lang = await getLang();
+  const t = translator(lang);
   const sp = await searchParams;
   const q = param(sp.q).trim();
   const failedOnly = param(sp.gagal) === "1";
@@ -67,42 +79,48 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
     <div className="space-y-10">
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="display text-[1.45rem]">Pesan WhatsApp</h2>
-          {threads.length ? <span className="text-sm text-muted">{filtered ? `${shown.length} dari ${threads.length}` : threads.length} orang</span> : null}
+          <h2 className="display text-[1.45rem]">{t("Pesan WhatsApp", "WhatsApp messages")}</h2>
+          {threads.length ? (
+            <span className="text-sm text-muted">
+              {filtered
+                ? t(`${shown.length} dari ${threads.length} orang`, `${shown.length} of ${threads.length} people`)
+                : t(`${threads.length} orang`, threads.length === 1 ? "1 person" : `${threads.length} people`)}
+            </span>
+          ) : null}
         </div>
         <form method="get" className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             type="search"
             name="q"
             defaultValue={q}
-            placeholder="Cari nama atau nomor…"
-            aria-label="Cari pesan"
+            placeholder={t("Cari nama atau nomor…", "Search name or number…")}
+            aria-label={t("Cari pesan", "Search messages")}
             className={`${inputCls} sm:max-w-xs`}
           />
           <label className="inline-flex items-center gap-2 text-ink-2">
             <input type="checkbox" name="gagal" value="1" defaultChecked={failedOnly} className="size-4 accent-ink" />
-            Hanya yang gagal{failedTotal ? ` (${failedTotal})` : ""}
+            {t("Hanya yang gagal", "Failed only")}{failedTotal ? ` (${failedTotal})` : ""}
           </label>
           <span className="flex items-center gap-3">
             <button type="submit" className={`${buttonCls("secondary")} !h-9 !px-3 text-sm`}>
-              Terapkan
+              {t("Terapkan", "Apply")}
             </button>
             {filtered ? (
               <Link href="/sb-management/admin/log" className="text-sm font-medium text-ink underline underline-offset-2">
-                Tampilkan semua
+                {t("Tampilkan semua", "Show all")}
               </Link>
             ) : null}
           </span>
         </form>
         {shown.length === 0 ? (
           <Card>
-            <p className="text-muted">{filtered ? "Tidak ada pesan yang cocok." : "Belum ada pesan."}</p>
+            <p className="text-muted">{filtered ? t("Tidak ada pesan yang cocok.", "No matching messages.") : t("Belum ada pesan.", "No messages yet.")}</p>
           </Card>
         ) : (
           <ul className="sheet divide-y divide-line overflow-hidden">
-            {shown.map((t) => (
-              <li key={t.phone}>
-                <Thread thread={t} open={!!only} />
+            {shown.map((thread) => (
+              <li key={thread.phone}>
+                <Thread thread={thread} open={!!only} lang={lang} />
               </li>
             ))}
           </ul>
@@ -112,27 +130,27 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
       <Card>
         <details>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <h2 className="display text-[1.45rem]">Pengingat terkirim</h2>
-            <span className="text-sm text-muted">{recentReminders.length ? `${recentReminders.length} terbaru · lihat` : "belum ada"}</span>
+            <h2 className="display text-[1.45rem]">{t("Pengingat terkirim", "Reminders sent")}</h2>
+            <span className="text-sm text-muted">{recentReminders.length ? t(`${recentReminders.length} terbaru · lihat`, `latest ${recentReminders.length} · view`) : t("belum ada", "none yet")}</span>
           </summary>
           {recentReminders.length === 0 ? (
-            <p className="mt-3 text-muted">Belum ada pengingat.</p>
+            <p className="mt-3 text-muted">{t("Belum ada pengingat.", "No reminders yet.")}</p>
           ) : (
             <ul className="mt-3 divide-y divide-line">
               {recentReminders.map((l) => (
                 <li key={l.id} className="py-3">
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="font-semibold">
-                      {l.jenis === "ringkasan_admin" ? "Ringkasan admin" : (name.get(l.penyewa_id) ?? l.penyewa_id)}
-                      {l.jenis === "pengingat_utang_lama" ? <span className="font-normal text-muted"> · tunggakan lama</span> : null}
+                      {l.jenis === "ringkasan_admin" ? t("Ringkasan admin", "Admin summary") : (name.get(l.penyewa_id) ?? l.penyewa_id)}
+                      {l.jenis === "pengingat_utang_lama" ? <span className="font-normal text-muted">{t(" · tunggakan lama", " · old arrears")}</span> : null}
                     </span>
-                    <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status}</span>
+                    <span className={`rounded-md px-2 py-0.5 text-sm ${l.status === "gagal" ? "bg-late-soft text-late-ink" : "bg-ok-soft text-ok-ink"}`}>{l.status === "gagal" ? t("gagal", "failed") : t("terkirim", "sent")}</span>
                   </div>
                   <div className="text-sm text-muted">
-                    {formatDate(l.tanggal)}
+                    {formatDate(l.tanggal, lang)}
                     {l.jumlah ? ` · ${formatMoney(l.jumlah)}` : ""}
-                    {l.periode ? ` · ${l.periode}` : ""}
-                    {l.catatan ? ` · ${l.catatan}` : ""}
+                    {l.periode ? <span lang="id"> · {l.periode}</span> : null}
+                    {l.catatan ? <span lang="id"> · {l.catatan}</span> : null}
                   </div>
                 </li>
               ))}
@@ -145,8 +163,8 @@ async function Logs({ searchParams }: { searchParams: PageProps<"/sb-management/
 }
 
 /** One person's chat, collapsed until tapped. */
-function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean }) {
-  const title = t.names.length ? t.names.join(" / ") : "Nomor tidak dikenal";
+function Thread({ thread: t, open = false, lang }: { thread: WaThread; open?: boolean; lang: Lang }) {
+  const title = t.names.length ? t.names.join(" / ") : <T id="Nomor tidak dikenal" en="Unknown number" />;
   const last = t.messages[t.messages.length - 1];
   return (
     <details className="group" open={open}>
@@ -156,17 +174,19 @@ function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean 
             <span className="font-semibold">{title}</span>
             {t.isAdmin ? <span className="rounded-[4px] bg-well px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-line">Admin</span> : null}
             {t.errors ? (
-              <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">{t.errors} gagal</span>
+              <span className="rounded-[4px] bg-late-soft px-2 py-0.5 text-xs font-medium text-late-ink">
+                <T id={`${t.errors} gagal`} en={`${t.errors} failed`} />
+              </span>
             ) : null}
           </span>
           <span className="block truncate text-sm text-muted">
-            +{t.phone} · {last && last.arah === "keluar" ? <Ticks m={last} compact /> : null}
+            +{t.phone} · {last && last.arah === "keluar" ? <Ticks m={last} compact lang={lang} /> : null}
             {last ? `${last.arah === "masuk" ? "" : "Bot: "}${displayText(last).replace(/\s+/g, " ")}` : ""}
           </span>
         </span>
         <span className="shrink-0 text-right text-sm text-muted">
-          <span className="block">{formatTs(t.lastAt)}</span>
-          <span className="block">{t.total} pesan</span>
+          <span className="block">{formatTs(t.lastAt, lang)}</span>
+          <span className="block"><T id={`${t.total} pesan`} en={`${t.total} message${t.total === 1 ? "" : "s"}`} /></span>
         </span>
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180">
           <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
@@ -174,17 +194,22 @@ function Thread({ thread: t, open = false }: { thread: WaThread; open?: boolean 
       </summary>
       <div className="space-y-2 border-t border-line bg-well/50 px-3 py-4 sm:px-5">
         {t.total > t.messages.length ? (
-          <p className="text-center text-sm text-muted">{t.total - t.messages.length} pesan lebih lama ada di tab LogWA</p>
+          <p className="text-center text-sm text-muted">
+            <T
+              id={`${t.total - t.messages.length} pesan lebih lama ada di tab LogWA`}
+              en={`${t.total - t.messages.length} older message${t.total - t.messages.length === 1 ? " is" : "s are"} in the LogWA tab`}
+            />
+          </p>
         ) : null}
         {t.messages.map((m) => (
-          <Bubble key={m.id} m={m} />
+          <Bubble key={m.id} m={m} lang={lang} />
         ))}
       </div>
     </details>
   );
 }
 
-function Bubble({ m }: { m: WaLog }) {
+function Bubble({ m, lang }: { m: WaLog; lang: Lang }) {
   const incoming = m.arah === "masuk";
   return (
     <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
@@ -196,29 +221,30 @@ function Bubble({ m }: { m: WaLog }) {
         <div className="text-[0.95rem] whitespace-pre-line [overflow-wrap:anywhere]">{displayText(m)}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted">
           <span>
-            {incoming ? "Masuk" : "Bot"}
-            {m.jenis !== "text" ? ` · ${m.jenis}` : ""} · {formatTs(m.dibuat_pada)}
+            {incoming ? <T id="Masuk" en="Received" /> : "Bot"}
+            {m.jenis !== "text" ? ` · ${m.jenis}` : ""} · {formatTs(m.dibuat_pada, lang)}
           </span>
-          {!incoming ? <Ticks m={m} /> : null}
+          {!incoming ? <Ticks m={m} lang={lang} /> : null}
         </div>
-        {m.status === "error" ? <div className="mt-1 text-sm text-late-ink">Gagal: {m.catatan}</div> : null}
+        {m.status === "error" ? <div className="mt-1 text-sm text-late-ink"><T id="Gagal:" en="Failed:" /> {m.catatan}</div> : null}
       </div>
     </div>
   );
 }
 
-const TICK_LABEL = { sent: "Terkirim", delivered: "Diterima", read: "Dibaca" } as const;
+const TICK_LABEL: Record<"sent" | "delivered" | "read", Pair> = { sent: ["Terkirim", "Sent"], delivered: ["Diterima", "Delivered"], read: ["Dibaca", "Read"] };
 
 /**
  * WhatsApp-style ticks for a bot message: ✓ sent, ✓✓ delivered, blue ✓✓ read.
  * Meta only reports "read" when the person has read receipts on, like in
  * WhatsApp itself. Messages logged before ticks were tracked show nothing.
  */
-function Ticks({ m, compact = false }: { m: WaLog; compact?: boolean }) {
+function Ticks({ m, compact = false, lang }: { m: WaLog; compact?: boolean; lang: Lang }) {
+  const t = translator(lang);
   const d = deliveryOf(m);
   if (!d || d.state === "failed") return null;
-  const label = TICK_LABEL[d.state];
-  const when = d.at ? ` ${formatTs(d.at)}` : "";
+  const label = t(...TICK_LABEL[d.state]);
+  const when = d.at ? ` ${formatTs(d.at, lang)}` : "";
   const double = d.state !== "sent";
   return (
     <span

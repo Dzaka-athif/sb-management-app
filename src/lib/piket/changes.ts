@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { addDays, type DateStr, isDateStr, isoWeekday, monthKey } from "../dates";
+import type { Lang } from "../format";
 import { normalizePhone } from "../phone";
 import { bulanTahun, hariTanggal, lainAnnouncement, lainPribadi, tanggalPanjang } from "./messages";
 import { awayOn, displayName, findPerson, nameKey, sameName } from "./people";
@@ -14,7 +15,7 @@ import { bersihDraft, findRecord, jumatDraft, khotbahDraft, lainValues, type Pik
 import { addRow, copyRaw, findRows, removeRow, setRow } from "./raw";
 import { bersihMembers, formatCursor, parseCursor } from "./rotation";
 import { cellStr, parsePiket, PIKET_TABS, type PiketRaw, rowToObject, SETTING_ROWS, splitList } from "./schema";
-import { groupNameOf, KIND_NAME, LANGKAH_LABEL, LANGKAH_OF } from "./steps";
+import { groupNameOf, KIND_NAME, LANGKAH_LABEL, LANGKAH_OF, langkahLabel } from "./steps";
 import { ISIAN, TEKS_BAWAAN, unknownSlots } from "./teks";
 import { BUILTIN_KINDS, type BuiltinKind, LANGKAH, type Langkah, type Pengingat, type Person, type PiketData, type PiketRecord, ULANG } from "./types";
 
@@ -905,8 +906,9 @@ const pengingatRow = (w: Work, id: string) => w.rows(PIKET_TABS.pengingat, (o) =
 const teamsCell = (grup: string[][]) => grup.filter((g) => g.length).map((g) => g.join(", ")).join("\n");
 const jam = (h: number) => `${String(h).padStart(2, "0")}.00`;
 
-/** The rules of a pengingat, one line per part, for the preview and for `lihat_pengingat`. */
-export function describePengingat(d: PiketData, p: Pengingat): [string, string][] {
+/** The rules of a pengingat, one line per part, for the preview, for `lihat_pengingat` and (in either language) for the settings page. */
+export function describePengingat(d: PiketData, p: Pengingat, lang: Lang = "id"): [string, string][] {
+  if (lang === "en") return describePengingatEn(d, p);
   const dn = (n: string) => displayName(d.people, n);
   const on = (l: Langkah) => p.langkah.includes(l);
   return [
@@ -922,6 +924,27 @@ export function describePengingat(d: PiketData, p: Pengingat): [string, string][
     ...(on("grup") ? ([["Grup tujuan", groupNameOf(p.ke_grup) || "diteruskan admin"]] as [string, string][]) : []),
     ["Teks pengumuman", p.teks || "teks bawaan"],
     ["Teks pesan pribadi", p.teks_pribadi || "teks bawaan"],
+  ];
+}
+
+function describePengingatEn(d: PiketData, p: Pengingat): [string, string][] {
+  const dn = (n: string) => displayName(d.people, n);
+  const on = (l: Langkah) => p.langkah.includes(l);
+  const long = (day: DateStr) => tanggalPanjang(day, true, "en");
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  return [
+    ["Name", p.nama],
+    ["Status", p.aktif === "ya" ? "running" : p.aktif === "tidak" ? "paused" : "deleted"],
+    ["When", `${repeatText(p, "en")}${p.ulang === "jadwal" ? "" : `, from ${long(p.mulai)}`}${p.sampai ? ` until ${long(p.sampai)}` : ""}`],
+    [p.grup.length === 1 ? "For" : "People on duty", !p.grup.length ? "-" : p.grup.length === 1 ? p.grup[0].map(dn).join(", ") : `taking turns: ${p.grup.map((g, i) => `${i + 1}) ${g.map(dn).join(", ")}`).join("; ")}${p.mulai_grup > 1 ? `. Starts with team ${p.mulai_grup}` : ""}`],
+    ["Description", p.keterangan || "-"],
+    [on("persetujuan") ? "Draft to admin" : "Sent", `${p.kirim_hmin === 0 ? "that day" : `${days(p.kirim_hmin)} before`} at ${jam(p.kirim_jam)}`],
+    ["Test mode", p.sungguhan ? "doesn't apply, goes straight to the person" : "follows the general setting"],
+    ["Steps", LANGKAH_OF.lain.map((l) => `${on(l) ? "✅" : "❌"} ${langkahLabel(l, "en")}`).join("; ")],
+    ...(on("cek") ? ([["Asks Done / Not done", `${p.cek_hplus === 0 ? "that day" : `${days(p.cek_hplus)} after`} at ${jam(p.cek_jam)}`]] as [string, string][]) : []),
+    ...(on("grup") ? ([["Sent to group", groupNameOf(p.ke_grup) || "forwarded by the admin"]] as [string, string][]) : []),
+    ["Text of announcement", p.teks || "standard text"],
+    ["Text of private message", p.teks_pribadi || "standard text"],
   ];
 }
 
@@ -1042,7 +1065,7 @@ function changePengingat(w: Work, c: z.infer<typeof PENGINGAT>) {
       if (p.langkah.includes("pesan_pribadi") && v.petugas.length) w.lines.push(`Contoh pesan pribadinya:${block(lainPribadi(v.petugas[0], v, p.teks_pribadi))}`);
     }
   }
-  if (extra.length && old) w.say(`${p.nama}: tambah ${extra.map(hariTanggal).join("; ")}`);
+  if (extra.length && old) w.say(`${p.nama}: tambah ${extra.map((d) => hariTanggal(d)).join("; ")}`);
   const direct = p.grup.length === 1 && p.langkah.includes("pesan_pribadi");
   // Named people: show the numbers, so a namesake is noticed before "ya".
   if (direct && (!old || c.grup)) w.lines.push(`Dikirim ke: ${p.grup[0].map((n) => `${w.names([n])} (${phoneText(findPerson(d.people, n)?.no_wa ?? "")})`).join(", ")}`);

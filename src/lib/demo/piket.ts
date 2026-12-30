@@ -4,6 +4,8 @@
  * must not overlap with the real roster (piket/seed.ts); demo.test.ts checks.
  */
 import { addDays, type DateStr, isoWeekday, monthKey } from "../dates";
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { bersihAnggotaParams, bersihLeaderParams, bulanTahun, jumatTugasParams, khotbahPengingatParams, tanggalPanjang } from "../piket/messages";
 import { canonicalName, displayName, sameName } from "../piket/people";
 import { bersihDraft, findRecord, jumatDraft, khotbahDraft, type PiketDraft, recipientsOf, recordLabel, unavailableChange } from "../piket/plan";
@@ -212,41 +214,44 @@ function messagesFor(data: PiketData, rec: PiketRecord, rows: Attendance[]): Pik
   });
 }
 
-export function approveWeek(data: PiketData, id: string, now: string): PiketChange {
+export function approveWeek(data: PiketData, id: string, now: string, lang: Lang = "id"): PiketChange {
+  const t = translator(lang);
   const rec = data.records.find((r) => r.id === id);
-  if (!rec) return { ok: false, message: "Jadwal tidak ditemukan." };
-  if (rec.status !== "menunggu") return { ok: false, message: `Pesan ${recordLabel(rec)} sudah dikirim.` };
+  if (!rec) return { ok: false, message: t("Jadwal tidak ditemukan.", "Schedule not found.") };
+  if (rec.status !== "menunggu") return { ok: false, message: t(`Pesan ${recordLabel(rec)} sudah dikirim.`, `The messages for ${recordLabel(rec, undefined, "en")} have already been sent.`) };
   const rows = rec.jenis === "khotbah" ? [] : attendanceOf(data, rec);
   const sent = messagesFor(data, rec, rec.jenis === "khotbah" ? attendanceOf(data, rec) : rows);
   const next = patchRecord(data, id, { status: "terkirim", dikirim_pada: now });
-  return { ok: true, piket: { ...next, attendance: [...next.attendance, ...rows] }, message: `Pesan ${recordLabel(rec)} dikirim.`, sent };
+  return { ok: true, piket: { ...next, attendance: [...next.attendance, ...rows] }, message: t(`Pesan ${recordLabel(rec)} dikirim.`, `Messages for ${recordLabel(rec, undefined, "en")} sent.`), sent };
 }
 
-export function markUnavailable(data: PiketData, id: string, name: string, unavailable: boolean): PiketChange {
+export function markUnavailable(data: PiketData, id: string, name: string, unavailable: boolean, lang: Lang = "id"): PiketChange {
+  const t = translator(lang);
   const rec = data.records.find((r) => r.id === id);
-  if (!rec) return { ok: false, message: "Jadwal tidak ditemukan." };
-  if (rec.status !== "menunggu") return { ok: false, message: `Pesan ${recordLabel(rec)} sudah dikirim, tidak bisa diubah lagi.` };
-  const change = unavailableChange(data, rec, name, unavailable);
+  if (!rec) return { ok: false, message: t("Jadwal tidak ditemukan.", "Schedule not found.") };
+  const change = unavailableChange(data, rec, name, unavailable, lang);
   return change.ok ? { ok: true, piket: patchRecord(data, id, change.patch), message: change.message } : change;
 }
 
-export function setAttendance(data: PiketData, id: string): PiketChange {
-  return { ok: true, piket: patchAttendance(data, id, { status: "sudah" }), message: "Disimpan." };
+export function setAttendance(data: PiketData, id: string, lang: Lang = "id"): PiketChange {
+  return { ok: true, piket: patchAttendance(data, id, { status: "sudah" }), message: translator(lang)("Disimpan.", "Saved.") };
 }
 
-export function payKafaroh(data: PiketData, id: string, today: DateStr): PiketChange {
-  return { ok: true, piket: patchAttendance(data, id, { kafaroh: "lunas", kafaroh_lunas_pada: today, catatan: "ditandai lunas oleh admin" }), message: "Kafaroh ditandai lunas." };
+export function payKafaroh(data: PiketData, id: string, today: DateStr, lang: Lang = "id"): PiketChange {
+  return { ok: true, piket: patchAttendance(data, id, { kafaroh: "lunas", kafaroh_lunas_pada: today, catatan: "ditandai lunas oleh admin" }), message: translator(lang)("Kafaroh ditandai lunas.", "Kafaroh marked as paid.") };
 }
 
-export function draftWeek(data: PiketData, jenis: string, date: DateStr, now: string): PiketChange {
-  if (jenis !== "jumat" && jenis !== "bersih") return { ok: false, message: "Jenis tidak valid." };
-  if (findRecord(data, jenis, date)) return { ok: false, message: "Draf sudah ada." };
+export function draftWeek(data: PiketData, jenis: string, date: DateStr, now: string, lang: Lang = "id"): PiketChange {
+  const t = translator(lang);
+  if (jenis !== "jumat" && jenis !== "bersih") return { ok: false, message: t("Jenis tidak valid.", "Not a valid type.") };
+  if (findRecord(data, jenis, date)) return { ok: false, message: t("Draf sudah ada.", "The draft already exists.") };
   const draft = jenis === "jumat" ? jumatDraft(data, date) : bersihDraft(data, date);
-  if (!draft) return { ok: false, message: "Belum ada grup." };
-  return { ok: true, piket: { ...data, records: [...data.records, record(`${jenis}-${date}`, draft, now)] }, message: "Draf dibuat. Cek di bawah, lalu kirim." };
+  if (!draft) return { ok: false, message: t("Belum ada grup.", "No group yet.") };
+  return { ok: true, piket: { ...data, records: [...data.records, record(`${jenis}-${date}`, draft, now)] }, message: t("Draf dibuat. Cek di bawah, lalu kirim.", "Draft made. Check it below, then send.") };
 }
 
-export function draftKhotbah(data: PiketData, month: string, now: string): PiketChange {
-  if (findRecord(data, "khotbah", `${month}-01`)) return { ok: false, message: "Pengumuman bulan ini sudah ada." };
-  return { ok: true, piket: { ...data, records: [...data.records, record(`K-${month}`, khotbahDraft(month), now)] }, message: "Pengumuman bulanan dibuat. Cek di bawah, lalu kirim." };
+export function draftKhotbah(data: PiketData, month: string, now: string, lang: Lang = "id"): PiketChange {
+  const t = translator(lang);
+  if (findRecord(data, "khotbah", `${month}-01`)) return { ok: false, message: t("Pengumuman bulan ini sudah ada.", "This month's announcement already exists.") };
+  return { ok: true, piket: { ...data, records: [...data.records, record(`K-${month}`, khotbahDraft(month), now)] }, message: t("Pengumuman bulanan dibuat. Cek di bawah, lalu kirim.", "Monthly announcement made. Check it below, then send.") };
 }

@@ -38,8 +38,8 @@ describe("newNumberRecipients with notify contacts", () => {
       { phone: "61400000001", name: "Athif" },
     ]);
     expect(list.map((r) => [r.name, r.group, r.reason])).toEqual([
-      ["Athif", "admin", "admin"],
-      ["Pak Harun", "admin", "notifikasi bayar"],
+      ["Athif", "admin", ["admin", "admin"]],
+      ["Pak Harun", "admin", ["notifikasi bayar", "payment notifications"]],
     ]);
   });
 });

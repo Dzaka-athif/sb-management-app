@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { formatDateShort, formatMoney } from "@/lib/format";
+import { formatDateShort, formatMoney, monthName } from "@/lib/format";
 import type { Linked, PublicPaymentRow, PublicRenterRow } from "@/lib/view";
+import { useLang, useT } from "./Lang";
 import { StripLegend } from "./WeekStrip";
 import { NO_FILTERS, OverviewTable, type HouseFilter, type OverviewFilters, type OverviewFocus } from "./OverviewTable";
 
@@ -27,13 +28,17 @@ export function OverviewBoard({
   rows,
   totals,
   monthPayments,
-  monthLabel,
+  month,
 }: {
   rows: Linked<PublicRenterRow>[];
   totals: OverviewTotals;
   monthPayments: Linked<PublicPaymentRow>[];
-  monthLabel: string;
+  /** This month, "2026-12". */
+  month: string;
 }) {
+  const t = useT();
+  const lang = useLang();
+  const monthLabel = `${monthName(Number(month.slice(5)) - 1, lang)} ${month.slice(0, 4)}`;
   const [filters, setFilters] = useState<OverviewFilters>(NO_FILTERS);
   const [showCollected, setShowCollected] = useState(false);
   const tableRef = useRef<HTMLElement>(null);
@@ -77,11 +82,11 @@ export function OverviewBoard({
       <div className="space-y-3">
         {/* The figures as ruled lines on the sheet: one row each on a phone, columns wider up. */}
         <section
-          aria-label="Ringkasan"
+          aria-label={t("Ringkasan", "Overview")}
           className="grid border-t-[1.5px] border-b border-t-ink border-b-line sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] [&>*]:border-line max-sm:[&>*+*]:border-t sm:max-lg:[&>*:nth-child(n+3)]:border-t sm:max-lg:[&>*:nth-child(even)]:border-l lg:[&>*+*]:border-l"
         >
           <Tile
-            label="Belum dibayar"
+            label={t("Belum dibayar", "Unpaid")}
             value={formatMoney(unpaid)}
             tone={unpaid > 0 ? "late" : "ok"}
             pressed={isFocus("berutang")}
@@ -89,21 +94,21 @@ export function OverviewBoard({
             note={
               unpaid > 0 ? (
                 <>
-                  <Part label="Baru" amount={totals.overdue} pressed={isFocus("baru")} onClick={() => focusOn("baru")} />
-                  <Part label="Lama" amount={totals.oldDebt} pressed={isFocus("lama")} onClick={() => focusOn("lama")} />
+                  <Part label={t("Baru", "New")} amount={totals.overdue} pressed={isFocus("baru")} onClick={() => focusOn("baru")} />
+                  <Part label={t("Lama", "Old")} amount={totals.oldDebt} pressed={isFocus("lama")} onClick={() => focusOn("lama")} />
                 </>
               ) : (
-                "Alhamdulillah, semua lunas"
+                t("Alhamdulillah, semua lunas", "Alhamdulillah, all paid")
               )
             }
           />
           <Tile
-            label="Terkumpul bulan ini"
+            label={t("Terkumpul bulan ini", "Collected this month")}
             value={formatMoney(totals.collected)}
             expanded={monthPayments.length ? showCollected : undefined}
             controls="terkumpul terkumpul-hp"
             onClick={monthPayments.length ? toggleCollected : undefined}
-            note={monthPayments.length ? "Pembayaran yang sudah disetujui" : "Belum ada pembayaran disetujui"}
+            note={monthPayments.length ? t("Pembayaran yang sudah disetujui", "Approved payments") : t("Belum ada pembayaran disetujui", "No approved payments yet")}
             below={
               // On a phone the list opens right under its own row.
               collectedOpen ? (
@@ -120,7 +125,7 @@ export function OverviewBoard({
             }
           />
           <Tile
-            label="Penyewa aktif"
+            label={t("Penyewa aktif", "Active renters")}
             value={totals.active}
             // On for all houses; a house part carries the mark when one house is picked.
             pressed={isFocus("aktif", "Semua")}
@@ -130,12 +135,12 @@ export function OverviewBoard({
             ))}
           />
           <Tile
-            label="Menunggu verifikasi"
+            label={t("Menunggu verifikasi", "Awaiting verification")}
             value={totals.pending}
             tone={totals.pending > 0 ? "wait" : undefined}
             pressed={pendingOn}
             onClick={totals.pending > 0 ? togglePending : undefined}
-            note={totals.pending > 0 ? "Bukti transfer belum dicek" : "Tidak ada"}
+            note={totals.pending > 0 ? t("Bukti transfer belum dicek", "Transfer proofs to check") : t("Tidak ada", "None")}
           />
         </section>
 
@@ -156,7 +161,7 @@ export function OverviewBoard({
 
       <section ref={tableRef} className="scroll-mt-4">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h2 className="display text-[1.6rem] text-ink">Penyewa</h2>
+          <h2 className="display text-[1.6rem] text-ink">{t("Penyewa", "Renters")}</h2>
           <StripLegend states={["lunas", "sebagian", "belum", "berjalan"]} className="" />
         </div>
         <OverviewTable rows={rows} filters={filters} onChange={setFilters} />
@@ -282,17 +287,19 @@ function CollectedPanel({
   monthLabel: string;
   onClose: () => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const split = houses.filter((h) => h.collected > 0);
   const [all, setAll] = useState(false);
   const LATEST = 6;
   const shown = all ? payments : payments.slice(0, LATEST);
   return (
-    <section id={id} ref={ref} className={`slip-in scroll-mt-4 ${rule ? "border-t-[1.5px] border-ink" : ""} ${className}`} aria-label={`Terkumpul ${monthLabel}`}>
+    <section id={id} ref={ref} className={`slip-in scroll-mt-4 ${rule ? "border-t-[1.5px] border-ink" : ""} ${className}`} aria-label={t(`Terkumpul ${monthLabel}`, `Collected in ${monthLabel}`)}>
       <div className="flex items-center justify-between gap-3 py-2.5">
         <p className="min-w-0 text-[0.9rem] text-muted">
-          <span className="font-semibold text-ink">Terkumpul {monthLabel}</span>
+          <span className="font-semibold text-ink">{t(`Terkumpul ${monthLabel}`, `Collected in ${monthLabel}`)}</span>
           {" · "}
-          <span className="tabular">{payments.length}</span> pembayaran
+          <span className="tabular">{payments.length}</span> {t("pembayaran", payments.length === 1 ? "payment" : "payments")}
           {split.length > 1
             ? split.map((h) => (
                 <span key={h.key} className="whitespace-nowrap">
@@ -306,7 +313,7 @@ function CollectedPanel({
           type="button"
           onClick={onClose}
           className="-mr-2 grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-well hover:text-ink"
-          aria-label="Tutup rincian"
+          aria-label={t("Tutup rincian", "Close details")}
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="size-4">
             <path d="m4 4 8 8M12 4l-8 8" />
@@ -320,12 +327,12 @@ function CollectedPanel({
               href={p.href}
               className="group grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-3 hover:bg-well/60 active:bg-well sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
             >
-              <span className="tabular text-[0.92rem] text-ink-2">{formatDateShort(p.tanggal)}</span>
+              <span className="tabular text-[0.92rem] text-ink-2">{formatDateShort(p.tanggal, lang)}</span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold group-hover:underline">{p.nama}</span>
                 <span className="block text-[0.85rem] text-muted">
                   {p.rumah !== "-" ? `${p.rumah} · ` : ""}
-                  {p.untuk === "utang_lama" ? "Cicilan tunggakan lama" : "Sewa"} · {p.metode === "tunai" ? "tunai" : "transfer"}
+                  {p.untuk === "utang_lama" ? t("Cicilan tunggakan lama", "Old arrears instalment") : t("Sewa", "Rent")} · {p.metode === "tunai" ? t("tunai", "cash") : t("transfer", "transfer")}
                 </span>
               </span>
               <span className="numeral text-[1.3rem] text-ok">{formatMoney(p.jumlah)}</span>
@@ -335,7 +342,7 @@ function CollectedPanel({
       </ul>
       {payments.length > LATEST && !all ? (
         <button type="button" onClick={() => setAll(true)} className="-ml-2 mt-1 inline-flex min-h-10 items-center rounded-md px-2 text-[0.92rem] font-semibold text-ink hover:bg-well">
-          Lihat semua ({payments.length})
+          {t("Lihat semua", "See all")} ({payments.length})
         </button>
       ) : null}
     </section>

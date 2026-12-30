@@ -1,6 +1,7 @@
 import { DemoNotes } from "@/app/demo/_parts/Asisten";
+import { demoTitle } from "@/lib/demo/title";
 
-export const metadata = { title: "Catatan" };
+export const generateMetadata = () => demoTitle("Catatan", "Notes");
 
 export default function Page() {
   return <DemoNotes />;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chatSpan, groupNameFromExportFile, groupsNamed, infoFor, infoList, infoText, isStandIn, namesOf, otherGroups, standInChatTab, standInGroups, withImportedUntil, withLiveSince } from "./group-info";
 import { matchByNames } from "./private-logic";
+import { formatInTimeZone, stampInTimeZone } from "./time";
 import { type AsistenGroup, parseGroup, parseGroupInfo } from "./schema";
 
 const KYAI = "120363046589930785@g.us";
@@ -95,6 +96,14 @@ describe("chat_sampai", () => {
   });
   it("uses Sydney time with the right zone in winter too", () => {
     expect(chatSpan(withLiveSince("", "2027-06-30T23:05:00.000Z")!).live).toBe("pesan langsung (live) sejak 1 Jul 2027 09.05 AEST");
+  });
+  it("shows both halves in English on the English website", () => {
+    const both = `13 Des 2026 14.31 AEDT (WhatsApp Mac); ${LIVE}`;
+    expect(chatSpan(both, "en")).toEqual({ until: "13 Dec 2026 14:31 AEDT (WhatsApp Mac)", live: `live messages since ${stampInTimeZone(at, "en")}` });
+    expect(chatSpan("13 Des 2026, live sejak 14 Des", "en")).toEqual({ until: "13 Dec 2026", live: "live messages since 14 Dec" });
+    expect(stampInTimeZone("2027-06-30T23:05:00.000Z", "en")).toBe("1 Jul 2027 09:05 AEST");
+    expect(formatInTimeZone("2026-12-12T03:03:00.000Z", "en")).toBe("Sat 12 Dec 14:03");
+    expect(formatInTimeZone("2026-12-12T03:03:00.000Z")).toBe("Sab 12 Des 14.03");
   });
   it("reads well without an import", () => {
     expect(infoText(info("X", "", "", "", "", "", "", LIVE))).toBe(`Chat tersimpan: ${LIVE}`);

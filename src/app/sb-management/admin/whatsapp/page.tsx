@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { T } from "@/components/Lang";
 import { PageTitle, Skeleton } from "@/components/ui";
 import { WhatsAppConsole } from "@/components/whatsapp/WhatsAppConsole";
 
@@ -10,7 +11,7 @@ export const metadata = { title: "WhatsApp" };
 export default function SewaWhatsAppPage() {
   return (
     <>
-      <PageTitle sub="Bot sewa: pengingat, kuitansi dan bukti bayar dari penyewa.">WhatsApp</PageTitle>
+      <PageTitle sub={<T id="Bot sewa: pengingat, kuitansi dan bukti bayar dari penyewa." en="The rent bot: reminders, receipts and transfer proofs from renters." />}>WhatsApp</PageTitle>
       <Suspense fallback={<Skeleton rows={6} />}>
         <WhatsAppConsole section="sewa" />
       </Suspense>

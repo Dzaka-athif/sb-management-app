@@ -5,7 +5,8 @@
  */
 import { computeStatus, oldDebtStatus } from "../billing/engine";
 import { addDays, type DateStr, diffDays, mondayOf } from "../dates";
-import { formatMoney } from "../format";
+import { formatMoney, type Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { fillTemplate, langOf, receiptTemplateParams, reminderText, renterText, statusReplyText, templateLink } from "../messages";
 import { suggestedOldDebtPart } from "../old-debt-part";
 import type { HistoryWeek, Payment, PaymentMethod, PaymentPurpose, Renter, Room, Snapshot } from "../types";
@@ -191,29 +192,31 @@ function receipt(rent: DemoRent, renter: Renter, p: Payment, total: number, toda
 const cents = (x: number) => Math.round(x * 100) / 100;
 const validAmount = (x: number) => Number.isFinite(x) && x > 0 && x <= 10_000;
 
-export function approvePayment(rent: DemoRent, id: string, today: DateStr, now: string, amount?: number, oldDebtPart?: number): RentChange {
+export function approvePayment(rent: DemoRent, id: string, today: DateStr, now: string, amount?: number, oldDebtPart?: number, lang: Lang = "id"): RentChange {
+  const t = translator(lang);
   const p = rent.snap.payments.find((x) => x.id === id);
   const renter = p && find(rent, p.penyewa_id);
-  if (!p || !renter) return { ok: false, message: "Pembayaran tidak ditemukan" };
-  if (p.status !== "menunggu") return { ok: false, message: `Pembayaran sudah ${p.status}` };
+  if (!p || !renter) return { ok: false, message: t("Pembayaran tidak ditemukan", "Payment not found") };
+  if (p.status !== "menunggu") return { ok: false, message: t(`Pembayaran sudah ${p.status}`, p.status === "ditolak" ? "Payment already rejected" : "Payment already approved") };
   const total = amount ?? p.jumlah;
-  if (!validAmount(total)) return { ok: false, message: "Jumlah harus lebih dari 0" };
+  if (!validAmount(total)) return { ok: false, message: t("Jumlah harus lebih dari 0", "The amount must be more than 0") };
   const left = oldDebtStatus(renter, rent.snap.payments)?.remaining ?? 0;
   const part = cents(Math.max(0, Math.min(oldDebtPart ?? suggestedOldDebtPart(p) ?? 0, total, left)));
   const approved: Payment = { ...p, status: "disetujui", disetujui_pada: now, jumlah: part >= total ? total : cents(total - part), untuk: part >= total ? "utang_lama" : "sewa" };
   const rows = rent.snap.payments.map((x) => (x.id === id ? approved : x));
   if (part > 0 && part < total) rows.push({ ...approved, id: `${p.id}-L`, jumlah: part, untuk: "utang_lama", catatan: `bagian tunggakan lama dari ${p.id}` });
   const r = receipt(withPayments(rent, rows), renter, approved, total, today);
-  return { ok: true, rent: r.rent, sent: r.line, message: `Disetujui: ${renter.nama} ${formatMoney(total)}. Kuitansi dikirim.` };
+  return { ok: true, rent: r.rent, sent: r.line, message: t(`Disetujui: ${renter.nama} ${formatMoney(total)}. Kuitansi dikirim.`, `Approved: ${renter.nama} ${formatMoney(total)}. Receipt sent.`) };
 }
 
-export function rejectPayment(rent: DemoRent, id: string): RentChange {
+export function rejectPayment(rent: DemoRent, id: string, lang: Lang = "id"): RentChange {
+  const t = translator(lang);
   const p = rent.snap.payments.find((x) => x.id === id);
   const renter = p && find(rent, p.penyewa_id);
-  if (!p || !renter) return { ok: false, message: "Pembayaran tidak ditemukan" };
-  if (p.status !== "menunggu") return { ok: false, message: `Pembayaran sudah ${p.status}` };
+  if (!p || !renter) return { ok: false, message: t("Pembayaran tidak ditemukan", "Payment not found") };
+  if (p.status !== "menunggu") return { ok: false, message: t(`Pembayaran sudah ${p.status}`, p.status === "ditolak" ? "Payment already rejected" : "Payment already approved") };
   const r = reply(withPayments(rent, rent.snap.payments.map((x) => (x.id === id ? { ...x, status: "ditolak" as const } : x))), renter, renterText(renter).rejected());
-  return { ok: true, rent: r.rent, sent: r.line, message: `Ditolak. ${renter.nama} sudah diberi tahu untuk menghubungi pengurus.` };
+  return { ok: true, rent: r.rent, sent: r.line, message: t(`Ditolak. ${renter.nama} sudah diberi tahu untuk menghubungi pengurus.`, `Rejected. ${renter.nama} has been told to contact the committee.`) };
 }
 
 export interface NewPayment {
@@ -228,15 +231,16 @@ export interface NewPayment {
 
 const newId = (rent: DemoRent) => `B-${String(rent.snap.payments.length + 1).padStart(3, "0")}`;
 
-export function recordPayment(rent: DemoRent, input: NewPayment, today: DateStr, now: string): RentChange {
+export function recordPayment(rent: DemoRent, input: NewPayment, today: DateStr, now: string, lang: Lang = "id"): RentChange {
+  const t = translator(lang);
   const renter = find(rent, input.renterId);
-  if (!renter) return { ok: false, message: "Pilih penyewa" };
-  if (!validAmount(input.amount)) return { ok: false, message: "Jumlah harus lebih dari 0" };
-  if (!input.date || input.date > today || diffDays(input.date, today) > 366) return { ok: false, message: "Tanggal bayar tidak valid" };
+  if (!renter) return { ok: false, message: t("Pilih penyewa", "Choose a renter") };
+  if (!validAmount(input.amount)) return { ok: false, message: t("Jumlah harus lebih dari 0", "The amount must be more than 0") };
+  if (!input.date || input.date > today || diffDays(input.date, today) > 366) return { ok: false, message: t("Tanggal bayar tidak valid", "Not a valid payment date") };
   if (input.purpose === "utang_lama") {
     const left = oldDebtStatus(renter, rent.snap.payments)?.remaining ?? 0;
-    if (left <= 0) return { ok: false, message: `${renter.nama} tidak punya tunggakan lama.` };
-    if (input.amount > left) return { ok: false, message: `Jumlah melebihi sisa tunggakan lama (${formatMoney(left)}).` };
+    if (left <= 0) return { ok: false, message: t(`${renter.nama} tidak punya tunggakan lama.`, `${renter.nama} has no old arrears.`) };
+    if (input.amount > left) return { ok: false, message: t(`Jumlah melebihi sisa tunggakan lama (${formatMoney(left)}).`, `The amount is more than the old arrears left (${formatMoney(left)}).`) };
   }
   const p: Payment = {
     id: newId(rent),
@@ -256,19 +260,20 @@ export function recordPayment(rent: DemoRent, input: NewPayment, today: DateStr,
     untuk: input.purpose,
   };
   const next = withPayments(rent, [...rent.snap.payments, p]);
-  const done = `Tercatat: ${renter.nama} ${formatMoney(p.jumlah)}.`;
+  const done = t(`Tercatat: ${renter.nama} ${formatMoney(p.jumlah)}.`, `Recorded: ${renter.nama} ${formatMoney(p.jumlah)}.`);
   if (!input.sendReceipt) return { ok: true, rent: next, message: done };
   const r = receipt(next, renter, p, p.jumlah, today);
-  return { ok: true, rent: r.rent, sent: r.line, message: `${done} Kuitansi dikirim.` };
+  return { ok: true, rent: r.rent, sent: r.line, message: `${done} ${t("Kuitansi dikirim.", "Receipt sent.")}` };
 }
 
-export function sendReminder(rent: DemoRent, renterId: string, today: DateStr): RentChange {
+export function sendReminder(rent: DemoRent, renterId: string, today: DateStr, lang: Lang = "id"): RentChange {
+  const t = translator(lang);
   const renter = find(rent, renterId);
-  if (!renter) return { ok: false, message: "Penyewa tidak ditemukan" };
+  if (!renter) return { ok: false, message: t("Penyewa tidak ditemukan", "Renter not found") };
   const s = computeStatus(renter, rent.snap.payments, today);
-  if (s.overdue <= 0) return { ok: false, message: `${renter.nama} tidak punya tunggakan.` };
+  if (s.overdue <= 0) return { ok: false, message: t(`${renter.nama} tidak punya tunggakan.`, `${renter.nama} owes nothing.`) };
   const r = reply(rent, renter, reminderText(renter, s), templateLink("pengingat_sewa", langOf(renter), DEMO, renter.id) ?? undefined);
-  return { ok: true, rent: r.rent, sent: r.line, message: `Pengingat dikirim ke ${renter.nama}.` };
+  return { ok: true, rent: r.rent, sent: r.line, message: t(`Pengingat dikirim ke ${renter.nama}.`, `Reminder sent to ${renter.nama}.`) };
 }
 
 /** What the renter would transfer now: all they owe, else one week. */

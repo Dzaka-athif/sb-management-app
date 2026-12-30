@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AdminQueue } from "@/components/AdminQueue";
+import { T, useLang } from "@/components/Lang";
 import { ParentLink } from "@/components/NavLinks";
 import { Overview } from "@/components/Overview";
 import { PaymentHistory, StatusBlock, WeekGrid } from "@/components/RenterDetail";
@@ -41,6 +42,7 @@ export function DemoOverview() {
 }
 
 export function DemoRenter({ id }: { id: string }) {
+  const lang = useLang();
   const { rent, today } = useDemo();
   const renter = rent.snap.renters.find((r) => r.id === id);
   if (!renter) return null;
@@ -56,13 +58,13 @@ export function DemoRenter({ id }: { id: string }) {
       <div className="space-y-12">
         <div>
           <div className="-mt-3 mb-4">
-            <ParentLink parent={{ href: RENT, label: "Ringkasan" }} />
+            <ParentLink parent={{ href: RENT, label: <T id="Ringkasan" en="Overview" /> }} />
           </div>
-          <StatusBlock renter={renter} status={status} room={roomLabel(renter, rent.snap.rooms)} bleed="page" />
+          <StatusBlock renter={renter} status={status} room={roomLabel(renter, rent.snap.rooms)} bleed="page" lang={lang} />
         </div>
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <WeekGrid renter={renter} status={status} history={history} />
-          <PaymentHistory payments={payments} />
+          <WeekGrid renter={renter} status={status} history={history} lang={lang} />
+          <PaymentHistory payments={payments} lang={lang} />
         </div>
       </div>
     </>
@@ -74,7 +76,7 @@ export function DemoAdmin() {
   return (
     <>
       <DemoNote>
-        Press <span lang="id">Setujui</span> (approve) on the waiting receipt, or <span lang="id">Kirim pengingat</span> (send a reminder) beside someone who is late. The
+        Press <T id={<><span lang="id">Setujui</span> (approve)</>} en="Approve" /> on the waiting receipt, or <T id={<><span lang="id">Kirim pengingat</span> (send a reminder)</>} en="Send reminder" /> beside someone who is late. The
         message the renter would get appears at the bottom.
       </DemoNote>
       <PageTitle>Admin</PageTitle>
@@ -94,7 +96,9 @@ export function DemoRecord() {
   return (
     <>
       <DemoNote>For cash. Choose a renter and an amount, and the form shows which weeks it will cover before you save.</DemoNote>
-      <PageTitle>Catat pembayaran</PageTitle>
+      <PageTitle>
+        <T id="Catat pembayaran" en="Record a payment" />
+      </PageTitle>
       <RecordForm snap={rent.snap} today={today} action={rentActions.record} />
     </>
   );

@@ -1,5 +1,5 @@
 import { addDays, isoWeekday, maxDate, type DateStr } from "@/lib/dates";
-import { formatDateShort } from "@/lib/format";
+import { formatDateShort, type Lang } from "@/lib/format";
 import { displayName } from "./people";
 import { bersihGroupFor, bersihMembers, planJumatFor } from "./rotation";
 import { kindStep } from "./steps";
@@ -19,26 +19,26 @@ export interface NextPiket {
  * (Saturday and Sunday, so still the next one on its Sunday). Monday to Friday
  * that is Jumatan; Saturday and Sunday it is that weekend's bersih masjid.
  */
-export function nextPiket(today: DateStr): NextPiket {
+export function nextPiket(today: DateStr, lang: Lang = "id"): NextPiket {
   const wd = isoWeekday(today); // Monday 0 … Sunday 6
   if (wd >= 5) {
     const saturday = wd === 5 ? today : addDays(today, -1);
     return {
       jenis: "bersih",
       tanggal: saturday,
-      label: `Piket bersih masjid, ${wd === 5 ? "hari ini & besok" : "hari ini"}`,
+      label: lang === "en" ? `Masjid cleaning, ${wd === 5 ? "today & tomorrow" : "today"}` : `Piket bersih masjid, ${wd === 5 ? "hari ini & besok" : "hari ini"}`,
     };
   }
   const friday = addDays(today, 4 - wd);
   return {
     jenis: "jumat",
     tanggal: friday,
-    label: `Piket Jumatan, ${friday === today ? "hari ini" : formatDateShort(friday)}`,
+    label: lang === "en" ? `Friday duty, ${friday === today ? "today" : formatDateShort(friday, lang)}` : `Piket Jumatan, ${friday === today ? "hari ini" : formatDateShort(friday)}`,
   };
 }
 
 /** The same, without the kinds that are switched off and the weeks an admin cancelled. Null when neither runs. */
-export function nextActivePiket(data: PiketData, today: DateStr): NextPiket | null {
+export function nextActivePiket(data: PiketData, today: DateStr, lang: Lang = "id"): NextPiket | null {
   const runs = (n: NextPiket) => {
     const recs = data.records.filter((r) => r.jenis === n.jenis && r.tanggal === n.tanggal);
     if (recs.length) return recs.some((r) => r.status !== "batal");
@@ -47,8 +47,9 @@ export function nextActivePiket(data: PiketData, today: DateStr): NextPiket | nu
   // Each step goes to the day after the piket just passed over: Friday, that weekend, the next Friday, …
   let day = today;
   for (let i = 0; i < 12; i++) {
-    const n = nextPiket(day);
-    if (runs(n)) return i === 0 ? n : { ...n, label: `Piket ${n.jenis === "jumat" ? "Jumatan" : "bersih masjid"}, ${formatDateShort(n.tanggal)}` };
+    const n = nextPiket(day, lang);
+    const name = lang === "en" ? (n.jenis === "jumat" ? "Friday duty" : "Masjid cleaning") : n.jenis === "jumat" ? "Piket Jumatan" : "Piket bersih masjid";
+    if (runs(n)) return i === 0 ? n : { ...n, label: `${name}, ${formatDateShort(n.tanggal, lang)}` };
     day = addDays(n.tanggal, n.jenis === "jumat" ? 1 : 2);
   }
   return null;

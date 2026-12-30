@@ -4,6 +4,8 @@
  */
 import { addDays, type DateStr, monthKey } from "../dates";
 import { bersihAnnouncement, bulanTahun, hariTanggal, jumatAnnouncement, khotbahMonthAnnouncement, lainAnnouncement, type LainAnnouncement, tanggalPanjang, weekendPanjang } from "./messages";
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { awayOn, canonicalName, displayName, findPerson, nameKey, sameName } from "./people";
 import { bersihGroupFor, bersihMembers, formatCursor, parseCursor, planJumatFor } from "./rotation";
 import { kindStep, pengingatOf, stepOn } from "./steps";
@@ -15,7 +17,13 @@ export type PiketDraft = Omit<PiketRecord, "id" | "dibuat_pada">;
 const dn = (data: PiketData, n: string) => displayName(data.people, n);
 
 /** What a week is called. `data` gives a pengingat made in chat its name. */
-export function recordLabel(rec: Pick<PiketRecord, "jenis" | "tanggal" | "pengingat">, data?: PiketData): string {
+export function recordLabel(rec: Pick<PiketRecord, "jenis" | "tanggal" | "pengingat">, data?: PiketData, lang: Lang = "id"): string {
+  if (lang === "en") {
+    if (rec.jenis === "lain") return `${(data && pengingatOf(data, rec)?.nama) || "reminder"} ${hariTanggal(rec.tanggal, lang)}`;
+    if (rec.jenis === "jumat") return `Friday duty ${tanggalPanjang(rec.tanggal, true, lang)}`;
+    if (rec.jenis === "bersih") return `masjid cleaning ${weekendPanjang(rec.tanggal, addDays(rec.tanggal, 1), lang)}`;
+    return `khotbah schedule ${bulanTahun(monthKey(rec.tanggal), lang)}`;
+  }
   if (rec.jenis === "lain") return `${(data && pengingatOf(data, rec)?.nama) || "pengingat"} ${hariTanggal(rec.tanggal)}`;
   if (rec.jenis === "jumat") return `piket Jumat ${tanggalPanjang(rec.tanggal)}`;
   if (rec.jenis === "bersih") return `piket bersih masjid ${weekendPanjang(rec.tanggal, addDays(rec.tanggal, 1))}`;
@@ -77,7 +85,8 @@ export function khotbahMonthText(data: PiketData, month: string): string {
 }
 
 /** Problems the owner should see before sending: names without a phone, names not in Orang. */
-export function recordWarnings(data: PiketData, rec: PiketRecord): string[] {
+export function recordWarnings(data: PiketData, rec: PiketRecord, lang: Lang = "id"): string[] {
+  const t = translator(lang);
   const names = recipientsOf(data, rec).map((r) => r.nama);
   const out: string[] = [];
   const unknown = names.filter((n) => !findPerson(data.people, n));
@@ -85,12 +94,12 @@ export function recordWarnings(data: PiketData, rec: PiketRecord): string[] {
     const p = findPerson(data.people, n);
     return p && !p.no_wa;
   });
-  if (unknown.length) out.push(`Belum ada di tab Orang: ${unknown.join(", ")}`);
+  if (unknown.length) out.push(t(`Belum ada di tab Orang: ${unknown.join(", ")}`, `Not in the Orang tab yet: ${unknown.join(", ")}`));
   const wantsPhone = noPhone.length > 0 && (stepOn(data, rec, "pesan_pribadi") || stepOn(data, rec, "cek"));
-  if (wantsPhone) out.push(`Belum ada nomor WA: ${noPhone.map((n) => dn(data, n)).join(", ")}`);
+  if (wantsPhone) out.push(t(`Belum ada nomor WA: ${noPhone.map((n) => dn(data, n)).join(", ")}`, `No WhatsApp number yet: ${noPhone.map((n) => dn(data, n)).join(", ")}`));
   if (rec.jenis === "jumat") {
     const day = data.khotbah.find((k) => k.tanggal === rec.tanggal);
-    if (!day?.khotib || !day?.muadzin) out.push("Khotib/muadzin Jumat ini belum diisi di JadwalKhotbah");
+    if (!day?.khotib || !day?.muadzin) out.push(t("Khotib/muadzin Jumat ini belum diisi di JadwalKhotbah", "This Friday's khotib/muadzin isn't filled in on the JadwalKhotbah tab yet"));
   }
   return out;
 }
@@ -206,9 +215,16 @@ export function khotbahDraft(month: string): PiketDraft {
 }
 
 /** A waiting Friday worked out again from its place in the queue: after someone was marked, or its khotib or muadzin changed. */
-export function replanJumat(data: PiketData, rec: PiketRecord, ditandai = rec.ditandai): { ok: true; patch: Partial<PiketRecord> } | { ok: false; message: string } {
+export function replanJumat(data: PiketData, rec: PiketRecord, ditandai = rec.ditandai, lang: Lang = "id"): { ok: true; patch: Partial<PiketRecord> } | { ok: false; message: string } {
   const later = data.records.find((r) => r.jenis === "jumat" && r.status !== "batal" && r.tanggal > rec.tanggal);
-  if (later) return { ok: false, message: `Jadwal ${recordLabel(later)} sudah dibuat dari urutan minggu ini, jadi minggu ini tidak bisa diubah lagi.` };
+  if (later)
+    return {
+      ok: false,
+      message: translator(lang)(
+        `Jadwal ${recordLabel(later)} sudah dibuat dari urutan minggu ini, jadi minggu ini tidak bisa diubah lagi.`,
+        `The ${recordLabel(later, undefined, "en")} roster already follows on from this week, so this week can't be changed any more.`,
+      ),
+    };
   const cursor = parseCursor(rec.posisi_awal);
   const state = cursor ? { cursor, deferred: rec.ditunda_awal } : undefined;
   const w = planJumatFor(data, rec.tanggal, ditandai, state);
@@ -224,8 +240,10 @@ export function unavailableChange(
   rec: PiketRecord,
   name: string,
   unavailable: boolean,
+  lang: Lang = "id",
 ): { ok: true; message: string; patch: Partial<PiketRecord> } | { ok: false; message: string } {
-  if (rec.status !== "menunggu") return { ok: false, message: `Pesan ${recordLabel(rec, data)} sudah dikirim, tidak bisa diubah lagi.` };
+  const t = translator(lang);
+  if (rec.status !== "menunggu") return { ok: false, message: t(`Pesan ${recordLabel(rec, data)} sudah dikirim, tidak bisa diubah lagi.`, `The messages for ${recordLabel(rec, data, "en")} have been sent, so it can't be changed any more.`) };
   const nama = canonicalName(data.people, name);
   const ditandai = unavailable
     ? rec.ditandai.some((m) => sameName(m, nama))
@@ -235,19 +253,22 @@ export function unavailableChange(
   let patch: Partial<PiketRecord> = { ditandai };
 
   if (rec.jenis === "jumat") {
-    const again = replanJumat(data, rec, ditandai);
+    const again = replanJumat(data, rec, ditandai, lang);
     if (!again.ok) return again;
     patch = again.patch;
   } else if (rec.jenis === "bersih") {
-    if (!rec.anggota.some((m) => sameName(m, nama))) return { ok: false, message: `${dn(data, nama)} tidak ada di grup minggu ini.` };
+    if (!rec.anggota.some((m) => sameName(m, nama))) return { ok: false, message: t(`${dn(data, nama)} tidak ada di grup minggu ini.`, `${dn(data, nama)} isn't in this week's group.`) };
   } else if (rec.jenis === "lain") {
     const on = rec.anggota.some((m) => sameName(m, nama));
     const off = rec.ditandai.some((m) => sameName(m, nama));
-    if (unavailable ? !on && !off : !off) return { ok: false, message: `${dn(data, nama)} tidak ada di ${recordLabel(rec, data)}.` };
+    if (unavailable ? !on && !off : !off) return { ok: false, message: t(`${dn(data, nama)} tidak ada di ${recordLabel(rec, data)}.`, `${dn(data, nama)} isn't in ${recordLabel(rec, data, "en")}.`) };
     patch = { ...patch, anggota: unavailable ? rec.anggota.filter((m) => !sameName(m, nama)) : on ? rec.anggota : [...rec.anggota, nama] };
   } else {
-    return { ok: false, message: "Jadwal khotbah bulanan diubah lewat asisten atau tab JadwalKhotbah." };
+    return { ok: false, message: t("Jadwal khotbah bulanan diubah lewat asisten atau tab JadwalKhotbah.", "Change the monthly khotbah schedule through the assistant or the JadwalKhotbah tab.") };
   }
 
-  return { ok: true, message: unavailable ? `${dn(data, nama)} ditandai berhalangan.` : `${dn(data, nama)} batal berhalangan.`, patch };
+  return { ok: true, message: unavailable
+      ? t(`${dn(data, nama)} ditandai berhalangan.`, `${dn(data, nama)} marked as unavailable.`)
+      : t(`${dn(data, nama)} batal berhalangan.`, `${dn(data, nama)} is available again.`),
+     patch };
 }

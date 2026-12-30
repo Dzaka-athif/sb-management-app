@@ -1,3 +1,4 @@
+import type { Pair } from "./i18n/shared";
 import { oldDebtStatus } from "./billing/engine";
 import { normalizePhone, type NamedPhone } from "./phone";
 import type { Payment, Renter } from "./types";
@@ -24,7 +25,8 @@ export interface BroadcastRecipient {
   name: string;
   group: "id" | "en" | "admin";
   /** Why they're included, for the preview. */
-  reason: string;
+  /** Why they are on the list, in both languages. */
+  reason: Pair;
 }
 
 export function newNumberRecipients(renters: Renter[], payments: Payment[], admins: NamedPhone[], notify: NamedPhone[] = []): BroadcastRecipient[] {
@@ -35,14 +37,14 @@ export function newNumberRecipients(renters: Renter[], payments: Payment[], admi
     const phone = normalizePhone(a.phone);
     if (!phone || seen.has(phone)) continue;
     seen.add(phone);
-    out.push({ phone, name: a.name || phone, group: "admin", reason: "admin" });
+    out.push({ phone, name: a.name || phone, group: "admin", reason: ["admin", "admin"] });
   }
   // Payment-notification contacts (Pak Harun, Om Darto) get their alerts from the new number too.
   for (const n of notify) {
     const phone = normalizePhone(n.phone);
     if (!phone || seen.has(phone)) continue;
     seen.add(phone);
-    out.push({ phone, name: n.name || phone, group: "admin", reason: "notifikasi bayar" });
+    out.push({ phone, name: n.name || phone, group: "admin", reason: ["notifikasi bayar", "payment notifications"] });
   }
   for (const r of renters) {
     const phone = normalizePhone(r.no_wa);
@@ -55,7 +57,7 @@ export function newNumberRecipients(renters: Renter[], payments: Payment[], admi
       phone,
       name: r.nama,
       group: r.bahasa === "en" ? "en" : "id",
-      reason: r.status === "aktif" ? (owesOld ? "aktif + tunggakan lama" : "aktif") : "tunggakan lama",
+      reason: r.status === "aktif" ? (owesOld ? ["aktif + tunggakan lama", "active + old arrears"] : ["aktif", "active"]) : ["tunggakan lama", "old arrears"],
     });
   }
   return out;

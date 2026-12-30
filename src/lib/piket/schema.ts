@@ -238,7 +238,7 @@ export type PiketRaw = Record<string, Cell[][]>;
 
 export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
   const warnings: PiketWarning[] = [];
-  const warn = (tab: string, i: number, message: string) => warnings.push({ tab, row: i + 2, message });
+  const warn = (tab: string, i: number, message: string, en: string) => warnings.push({ tab, row: i + 2, message, en });
   const rows = (tab: PiketTab) => (raw[tab] ?? []).map((r, i) => ({ r, i })).filter(({ r }) => !isBlank(r));
 
   const people: Person[] = [];
@@ -247,10 +247,10 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const o = rowToObject(PIKET_TABS.orang, r);
     const nama = cellStr(o.nama);
     if (!nama) {
-      warn(PIKET_TABS.orang, i, "nama kosong");
+      warn(PIKET_TABS.orang, i, "nama kosong", "no name");
       continue;
     }
-    if (seen.has(nama.toLowerCase())) warn(PIKET_TABS.orang, i, `nama ganda: ${nama}`);
+    if (seen.has(nama.toLowerCase())) warn(PIKET_TABS.orang, i, `nama ganda: ${nama}`, `duplicate name: ${nama}`);
     seen.add(nama.toLowerCase());
     people.push({ nama, panggilan: cellStr(o.panggilan), no_wa: normalizePhone(cellStr(o.no_wa)), catatan: cellStr(o.catatan) });
   }
@@ -258,7 +258,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
   const groupNumber = (tab: string, v: Cell, i: number): number | null => {
     const n = Number(cellStr(v));
     if (!Number.isInteger(n) || n <= 0) {
-      warn(tab, i, `grup bukan angka: "${cellStr(v)}"`);
+      warn(tab, i, `grup bukan angka: "${cellStr(v)}"`, `group isn't a number: "${cellStr(v)}"`);
       return null;
     }
     return n;
@@ -280,7 +280,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const leader = cellStr(r[1]);
     const anggota = r.slice(2).map(cellStr).filter(Boolean);
     if (!leader && !anggota.length) continue;
-    if (!leader) warn(PIKET_TABS.grupBersih, i, `grup ${grup} belum punya leader`);
+    if (!leader) warn(PIKET_TABS.grupBersih, i, `grup ${grup} belum punya leader`, `group ${grup} has no leader yet`);
     bersihGroups.push({ grup, leader, anggota });
   }
   bersihGroups.sort((a, b) => a.grup - b.grup);
@@ -290,7 +290,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const o = rowToObject(PIKET_TABS.khotbah, r);
     const tanggal = parseLooseDate(o.tanggal, today);
     if (!tanggal) {
-      warn(PIKET_TABS.khotbah, i, `tanggal tidak dikenali: "${cellStr(o.tanggal)}"`);
+      warn(PIKET_TABS.khotbah, i, `tanggal tidak dikenali: "${cellStr(o.tanggal)}"`, `date not recognised: "${cellStr(o.tanggal)}"`);
       continue;
     }
     khotbah.push({
@@ -311,7 +311,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const dari = parseLooseDate(o.dari, today);
     const sampai = cellStr(o.sampai) ? parseLooseDate(o.sampai, today) : dari;
     if (!nama || !dari || !sampai) {
-      warn(PIKET_TABS.berhalangan, i, "isi nama, dari dan sampai (tanggal)");
+      warn(PIKET_TABS.berhalangan, i, "isi nama, dari dan sampai (tanggal)", "fill in nama, dari and sampai (dates)");
       continue;
     }
     away.push({ nama, dari, sampai, catatan: cellStr(o.catatan) });
@@ -324,7 +324,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const status = pick<PiketStatus>(PIKET_STATUSES, o.status, "menunggu");
     const tanggal = parseLooseDate(o.tanggal, today);
     if (!cellStr(o.id) || !jenis || !status || !tanggal) {
-      warn(PIKET_TABS.piket, i, "baris tidak lengkap (id, jenis, tanggal, status)");
+      warn(PIKET_TABS.piket, i, "baris tidak lengkap (id, jenis, tanggal, status)", "incomplete row (id, jenis, tanggal, status)");
       continue;
     }
     records.push({
@@ -358,7 +358,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const kafaroh = pick<KafarohStatus>(KAFAROH_STATUSES, o.kafaroh, "");
     const tanggal = parseLooseDate(o.tanggal, today);
     if (!cellStr(o.id) || !jenis || !peran || status === null || kafaroh === null || !tanggal) {
-      warn(PIKET_TABS.kehadiran, i, "baris tidak lengkap atau isinya tidak dikenali");
+      warn(PIKET_TABS.kehadiran, i, "baris tidak lengkap atau isinya tidak dikenali", "incomplete row, or a value isn't recognised");
       continue;
     }
     attendance.push({
@@ -384,7 +384,7 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const ulang = pick<Ulang>(ULANG, o.ulang, "minggu");
     const mulai = parseLooseDate(o.mulai, today);
     if (!cellStr(o.id) || !cellStr(o.nama) || !ulang || !mulai) {
-      warn(PIKET_TABS.pengingat, i, "baris tidak lengkap (id, nama, ulang, mulai)");
+      warn(PIKET_TABS.pengingat, i, "baris tidak lengkap (id, nama, ulang, mulai)", "incomplete row (id, nama, ulang, mulai)");
       continue;
     }
     const int = (v: Cell, fallback: number, min: number, max: number) => {
@@ -424,21 +424,21 @@ export function parsePiket(raw: PiketRaw, today: DateStr): PiketData {
     const o = rowToObject(PIKET_TABS.jadwalPengingat, r);
     const tanggal = parseLooseDate(o.tanggal, today);
     if (!cellStr(o.pengingat) || !tanggal) {
-      warn(PIKET_TABS.jadwalPengingat, i, "isi pengingat (id) dan tanggal");
+      warn(PIKET_TABS.jadwalPengingat, i, "isi pengingat (id) dan tanggal", "fill in pengingat (id) and tanggal");
       continue;
     }
     jadwalPengingat.push({ pengingat: cellStr(o.pengingat), tanggal, petugas: splitList(o.petugas), keterangan: cellStr(o.keterangan), libur: cellStr(o.libur).toLowerCase() === "ya" });
   }
   jadwalPengingat.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
 
-  const settings = parseSettings(raw[PIKET_TABS.pengaturan] ?? [], today, (i, m) => warn(PIKET_TABS.pengaturan, i, m));
+  const settings = parseSettings(raw[PIKET_TABS.pengaturan] ?? [], today, (i, m, en) => warn(PIKET_TABS.pengaturan, i, m, en));
 
   // Cross-checks: every roster name should be in Orang.
   const known = new Set(people.map((p) => p.nama.toLowerCase()));
   const missing = new Set<string>();
   for (const g of jumatGroups) for (const n of g.anggota) if (!known.has(n.toLowerCase())) missing.add(n);
   for (const g of bersihGroups) for (const n of [g.leader, ...g.anggota]) if (n && !known.has(n.toLowerCase())) missing.add(n);
-  for (const n of missing) warnings.push({ tab: PIKET_TABS.orang, row: 0, message: `${n} ada di grup tapi belum ada di tab Orang` });
+  for (const n of missing) warnings.push({ tab: PIKET_TABS.orang, row: 0, message: `${n} ada di grup tapi belum ada di tab Orang`, en: `${n} is in a group but not on the Orang tab yet` });
 
   return { people, jumatGroups, bersihGroups, khotbah, away, records, attendance, pengingat, jadwalPengingat, settings, warnings };
 }
@@ -448,12 +448,12 @@ export function parseLangkah(v: Cell): Langkah[] {
   return LANGKAH.filter((l) => on.includes(l));
 }
 
-export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, m: string) => void = () => {}): PiketSettings {
+export function parseSettings(rows: Cell[][], today: DateStr, warn: (i: number, m: string, en: string) => void = () => {}): PiketSettings {
   const map = new Map<string, string>();
   rows.forEach((r, i) => {
     const k = cellStr(r[0]).toLowerCase();
     if (!k) return;
-    if (map.has(k)) warn(i, `kunci ganda: ${k}`);
+    if (map.has(k)) warn(i, `kunci ganda: ${k}`, `duplicate key: ${k}`);
     map.set(k, r[1] === null || r[1] === undefined ? "" : String(r[1]));
   });
   const d = DEFAULT_SETTINGS;

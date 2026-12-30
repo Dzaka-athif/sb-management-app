@@ -4,6 +4,8 @@ import type { Backend } from "../db/backend";
 import { MemoryBackend } from "../db/memory-backend";
 import { newId } from "../db/store";
 import { env } from "../env";
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { appendHistory } from "./address";
 import { calendarRows, type MonthCalendar, parseCalendars } from "./calendar";
 import {
@@ -345,18 +347,25 @@ export async function noteLiveSince(group: AsistenGroup, info: GroupInfo | undef
  * Refused when either is already linked elsewhere, or both have their own
  * chat tab, since the two histories can't be merged here.
  */
-export async function linkGroupInfo(grupId: string, infoNama: string): Promise<{ ok: true; group: AsistenGroup; info: GroupInfo } | { ok: false; message: string }> {
+export async function linkGroupInfo(grupId: string, infoNama: string, lang: Lang = "id"): Promise<{ ok: true; group: AsistenGroup; info: GroupInfo } | { ok: false; message: string }> {
+  const t = translator(lang);
   const data = await readAsisten({ withLogs: false });
   const group = data.groups.find((g) => g.id === grupId);
   const info = data.infos.find((i) => i.nama === infoNama);
-  if (!group || !info) return { ok: false, message: "Grup atau chat yang diimpor tidak ditemukan. Muat ulang halaman." };
+  if (!group || !info) return { ok: false, message: t("Grup atau chat yang diimpor tidak ditemukan. Muat ulang halaman.", "Group or imported chat not found. Reload the page.") };
   const current = infoFor(group, data.infos);
   if (current === info) return { ok: true, group, info };
-  if (current) return { ok: false, message: `Grup ini sudah tersambung dengan chat "${current.nama}".` };
+  if (current) return { ok: false, message: t(`Grup ini sudah tersambung dengan chat "${current.nama}".`, `This group is already linked to the chat "${current.nama}".`) };
   const other = data.groups.find((g) => g.id !== group.id && infoFor(g, data.infos) === info);
-  if (other) return { ok: false, message: `Chat "${info.nama}" sudah tersambung dengan grup ${other.nama || "lain"}.` };
+  if (other) return { ok: false, message: t(`Chat "${info.nama}" sudah tersambung dengan grup ${other.nama || "lain"}.`, `The chat "${info.nama}" is already linked to ${other.nama ? `the group ${other.nama}` : "another group"}.`) };
   if (group.tab_chat && info.tab_chat && group.tab_chat !== info.tab_chat)
-    return { ok: false, message: `Grup ini sudah punya riwayat chat sendiri (tab "${group.tab_chat}"), terpisah dari chat yang diimpor (tab "${info.tab_chat}"). Keduanya tidak bisa digabung dari sini.` };
+    return {
+      ok: false,
+      message: t(
+        `Grup ini sudah punya riwayat chat sendiri (tab "${group.tab_chat}"), terpisah dari chat yang diimpor (tab "${info.tab_chat}"). Keduanya tidak bisa digabung dari sini.`,
+        `This group already has its own chat history (tab "${group.tab_chat}"), separate from the imported chat (tab "${info.tab_chat}"). The two can't be merged from here.`,
+      ),
+    };
   await setInfoCell(info.nama, "id_grup", group.id);
   if (!group.tab_chat && info.tab_chat) await updateGroup(group.id, { tab_chat: info.tab_chat });
   return { ok: true, group, info };

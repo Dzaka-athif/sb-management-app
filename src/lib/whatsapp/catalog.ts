@@ -1,3 +1,4 @@
+import type { Pair } from "../i18n/shared";
 import { TEMPLATE_LINKS, TEMPLATE_TEXT, type TemplateName } from "../messages";
 import { PIKET_TEMPLATES, type PiketTemplateName } from "../piket/templates";
 
@@ -15,11 +16,11 @@ export type Segment = { text: string; value?: boolean };
 export interface CatalogEntry {
   key: string;
   section: CatalogSection;
-  label: string;
-  /** Who gets it. */
-  to: string;
+  label: Pair;
+  /** Who gets it, for "Ke …" / "To …". */
+  to: Pair;
   /** When it goes out. */
-  when: string;
+  when: Pair;
   /** Language versions, Indonesian first. */
   versions: { lang: "id" | "en"; segments: Segment[] }[];
   /** Buttons under the message (sent as a link or numbered replies through a gateway). */
@@ -39,19 +40,19 @@ export function fillSegments(body: string, params: string[]): Segment[] {
   return out;
 }
 
-const RENT: { name: TemplateName; label: string; to: string; when: string; examples: Partial<Record<"id" | "en", string[]>> }[] = [
+const RENT: { name: TemplateName; label: Pair; to: Pair; when: Pair; examples: Partial<Record<"id" | "en", string[]>> }[] = [
   {
     name: "pengingat_sewa",
-    label: "Pengingat sewa",
-    to: "Penyewa yang terlambat",
-    when: "Pagi hari sesuai jadwal pengingat",
+    label: ["Pengingat sewa", "Rent reminder"],
+    to: ["Penyewa yang terlambat", "renters who are overdue"],
+    when: ["Pagi hari sesuai jadwal pengingat", "In the morning, on the reminder schedule"],
     examples: { id: ["Bu Rina", "16–22 Nov 2026", "$80"], en: ["Mrs Rina", "16–22 Nov 2026", "$80"] },
   },
   {
     name: "kuitansi_pembayaran",
-    label: "Kuitansi pembayaran",
-    to: "Penyewa",
-    when: "Setelah pembayaran tercatat",
+    label: ["Kuitansi pembayaran", "Payment receipt"],
+    to: ["Penyewa", "the renter"],
+    when: ["Setelah pembayaran tercatat", "After a payment is recorded"],
     examples: {
       id: ["Bu Rina", "$80 (transfer)", "23 Nov 2026", "lunas s/d 22 Nov 2026"],
       en: ["Mrs Rina", "$80 (transfer)", "23 Nov 2026", "paid up to 22 Nov 2026"],
@@ -59,43 +60,43 @@ const RENT: { name: TemplateName; label: string; to: string; when: string; examp
   },
   {
     name: "pengingat_tunggakan_lama",
-    label: "Pengingat tunggakan lama",
-    to: "Penyewa yang masih punya tunggakan lama",
-    when: "Tanggal 1 tiap bulan, atau tombol di halaman penyewa",
+    label: ["Pengingat tunggakan lama", "Old arrears reminder"],
+    to: ["Penyewa yang masih punya tunggakan lama", "renters who still have old arrears"],
+    when: ["Tanggal 1 tiap bulan, atau tombol di halaman penyewa", "On the 1st of each month, or from the button on the renter's page"],
     examples: { id: ["Mas Bima", "$160", "$300"], en: ["Bima", "$160", "$300"] },
   },
   {
     name: "notifikasi_admin",
-    label: "Pembayaran baru",
-    to: "Pengurus",
-    when: "Saat bukti bayar masuk, bila kartu persetujuan tidak bisa dikirim",
+    label: ["Pembayaran baru", "New payment"],
+    to: ["Pengurus", "the committee"],
+    when: ["Saat bukti bayar masuk, bila kartu persetujuan tidak bisa dikirim", "When a payment proof arrives, if the approval card can't be sent"],
     examples: { id: ["Rina (SB7 Kamar Tamu 1)", "$80", "23 Nov 2026", "menunggu persetujuan"] },
   },
   {
     name: "info_pembayaran",
-    label: "Info pembayaran diterima",
-    to: "Penerima notifikasi bayar",
-    when: "Setelah pembayaran disetujui",
+    label: ["Info pembayaran diterima", "Payment received notice"],
+    to: ["Penerima notifikasi bayar", "payment notification contacts"],
+    when: ["Setelah pembayaran disetujui", "After a payment is approved"],
     examples: { id: ["Rina (SB7 Kamar Tamu 1)", "$80", "23 Nov 2026", "lunas s/d 22 Nov 2026"] },
   },
   {
     name: "ringkasan_mingguan",
-    label: "Ringkasan mingguan",
-    to: "Pengurus",
-    when: "Senin pagi",
+    label: ["Ringkasan mingguan", "Weekly summary"],
+    to: ["Pengurus", "the committee"],
+    when: ["Senin pagi", "Monday morning"],
     examples: { id: ["Senin, 23 Nov 2026", "2 orang", "$240", "1 pembayaran"] },
   },
 ];
 
-const PIKET: { name: PiketTemplateName; label: string; to: string; when: string }[] = [
-  { name: "piket_siap_admin", label: "Pengumuman siap dicek", to: "Pengurus", when: "Saat draf pengumuman dibuat" },
-  { name: "piket_jumat_tugas", label: "Giliran piket Jumatan", to: "Petugas piket", when: "Setelah pengumuman Jumat disetujui" },
-  { name: "khotbah_pengingat", label: "Pengingat khotib dan muadzin", to: "Khotib dan muadzin", when: "Minggu sebelum Jumat" },
-  { name: "khotbah_jadwal", label: "Jadwal khotbah bulanan", to: "Khotib dan muadzin", when: "Saat jadwal sebulan lengkap" },
-  { name: "piket_bersih_leader", label: "Leader bersih masjid", to: "Leader kelompok", when: "Setelah pengumuman bersih disetujui" },
-  { name: "piket_bersih_anggota", label: "Giliran bersih masjid", to: "Anggota kelompok", when: "Setelah pengumuman bersih disetujui" },
-  { name: "piket_cek", label: "Cek sudah atau belum", to: "Petugas", when: "Setelah waktu piket" },
-  { name: "kafaroh_pengingat", label: "Pengingat kafaroh", to: "Yang belum bersih-bersih", when: "Mingguan sampai lunas" },
+const PIKET: { name: PiketTemplateName; label: Pair; to: Pair; when: Pair }[] = [
+  { name: "piket_siap_admin", label: ["Pengumuman siap dicek", "Announcement ready to check"], to: ["Pengurus", "the committee"], when: ["Saat draf pengumuman dibuat", "When a draft announcement is made"] },
+  { name: "piket_jumat_tugas", label: ["Giliran piket Jumatan", "Friday duty turn"], to: ["Petugas piket", "people on duty"], when: ["Setelah pengumuman Jumat disetujui", "After the Friday announcement is approved"] },
+  { name: "khotbah_pengingat", label: ["Pengingat khotib dan muadzin", "Khotib and muadzin reminder"], to: ["Khotib dan muadzin", "the khotib and muadzin"], when: ["Minggu sebelum Jumat", "The Sunday before Friday"] },
+  { name: "khotbah_jadwal", label: ["Jadwal khotbah bulanan", "Monthly khotbah schedule"], to: ["Khotib dan muadzin", "the khotib and muadzin"], when: ["Saat jadwal sebulan lengkap", "When a month's schedule is complete"] },
+  { name: "piket_bersih_leader", label: ["Leader bersih masjid", "Masjid cleaning leader"], to: ["Leader kelompok", "the group's leader"], when: ["Setelah pengumuman bersih disetujui", "After the cleaning announcement is approved"] },
+  { name: "piket_bersih_anggota", label: ["Giliran bersih masjid", "Masjid cleaning turn"], to: ["Anggota kelompok", "the group's members"], when: ["Setelah pengumuman bersih disetujui", "After the cleaning announcement is approved"] },
+  { name: "piket_cek", label: ["Cek sudah atau belum", "Done or not check"], to: ["Petugas", "people on duty"], when: ["Setelah waktu piket", "After the duty"] },
+  { name: "kafaroh_pengingat", label: ["Pengingat kafaroh", "Kafaroh reminder"], to: ["Yang belum bersih-bersih", "those who missed the cleaning"], when: ["Mingguan sampai lunas", "Weekly until paid"] },
 ];
 
 export function messageCatalog(): CatalogEntry[] {

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { T } from "@/components/Lang";
 import { Door, Status, StatusBlank } from "@/components/Doors";
 import { DateTile } from "@/components/RenterDetail";
 import { DateLine } from "@/components/ui";
 import { isAdmin } from "@/lib/auth";
+import { getLang, getT } from "@/lib/i18n/server";
 import { getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
@@ -34,19 +36,32 @@ export default function HomePage() {
         </Suspense>
       </div>
       <p className="mt-4 text-pretty text-ink-2">
-        Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, pengingat, atau asisten WhatsApp.
+        <T
+          id="Pilih bagian yang ingin dibuka: sewa Rumah Sabilillah, pengingat, atau asisten WhatsApp."
+          en="Choose a section to open: Rumah Sabilillah rent, reminders, or the WhatsApp assistant."
+        />
       </p>
 
       <p className="mt-1.5 text-pretty text-ink-2">
-        Penyewa? Buka link pribadi di pesan WhatsApp Anda, atau balas pesan itu dengan kata <b className="font-semibold text-ink">status</b> untuk
-        mendapat link baru.
+        <T
+          id={
+            <>
+              Penyewa? Buka link pribadi di pesan WhatsApp Anda, atau balas pesan itu dengan kata <b className="font-semibold text-ink">status</b> untuk mendapat link baru.
+            </>
+          }
+          en={
+            <>
+              Are you a renter? Open the private link in your WhatsApp messages, or reply to one with the word <b className="font-semibold text-ink">status</b> to get a new link.
+            </>
+          }
+        />
       </p>
 
       <ul className="mt-8 border-t-[1.5px] border-ink">
         <Door
           href="/sb-management"
           title="Rumah Sabilillah"
-          description="Status sewa SB3 & SB7, pembayaran dan admin penyewa."
+          description={<T id="Status sewa SB3 & SB7, pembayaran dan admin penyewa." en="Rent status for SB3 & SB7, payments and renter admin." />}
           tag={<AdminOnly />}
           status={
             <Suspense fallback={<StatusBlank />}>
@@ -56,8 +71,13 @@ export default function HomePage() {
         />
         <Door
           href="/announcements"
-          title="Pengingat"
-          description="Piket Jumatan dan bersih masjid, jadwal khotbah, dan pengingat lain."
+          title={<T id="Pengingat" en="Reminders" />}
+          description={
+            <T
+              id="Piket Jumatan dan bersih masjid, jadwal khotbah, dan pengingat lain."
+              en="Friday duty and masjid cleaning, the khotbah schedule, and other reminders."
+            />
+          }
           status={
             <Suspense fallback={<StatusBlank tall />}>
               <PiketStatus />
@@ -67,8 +87,8 @@ export default function HomePage() {
         />
         <Door
           href="/asisten"
-          title="Asisten WhatsApp"
-          description="Asisten di grup WhatsApp: pengumuman, jadwal dan catatan."
+          title={<T id="Asisten WhatsApp" en="WhatsApp assistant" />}
+          description={<T id="Asisten di grup WhatsApp: pengumuman, jadwal dan catatan." en="An assistant in WhatsApp groups: announcements, schedules and notes." />}
           status={
             <Suspense fallback={<StatusBlank />}>
               <AsistenStatus />
@@ -124,7 +144,7 @@ async function AdminOnlyTag() {
         <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
         <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
       </svg>{" "}
-      Khusus pengurus
+      <T id="Khusus pengurus" en="Committee only" />
     </span>
   );
 }
@@ -132,6 +152,7 @@ async function AdminOnlyTag() {
 /** What is owed across both houses (the figure that matters), and how many renters are active. */
 async function RentStatus() {
   await connection();
+  const t = await getT();
   const snap = await getSnapshotCached();
   const { rows, summaries } = buildOverview(snap, todaySydney());
   const owed =
@@ -141,8 +162,8 @@ async function RentStatus() {
     ) / 100;
   const active = (
     <>
-      <span className="tabular">{summaries[0].activeRenters}</span> penyewa
-      aktif
+      <span className="tabular">{summaries[0].activeRenters}</span>{" "}
+      {t("penyewa aktif", summaries[0].activeRenters === 1 ? "active renter" : "active renters")}
     </>
   );
   return owed > 0 ? (
@@ -154,7 +175,7 @@ async function RentStatus() {
             className="size-2 rounded-full border-2 border-current"
             aria-hidden="true"
           />
-          Belum dibayar, semua penyewa
+          {t("Belum dibayar, semua penyewa", "Unpaid, all renters")}
         </>
       }
       figure={formatMoney(owed)}
@@ -166,7 +187,7 @@ async function RentStatus() {
       label={
         <>
           <span className="size-2 rounded-full bg-current" aria-hidden="true" />
-          Semua lunas
+          {t("Semua lunas", "All paid")}
         </>
       }
       figure={formatMoney(0)}
@@ -182,23 +203,25 @@ async function RentStatus() {
 async function PiketStatus() {
   await connection();
   const today = todaySydney();
+  const lang = await getLang();
+  const t = await getT();
   const data = await getPiketCached().catch(() => null);
-  const next = data ? nextActivePiket(data, today) : nextPiket(today);
-  if (!next) return <span className="mt-4 block text-[0.95rem] text-muted md:mt-0">Piket sedang dihentikan.</span>;
+  const next = data ? nextActivePiket(data, today, lang) : nextPiket(today, lang);
+  if (!next) return <span className="mt-4 block text-[0.95rem] text-muted md:mt-0">{t("Piket sedang dihentikan.", "The duty roster is paused.")}</span>;
   const team = data && (await isAdmin()) ? nextPiketTeam(data, next) : null;
   return (
     <span className="mt-4 flex items-center gap-4 md:mt-0">
-      <DateTile date={next.tanggal} />
+      <DateTile date={next.tanggal} lang={lang} />
       <span className="block min-w-0">
         <span className="block text-[0.85rem] font-medium text-muted">
-          Piket berikutnya
+          {t("Piket berikutnya", "Next duty")}
         </span>
         <span className="mt-0.5 block text-[1.15rem] font-semibold text-balance text-ink">
           {next.label}
         </span>
         {team ? (
           <span className="mt-0.5 block text-[0.88rem] text-pretty text-muted">
-            Petugas: {team}
+            {t("Petugas", "On duty")}: {team}
           </span>
         ) : null}
       </span>
@@ -214,10 +237,10 @@ function AsistenExample() {
   return (
     <span className="mt-4 block md:mt-0">
       <span className="block text-[0.85rem] font-medium text-muted">
-        Contoh pertanyaan di grup
+        <T id="Contoh pertanyaan di grup" en="Example question in a group" />
       </span>
       <span className="mt-0.5 block text-[1.15rem] font-semibold text-balance text-ink">
-        “Asisten, siapa khotib Jumat ini?”
+        <T id="“Asisten, siapa khotib Jumat ini?”" en="“Asisten, who is the khotib this Friday?”" />
       </span>
     </span>
   );
@@ -229,15 +252,17 @@ async function AsistenStatus() {
   if (!(await isAdmin())) return <AsistenExample />;
   const data = await readAsisten().catch(() => null);
   if (!data) return <AsistenExample />;
+  const t = await getT();
   const active = data.groups.filter((g) => g.aktif);
   const today = active.reduce((n, g) => n + answersToday(data.logs, g.id), 0);
   return (
     <Status
-      label="Grup aktif"
+      label={t("Grup aktif", "Active groups")}
       figure={<span className="tabular">{active.length}</span>}
       note={
         <>
-          dari {data.groups.length} grup · <span className="tabular">{today}</span> jawaban hari ini
+          {t(`dari ${data.groups.length} grup`, `of ${data.groups.length} groups`)} · <span className="tabular">{today}</span>{" "}
+          {t("jawaban hari ini", today === 1 ? "answer today" : "answers today")}
         </>
       }
     />

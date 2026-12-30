@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { DemoRenter } from "@/app/demo/_parts/Rent";
 import { DEMO_RENTER_IDS } from "@/lib/demo/rent";
+import { demoTitle } from "@/lib/demo/title";
 
-export const metadata = { title: "Status sewa Anda" };
+export const generateMetadata = () => demoTitle("Status sewa Anda", "Your rent status");
 
 export function generateStaticParams() {
   return DEMO_RENTER_IDS.map((id) => ({ id }));

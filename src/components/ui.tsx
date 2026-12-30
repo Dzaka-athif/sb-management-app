@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
 import type { DateStr } from "@/lib/dates";
 import { formatDateLong, formatHijri } from "@/lib/format";
+import { RENTER_PAGE_TEXT } from "@/lib/renter-page-text";
+import { T } from "./Lang";
 
 // Calendar status marks: a drawn mark plus the word, in the state's ink. No pills;
 // the word carries the meaning, the mark carries it again without colour.
-const BADGE: Record<DisplayStatus, { label: string; text: string; icon: keyof typeof STATUS_ICON }> = {
-  lunas: { label: "Lunas", text: "text-ok", icon: "check" },
-  terlambat: { label: "Terlambat", text: "text-late", icon: "alert" },
-  menunggu: { label: "Menunggu verifikasi", text: "text-wait", icon: "clock" },
-  keluar: { label: "Keluar", text: "text-out", icon: "out" },
+const BADGE: Record<DisplayStatus, { text: string; icon: keyof typeof STATUS_ICON }> = {
+  lunas: { text: "text-ok", icon: "check" },
+  terlambat: { text: "text-late", icon: "alert" },
+  menunggu: { text: "text-wait", icon: "clock" },
+  keluar: { text: "text-out", icon: "out" },
 };
 
 const STATUS_ICON = {
@@ -26,10 +28,6 @@ export function StatusIcon({ status, className = "size-4" }: { status: DisplaySt
       <path d={STATUS_ICON[BADGE[status].icon]} />
     </svg>
   );
-}
-
-export function statusLabel(status: DisplayStatus) {
-  return BADGE[status].label;
 }
 
 /** The small drawn mark in front of a status word: filled (paid), ring (owed), dashed (waiting), bar (moved out). */
@@ -50,21 +48,22 @@ export function StatusMark({ status, className = "" }: { status: DisplayStatus |
  * rent), so "Lunas" would be misleading: show "Tunggakan lama" in amber instead.
  */
 export function StatusBadge({ status, detail, oldDebt = false }: { status: DisplayStatus; detail?: string; oldDebt?: boolean }) {
+  const { id, en } = RENTER_PAGE_TEXT;
   if (oldDebt && status === "lunas") {
     return (
       <span className="inline-flex items-center gap-2 text-[0.9rem] font-semibold whitespace-nowrap text-wait">
         <StatusMark status="lama" />
-        Tunggakan lama
+        <T id={id.oldDebt} en={en.oldDebt} />
         {detail ? <span className="font-medium">· {detail}</span> : null}
       </span>
     );
   }
   const b = BADGE[status];
-  const extra = oldDebt && status === "keluar" ? "tunggakan lama" : detail;
+  const extra = oldDebt && status === "keluar" ? <T id={id.oldDebtShort} en={en.oldDebtShort} /> : detail;
   return (
     <span className={`inline-flex items-center gap-2 text-[0.9rem] font-semibold whitespace-nowrap ${b.text}`}>
       <StatusMark status={status} />
-      {b.label}
+      <T id={id.status[status]} en={en.status[status]} />
       {extra ? <span className="font-medium">· {extra}</span> : null}
     </span>
   );
@@ -178,7 +177,10 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
 
 export function Skeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="sheet animate-pulse divide-y divide-line px-4" aria-busy="true" aria-label="Memuat">
+    <div className="sheet animate-pulse divide-y divide-line px-4" aria-busy="true">
+      <span className="sr-only">
+        <T id="Memuat" en="Loading" />
+      </span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 py-4">
           <div className="space-y-2">
@@ -199,7 +201,7 @@ export function Stat({
   tone,
   note,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   tone?: "late" | "ok" | "wait";
   note?: ReactNode;
@@ -225,7 +227,7 @@ export function DescriptionItem({
   hint,
   tone,
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
   hint?: ReactNode;
   tone?: "late" | "ok" | "wait";
@@ -286,11 +288,14 @@ export function Banner({ tone, title, children }: { tone: "late" | "ok" | "wait"
 
 /** The date as a wall calendar prints it: Gregorian, then the Hijri date beside it. */
 export function DateLine({ date, children }: { date: DateStr; children?: ReactNode }) {
-  const hijri = formatHijri(date);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="tabular font-medium text-ink-2">{formatDateLong(date)}</span>
-      {hijri ? <span className="tabular border-l border-line-strong pl-3">{hijri}</span> : null}
+      <span className="tabular font-medium text-ink-2"><T id={formatDateLong(date)} en={formatDateLong(date, "en")} /></span>
+      {formatHijri(date) ? (
+        <span className="tabular border-l border-line-strong pl-3">
+          <T id={formatHijri(date)} en={formatHijri(date, "en")} />
+        </span>
+      ) : null}
       {children ? <span className="border-l border-line-strong pl-3 max-sm:hidden">{children}</span> : null}
     </span>
   );

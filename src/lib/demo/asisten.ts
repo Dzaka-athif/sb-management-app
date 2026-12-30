@@ -7,6 +7,8 @@
 import { type CalendarEvent, daysInMonth, type MonthCalendar } from "../asisten/calendar";
 import type { AsistenLogEntry, AsistenNote } from "../asisten/schema";
 import { addDays, type DateStr, isoWeekday, monthKey } from "../dates";
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { bulanTahun, tanggalPanjang } from "../piket/messages";
 import { nextPiket, nextPiketTeam } from "../piket/next";
 import { displayName } from "../piket/people";
@@ -15,7 +17,7 @@ import { nextMonth } from "../piket/rotation";
 import type { PiketData } from "../piket/types";
 
 export const DEMO_GROUP = { id: "demo", nama: "Pengurus Masjid" };
-export const demoGroupName = (id: string) => (id === "*" ? "Semua grup" : DEMO_GROUP.nama);
+export const demoGroupName = (id: string, lang: Lang) => (id === "*" ? translator(lang)("Semua grup", "All groups") : DEMO_GROUP.nama);
 
 /** One message in the group. */
 export interface GroupLine {
@@ -39,10 +41,10 @@ export type QuestionId = "khotib" | "piket" | "pengumuman" | "rangkum" | "ingat"
 
 /** What a visitor can ask: as typed in the group, and what it means. */
 export const QUESTIONS: { id: QuestionId; ask: string; english: string }[] = [
-  { id: "khotib", ask: "Asisten, siapa khotib Jumat ini?", english: "Who gives this Friday’s sermon?" },
+  { id: "khotib", ask: "Asisten, siapa khotib Jumat ini?", english: "Who is the khotib this Friday?" },
   { id: "piket", ask: "Asisten, siapa yang piket berikutnya?", english: "Who is on duty next?" },
   { id: "rangkum", ask: "Asisten, rangkum obrolan soal AC", english: "Sum up the chat about the air conditioner" },
-  { id: "pengumuman", ask: "Asisten, buatkan pengumuman khotbah bulan depan", english: "Write next month’s sermon announcement" },
+  { id: "pengumuman", ask: "Asisten, buatkan pengumuman khotbah bulan depan", english: "Write next month’s khotbah announcement" },
   { id: "kalender", ask: "Asisten, buatkan kalender kegiatan bulan depan", english: "Draw next month’s activity calendar" },
   { id: "ubah", ask: "Asisten, di kalender bulan ini tanggal 20 ganti jadi Kerja bakti", english: "Change the 20th on this month’s calendar" },
   { id: "ingat", ask: "Asisten, ingat: kunci gudang ada di Pak Karim", english: "Remember who has the storeroom key" },

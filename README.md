@@ -1,6 +1,6 @@
 # SB Management App — Rumah Sabilillah
 
-Rent tracking for the SB3 and SB7 houses: a status page for each renter behind a private link (Bahasa Indonesia), an admin area, a WhatsApp bot that reads transfer screenshots with Claude, and polite automatic reminders. Google Sheets is the database.
+Rent tracking for the SB3 and SB7 houses: a status page for each renter behind a private link (Indonesian and English), an admin area, a WhatsApp bot that reads transfer screenshots with Claude, and polite automatic reminders. Google Sheets is the database.
 
 The full specification lives in [docs/SPEC.md](docs/SPEC.md). Read it first.
 
@@ -52,7 +52,8 @@ Copy `.env.example` to `.env.local` (or set the same values in Vercel) and follo
 | `src/lib/dates.ts` | Date-only helpers; Sydney "today" |
 | `src/lib/db/` | Sheet schema + tolerant parsing, Google Sheets and demo backends, cached snapshot |
 | `src/lib/payments.ts` | Approve / reject / record payment + receipts (used by web and bot) |
-| `src/lib/messages.ts` | All Indonesian message texts |
+| `src/lib/messages.ts` | WhatsApp message texts, Indonesian and English |
+| `src/lib/i18n/`, `src/components/Lang.tsx` | The website's two languages (spec §7.4) |
 | `src/lib/whatsapp/` | Cloud API client, webhook signature, message handler, command parser |
 | `src/lib/gateway/` | v2 third-party gateway (Fonnte + demo outbox), buttons → numbered text, webhook parsing (spec §16) |
 | `src/lib/ai/receipt.ts` | Claude vision receipt reader |

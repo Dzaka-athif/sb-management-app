@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useMemo } from "react";
 import type { DisplayStatus } from "@/lib/billing/engine";
 import { mondayOf } from "@/lib/dates";
-import { formatDate, formatMoney } from "@/lib/format";
-import { FREQUENCY_LABEL } from "@/lib/types";
+import { formatDate, formatMoney, monthName } from "@/lib/format";
+import type { Pair } from "@/lib/i18n/shared";
+import { frequencyLabel } from "@/lib/types";
 import type { Linked, PublicRenterRow } from "@/lib/view";
+import { useLang, useT } from "./Lang";
 import { inputCls, selectCls } from "./styles";
 import { StatusBadge } from "./ui";
 import { MiniStrip } from "./WeekStrip";
@@ -14,12 +16,12 @@ import { MiniStrip } from "./WeekStrip";
 export type HouseFilter = "Semua" | "SB3" | "SB7";
 export type StatusFilter = "semua" | DisplayStatus;
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "semua", label: "Semua status" },
-  { value: "terlambat", label: "Terlambat" },
-  { value: "menunggu", label: "Menunggu verifikasi" },
-  { value: "lunas", label: "Lunas" },
-  { value: "keluar", label: "Keluar" },
+const STATUS_OPTIONS: { value: StatusFilter; label: Pair }[] = [
+  { value: "semua", label: ["Semua status", "Any status"] },
+  { value: "terlambat", label: ["Terlambat", "Overdue"] },
+  { value: "menunggu", label: ["Menunggu verifikasi", "Awaiting verification"] },
+  { value: "lunas", label: ["Lunas", "Paid"] },
+  { value: "keluar", label: ["Keluar", "Moved out"] },
 ];
 
 /** Moved-out renters stay in the default list while they still owe rent or old debt. */
@@ -28,16 +30,18 @@ function owesMoney(r: PublicRenterRow) {
 }
 
 function Owed({ r }: { r: PublicRenterRow }) {
+  const t = useT();
+  const lang = useLang();
   if (r.overdue > 0)
     return (
       <>
         <div className="numeral text-[1.45rem] text-late">{formatMoney(r.overdue)}</div>
         <div className="mt-1 text-[0.82rem] whitespace-nowrap text-muted">
-          {r.overdueWeeks} minggu terlambat
+          {t(`${r.overdueWeeks} minggu terlambat`, `${r.overdueWeeks} week${r.overdueWeeks === 1 ? "" : "s"} overdue`)}
         </div>
         {r.oldDebt > 0 ? (
           <div className="text-[0.82rem] font-medium text-wait">
-            + lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+            + {t("lama", "old")} <span className="tabular">{formatMoney(r.oldDebt)}</span>
           </div>
         ) : null}
       </>
@@ -45,27 +49,27 @@ function Owed({ r }: { r: PublicRenterRow }) {
   if (r.status === "keluar")
     return (
       <div className="text-[0.82rem] text-muted">
-        Keluar
+        {t("Keluar", "Moved out")}
         {r.oldDebt > 0 ? (
           <>
             {" "}
-            · tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+            · {t("tunggakan lama", "old arrears")} <span className="tabular">{formatMoney(r.oldDebt)}</span>
           </>
         ) : null}
       </div>
     );
   return (
     <>
-      <div className="text-[0.82rem] text-muted">lunas s/d</div>
-      <div className="tabular mt-0.5 text-[1.02rem] font-semibold text-ok">{r.paidUntil ? formatDate(r.paidUntil) : "–"}</div>
+      <div className="text-[0.82rem] text-muted">{t("lunas s/d", "paid up to")}</div>
+      <div className="tabular mt-0.5 text-[1.02rem] font-semibold text-ok">{r.paidUntil ? formatDate(r.paidUntil, lang) : "–"}</div>
       {r.credit > 0 ? (
         <div className="text-[0.82rem] text-muted">
-          kredit <span className="tabular">{formatMoney(r.credit)}</span>
+          {t("kredit", "credit")} <span className="tabular">{formatMoney(r.credit)}</span>
         </div>
       ) : null}
       {r.oldDebt > 0 ? (
         <div className="text-[0.82rem] font-medium text-wait">
-          tunggakan lama <span className="tabular">{formatMoney(r.oldDebt)}</span>
+          {t("tunggakan lama", "old arrears")} <span className="tabular">{formatMoney(r.oldDebt)}</span>
         </div>
       ) : null}
     </>
@@ -92,10 +96,9 @@ export function RoomCode({ r, className = "" }: { r: PublicRenterRow; className?
   );
 }
 
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
-
 /** Month rules over the week tiles, like the month band on a wall calendar. */
 function MonthRule({ mondays, unit = "2rem" }: { mondays: string[]; unit?: string }) {
+  const lang = useLang();
   const groups: { month: number; count: number }[] = [];
   for (const start of mondays) {
     const m = Number(start.slice(5, 7)) - 1;
@@ -112,7 +115,7 @@ function MonthRule({ mondays, unit = "2rem" }: { mondays: string[]; unit?: strin
             i === groups.length - 1 ? "border-ink text-ink" : "border-line-strong text-muted"
           }`}
         >
-          {g.count > 1 || i === groups.length - 1 ? MONTHS[g.month] : ""}
+          {g.count > 1 || i === groups.length - 1 ? monthName(g.month, lang).toUpperCase() : ""}
         </span>
       ))}
     </div>
@@ -131,11 +134,11 @@ export interface OverviewFilters {
 
 export const NO_FILTERS: OverviewFilters = { house: "Semua", status: "semua", query: "", focus: null };
 
-const FOCUS: Record<OverviewFocus, { label: string; match: (r: PublicRenterRow) => boolean; amount?: (r: PublicRenterRow) => number }> = {
-  berutang: { label: "Belum dibayar", match: owesMoney, amount: (r) => r.overdue + r.oldDebt },
-  baru: { label: "Tunggakan sewa (baru)", match: (r) => r.overdue > 0, amount: (r) => r.overdue },
-  lama: { label: "Tunggakan lama", match: (r) => r.oldDebt > 0, amount: (r) => r.oldDebt },
-  aktif: { label: "Penyewa aktif", match: (r) => r.status !== "keluar" },
+const FOCUS: Record<OverviewFocus, { label: Pair; match: (r: PublicRenterRow) => boolean; amount?: (r: PublicRenterRow) => number }> = {
+  berutang: { label: ["Belum dibayar", "Unpaid"], match: owesMoney, amount: (r) => r.overdue + r.oldDebt },
+  baru: { label: ["Tunggakan sewa (baru)", "Rent overdue (new)"], match: (r) => r.overdue > 0, amount: (r) => r.overdue },
+  lama: { label: ["Tunggakan lama", "Old arrears"], match: (r) => r.oldDebt > 0, amount: (r) => r.oldDebt },
+  aktif: { label: ["Penyewa aktif", "Active renters"], match: (r) => r.status !== "keluar" },
 };
 
 export function OverviewTable({
@@ -147,6 +150,8 @@ export function OverviewTable({
   filters: OverviewFilters;
   onChange: (next: OverviewFilters) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const { house, status, query, focus } = filters;
   const setHouse = (h: HouseFilter) => onChange({ ...filters, house: h });
   // Picking a status from the list replaces a shortcut from the figures above.
@@ -176,7 +181,7 @@ export function OverviewTable({
     <div>
       {/* Toolbar */}
       <div className="grid grid-cols-2 gap-2 pb-4 sm:flex sm:items-center">
-        <div className="flex rounded-md bg-well p-1" role="group" aria-label="Pilih rumah">
+        <div className="flex rounded-md bg-well p-1" role="group" aria-label={t("Pilih rumah", "Choose a house")}>
           {(["Semua", "SB3", "SB7"] as const).map((h) => (
             <button
               key={h}
@@ -187,7 +192,7 @@ export function OverviewTable({
                 house === h ? "bg-surface text-ink ring-1 ring-line-strong ring-inset" : "text-muted hover:text-ink"
               }`}
             >
-              {h}
+              {h === "Semua" ? t("Semua", "All") : h}
             </button>
           ))}
         </div>
@@ -195,13 +200,13 @@ export function OverviewTable({
           value={focus ? `fokus:${focus}` : status}
           onChange={(e) => setStatus(e.target.value as StatusFilter)}
           className={`${selectCls} sm:w-56 ${focus ? "font-semibold" : ""}`}
-          aria-label="Filter status"
+          aria-label={t("Filter status", "Filter by status")}
         >
           {/* A shortcut from the figures above shows here as the current choice. */}
-          {focus ? <option value={`fokus:${focus}`}>{FOCUS[focus].label}</option> : null}
+          {focus ? <option value={`fokus:${focus}`}>{t(...FOCUS[focus].label)}</option> : null}
           {STATUS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(...o.label)}
             </option>
           ))}
         </select>
@@ -209,9 +214,9 @@ export function OverviewTable({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama…"
+          placeholder={t("Cari nama…", "Search by name…")}
           className={`${inputCls} col-span-2 sm:ml-auto sm:max-w-72`}
-          aria-label="Cari nama"
+          aria-label={t("Cari nama", "Search by name")}
         />
       </div>
 
@@ -219,7 +224,7 @@ export function OverviewTable({
       {filtering ? (
         <div className="-mt-1 mb-1 flex min-h-10 items-center justify-between gap-4" role="status">
           <p className="min-w-0 text-[0.92rem] text-muted">
-            <span className="tabular font-semibold text-ink">{filtered.length}</span> penyewa
+            <span className="tabular font-semibold text-ink">{filtered.length}</span> {t("penyewa", filtered.length === 1 ? "renter" : "renters")}
             {focusTotal ? (
               <>
                 {" · "}
@@ -235,13 +240,13 @@ export function OverviewTable({
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="size-3.5">
               <path d="m4 4 8 8M12 4l-8 8" />
             </svg>
-            Hapus filter
+            {t("Hapus filter", "Clear filters")}
           </button>
         </div>
       ) : null}
 
       {filtered.length === 0 ? (
-        <p className="border-t-[1.5px] border-ink py-12 text-center text-muted">Tidak ada penyewa yang cocok.</p>
+        <p className="border-t-[1.5px] border-ink py-12 text-center text-muted">{t("Tidak ada penyewa yang cocok.", "No renters match.")}</p>
       ) : (
         <>
           {/* Phones */}
@@ -280,13 +285,14 @@ export function OverviewTable({
           <table className="hidden w-full text-left md:table">
             <thead className="label border-b-[1.5px] border-ink text-muted">
               <tr className="align-bottom">
-                <th className="w-24 pr-3 pb-2.5 font-semibold">Kamar</th>
-                <th className="px-3 pb-2.5 font-semibold">Penyewa</th>
+                <th className="w-24 pr-3 pb-2.5 font-semibold">{t("Kamar", "Room")}</th>
+                <th className="px-3 pb-2.5 font-semibold">{t("Penyewa", "Renter")}</th>
                 <th className="px-3 pb-2.5 font-semibold">
-                  <MonthRule mondays={mondays} />8 minggu terakhir
+                  <MonthRule mondays={mondays} />
+                  {t("8 minggu terakhir", "Last 8 weeks")}
                 </th>
-                <th className="hidden px-3 pb-2.5 font-semibold lg:table-cell">Frekuensi</th>
-                <th className="pb-2.5 pl-3 text-right font-semibold">Tunggakan / lunas s/d</th>
+                <th className="hidden px-3 pb-2.5 font-semibold lg:table-cell">{t("Frekuensi", "Pays")}</th>
+                <th className="pb-2.5 pl-3 text-right font-semibold">{t("Tunggakan / lunas s/d", "Overdue / paid up to")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -300,7 +306,7 @@ export function OverviewTable({
                       {r.nama}
                     </Link>
                     <div className="mt-0.5 text-[0.85rem] text-muted">
-                      <span className="tabular">{formatMoney(r.tarif)}</span> / minggu
+                      <span className="tabular">{formatMoney(r.tarif)}</span> {t("/ minggu", "/ week")}
                     </div>
                     <div className="mt-1 empty:hidden">
                       <ExtraStatus r={r} />
@@ -309,7 +315,7 @@ export function OverviewTable({
                   <td className="px-3 py-3.5">
                     <MiniStrip weeks={r.recentWeeks} mondays={mondays} />
                   </td>
-                  <td className="hidden px-3 py-3.5 text-[0.92rem] text-ink-2 lg:table-cell">{FREQUENCY_LABEL[r.frekuensi]}</td>
+                  <td className="hidden px-3 py-3.5 text-[0.92rem] text-ink-2 lg:table-cell">{frequencyLabel(r.frekuensi, lang)}</td>
                   <td className="py-3.5 pl-3 text-right">
                     <Owed r={r} />
                   </td>
@@ -321,7 +327,10 @@ export function OverviewTable({
       )}
       {status === "semua" && !query && hiddenOut ? (
         <p className="border-t border-line pt-3 text-[0.85rem] text-muted">
-          Penyewa yang sudah keluar dan sudah lunas disembunyikan. Pilih status “Keluar” untuk melihat semuanya.
+          {t(
+            "Penyewa yang sudah keluar dan sudah lunas disembunyikan. Pilih status “Keluar” untuk melihat semuanya.",
+            "Renters who have moved out and owe nothing are hidden. Choose the status “Moved out” to see them all.",
+          )}
         </p>
       ) : null}
     </div>

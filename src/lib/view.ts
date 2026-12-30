@@ -94,6 +94,17 @@ export function roomLabel(renter: Renter, rooms: Room[]): string {
   return room ? `${room.rumah} – ${room.nama_kamar}` : "-";
 }
 
+/** A warning about a Sheet row (db/schema.ts) in English. Column names and values stay as they are in the Sheet. */
+export function sheetWarningEn(message: string): string {
+  return message
+    .replace(/ kosong(?=; |$)/g, " is empty")
+    .replace(/ bukan angka: /g, " isn't a number: ")
+    .replace(/ bukan tanggal: /g, " isn't a date: ")
+    .replace(/ tidak valid: /g, " isn't valid: ")
+    .replace(/^id ganda: /, "duplicate id: ")
+    .replace(/^pembayaran (.+): penyewa_id (.+) tidak ditemukan$/, "payment $1: penyewa_id $2 not found");
+}
+
 /**
  * `history`: the old sheet's weeks (RiwayatSewa) for all renters, so the week
  * strips show the weeks before each renter's billing start as the renter page does.

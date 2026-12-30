@@ -2,11 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
+import { useT } from "@/components/Lang";
 import { inputCls } from "@/components/styles";
 import { buttonCls } from "@/components/ui";
 import { login } from "./actions";
 
 export function LoginForm() {
+  const t = useT();
   const [state, action, pending] = useActionState(login, { message: "" });
   // The proxy sends you here with ?next=<page you wanted>; go back there after login.
   const next = useSearchParams().get("next") ?? "";
@@ -14,7 +16,7 @@ export function LoginForm() {
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <label className="block">
-        <span className="mb-1.5 block font-medium">Kata sandi</span>
+        <span className="mb-1.5 block font-medium">{t("Kata sandi", "Password")}</span>
         <input
           type="password"
           name="password"
@@ -29,7 +31,7 @@ export function LoginForm() {
         </p>
       ) : null}
       <button disabled={pending} className={`w-full ${buttonCls("primary")}`}>
-        {pending ? "Memeriksa…" : "Masuk"}
+        {pending ? t("Memeriksa…", "Checking…") : t("Masuk", "Log in")}
       </button>
     </form>
   );

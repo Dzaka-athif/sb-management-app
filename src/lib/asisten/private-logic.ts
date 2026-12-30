@@ -2,6 +2,8 @@
  * The assistant in a private chat (spec §17.6): who may use it, which groups
  * they may read, and the drafts it prepares for other chats. Pure, for tests.
  */
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { samePhone } from "../phone";
 import type { AgreedChanges } from "../piket/apply";
 import type { AgreedAbsen } from "./absensi";
@@ -76,16 +78,17 @@ export function membersToRecord(
  * is already on the list (added by hand), the two rows become one. `row` is
  * the current id of the row to write, `remove` the row left over. A permit switched off on either row stays off.
  */
-export function editUser(user: AsistenUser, nama: string, nomor: string, users: AsistenUser[]): { save: AsistenUser; row: string; remove?: string } | { error: string } {
+export function editUser(user: AsistenUser, nama: string, nomor: string, users: AsistenUser[], lang: Lang = "id"): { save: AsistenUser; row: string; remove?: string } | { error: string } {
+  const t = translator(lang);
   const id = userKey(nomor);
   if (!/^\d{8,13}$/.test(id)) {
     if (idDigits(nomor) === idDigits(user.id)) return { save: { ...user, nama }, row: user.id };
-    return { error: "Nomor tidak dikenali. Tulis dengan kode negara, mis. 61412345678 atau 6281234567890." };
+    return { error: t("Nomor tidak dikenali. Tulis dengan kode negara, mis. 61412345678 atau 6281234567890.", "Number not recognised. Write it with the country code, e.g. 61412345678 or 6281234567890.") };
   }
   const id_wa = isHiddenId(user.id) ? user.id : user.id_wa;
   const other = users.find((u) => u !== user && idDigits(u.id) === id);
   if (!other) return { save: { ...user, id, id_wa, nama }, row: user.id };
-  if (other.id_wa && id_wa && idDigits(other.id_wa) !== idDigits(id_wa)) return { error: `Nomor itu sudah dipakai ${other.nama || "orang lain"} di daftar ini.` };
+  if (other.id_wa && id_wa && idDigits(other.id_wa) !== idDigits(id_wa)) return { error: t(`Nomor itu sudah dipakai ${other.nama || "orang lain"} di daftar ini.`, `That number is already used by ${other.nama || "someone else"} in this list.`) };
   return {
     save: { ...other, id, id_wa: id_wa || other.id_wa, nama, grup: [...new Set([...other.grup, ...user.grup])], izin: user.izin && other.izin },
     row: other.id,

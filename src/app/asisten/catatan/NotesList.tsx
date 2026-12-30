@@ -1,9 +1,10 @@
-import { ActionForm, type FormActionFn } from "@/components/ActionForm";
-import { inputCls } from "@/components/styles";
+import type { FormActionFn } from "@/components/ActionForm";
+import { T } from "@/components/Lang";
 import { Panel } from "@/components/ui";
 import type { AsistenNote } from "@/lib/asisten/schema";
 import { formatInTimeZone } from "@/lib/asisten/time";
 import { BlockTitle } from "../_parts/ui";
+import { AddNote, DeleteNote } from "./NoteForms";
 
 /**
  * The assistant's notes per group, "Semua grup" first. `name` gives a group's name.
@@ -15,14 +16,14 @@ export function NotesList({ notes, name, remove, add, scopes = [] }: { notes: As
   for (const n of notes) byGroup.set(n.grup_id, [...(byGroup.get(n.grup_id) ?? []), n]);
   const order = [...byGroup.keys()].sort((a, b) => (a === "*" ? -1 : b === "*" ? 1 : name(a).localeCompare(name(b))));
 
-  if (!order.length) return <Panel className="px-4 py-4 text-[0.95rem] text-muted sm:px-6">Belum ada catatan.</Panel>;
+  if (!order.length) return <Panel className="px-4 py-4 text-[0.95rem] text-muted sm:px-6"><T id="Belum ada catatan." en="No notes yet." /></Panel>;
   return (
     <div className="space-y-8">
       {order.map((id) => {
         const list = byGroup.get(id)!;
         return (
           <section key={id} aria-label={name(id)}>
-            <BlockTitle sub={id === "*" ? "Dibaca asisten di semua grup dan chat pribadi." : undefined}>
+            <BlockTitle sub={id === "*" ? <T id="Dibaca asisten di semua grup dan chat pribadi." en="Read by the assistant in all groups and private chats." /> : undefined}>
               {name(id)} <span className="tabular font-normal text-muted">({list.length})</span>
             </BlockTitle>
             <Panel className="overflow-hidden">
@@ -32,30 +33,20 @@ export function NotesList({ notes, name, remove, add, scopes = [] }: { notes: As
                     <div className="min-w-0 flex-1">
                       <p className="whitespace-pre-line wrap-anywhere text-ink">{n.isi}</p>
                       {n.oleh || n.dibuat_pada ? (
-                        <p className="tabular mt-1 text-sm text-muted">{[n.oleh, n.dibuat_pada ? formatInTimeZone(n.dibuat_pada) : ""].filter(Boolean).join(" · ")}</p>
+                        <p className="tabular mt-1 text-sm text-muted">
+                          {n.oleh}
+                          {n.oleh && n.dibuat_pada ? " · " : ""}
+                          {n.dibuat_pada ? <T id={formatInTimeZone(n.dibuat_pada)} en={formatInTimeZone(n.dibuat_pada, "en")} /> : null}
+                        </p>
                       ) : null}
                     </div>
-                    <ActionForm action={remove} submitLabel="Hapus" pendingLabel="Menghapus…" variant="danger" layout="button" confirmText="Hapus catatan ini? Asisten tidak lagi mengingatnya.">
-                      <input type="hidden" name="id" value={n.id} />
-                    </ActionForm>
+                    <DeleteNote action={remove} id={n.id} />
                   </li>
                 ))}
-                {!list.length && !add ? <li className="px-4 py-3.5 text-[0.95rem] text-muted sm:px-6">Belum ada catatan.</li> : null}
+                {!list.length && !add ? <li className="px-4 py-3.5 text-[0.95rem] text-muted sm:px-6"><T id="Belum ada catatan." en="No notes yet." /></li> : null}
                 {add ? (
                   <li className="bg-well/40 px-4 py-3 sm:px-6">
-                    <ActionForm action={add} submitLabel="Tambah" pendingLabel="Menyimpan…" variant="secondary" layout="row" resetOnSuccess>
-                      <input type="hidden" name="grup_id" value={id} />
-                      <label className="min-w-0 flex-1">
-                        <span className="sr-only">Catatan baru untuk {name(id)}</span>
-                        <textarea
-                          name="isi"
-                          rows={1}
-                          required
-                          placeholder={list.length ? "Tambah catatan…" : "Belum ada catatan. Tulis satu hal yang perlu selalu diingat…"}
-                          className={`${inputCls} field-sizing-content h-auto min-h-11 py-2.5`}
-                        />
-                      </label>
-                    </ActionForm>
+                    <AddNote action={add} groupId={id} groupName={name(id)} first={!list.length} />
                   </li>
                 ) : null}
               </ul>

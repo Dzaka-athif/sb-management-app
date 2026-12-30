@@ -1,13 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { fxPayment, fxRenter, fxRoom, fxSnapshot } from "./test-fixtures";
 import type { HistoryWeek } from "./types";
-import { buildOverview } from "./view";
+import { parseCore } from "./db/schema";
+import { buildOverview, sheetWarningEn } from "./view";
 
 const TODAY = "2026-12-12"; // a Saturday; the current week starts 2026-12-07
 
 function hist(minggu: string, overrides: Partial<HistoryWeek> = {}): HistoryWeek {
   return { penyewa_id: "P1", minggu, tarif: 80, dibayar: 80, status: "lunas", tanggal_bayar: null, catatan: "", ...overrides };
 }
+
+describe("sheetWarningEn", () => {
+  it("puts every kind of Sheet warning in English", () => {
+    const { warnings } = parseCore(
+      {
+        Kamar: [["", "SB9", "", "x", ""]],
+        Penyewa: [
+          ["P1", "Umar", "", "", "K1", 80, "mingguan", "2026-11-09"],
+          ["P1", "Umar", "", "", "K1", 80, "mingguan", "bukan"],
+          ["P1", "Umar", "", "", "K1", 80, "mingguan", "2026-11-09"],
+        ],
+        Pembayaran: [["B1", "P9", "2026-11-09", 80]],
+      },
+      TODAY,
+    );
+    expect(warnings.map((w) => sheetWarningEn(w.message))).toEqual([
+      'id is empty; rumah isn\'t valid: "SB9"; nama_kamar is empty; tarif_mingguan isn\'t a number: "x"',
+      'tanggal_masuk isn\'t a date: "bukan"',
+      "duplicate id: P1",
+      "payment B1: penyewa_id P9 not found",
+    ]);
+  });
+});
 
 describe("buildOverview recentWeeks", () => {
   it("fills the weeks before billing started from the old sheet", () => {

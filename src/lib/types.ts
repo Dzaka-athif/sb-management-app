@@ -1,3 +1,4 @@
+import type { Lang } from "./format";
 import type { DateStr } from "./dates";
 
 export const HOUSES = ["SB3", "SB7"] as const;
@@ -6,6 +7,14 @@ export type House = (typeof HOUSES)[number];
 export const FREQUENCIES = ["mingguan", "2-mingguan", "bulanan"] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
 
+const FREQUENCY_LABEL_EN: Record<Frequency, string> = {
+  mingguan: "Weekly",
+  "2-mingguan": "Fortnightly",
+  bulanan: "Monthly",
+};
+export function frequencyLabel(f: Frequency, lang: Lang): string {
+  return (lang === "en" ? FREQUENCY_LABEL_EN : FREQUENCY_LABEL)[f];
+}
 export const FREQUENCY_LABEL: Record<Frequency, string> = {
   mingguan: "Mingguan",
   "2-mingguan": "2 Mingguan",

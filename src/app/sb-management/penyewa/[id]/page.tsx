@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -11,17 +12,25 @@ import { computeStatus } from "@/lib/billing/engine";
 import { BOT_NUMBER_DISPLAY } from "@/lib/broadcast";
 import { getHistoryCached, getSnapshotCached } from "@/lib/db/cached";
 import { todaySydney } from "@/lib/dates";
+import { getLang } from "@/lib/i18n/server";
+import { translator } from "@/lib/i18n/shared";
 import { renterByCode, renterPath } from "@/lib/renter-link";
+import { RENTER_PAGE_TEXT } from "@/lib/renter-page-text";
 import { roomLabel } from "@/lib/view";
 
-export const metadata = { title: "Status sewa Anda" };
+/** The tab title and link preview in the page's language. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description } = RENTER_PAGE_TEXT[await getLang()];
+  return { title, description };
+}
 
 /**
  * A renter's own page. No password: [id] is the code in their private link
  * (renter-link.ts), sent by the bot. It shows a first name only, as a link can
  * be forwarded, and no way to the other renters. Someone who may see the list
  * (admin or view-only link) also gets the full name and the way back to it; an
- * admin, one to this renter's admin page too.
+ * admin, one to this renter's admin page too. For the renter it opens in their own
+ * language (`bahasa`); see `getLang`.
  */
 export default function RenterPage({ params }: PageProps<"/sb-management/penyewa/[id]">) {
   return (
@@ -51,25 +60,27 @@ async function RenterDetail({ params }: { params: PageProps<"/sb-management/peny
   const payments = snap.payments.filter((p) => p.penyewa_id === renter.id);
   const history = applyOldDebtPayments(await getHistoryCached(renter.id), payments);
   const nama = viewer ? renter.nama : renter.nama.trim().split(/\s+/)[0];
+  const lang = await getLang();
+  const t = translator(lang);
 
   return (
     <div className="space-y-12">
       <div>
         {viewer ? (
           <div className="-mt-3 mb-4 flex items-center justify-between gap-4 text-[0.95rem] sm:-mt-4">
-            <ParentLink parent={{ href: "/sb-management", label: "Ringkasan" }} />
+            <ParentLink parent={{ href: "/sb-management", label: t("Ringkasan", "Overview") }} />
             {admin ? (
               <Link href={`/sb-management/admin/penyewa/${encodeURIComponent(renter.id)}`} className={buttonCls("secondary")}>
-                Kelola di admin
+                {t("Kelola di admin", "Manage in admin")}
               </Link>
             ) : null}
           </div>
         ) : null}
-        <StatusBlock renter={{ ...renter, nama }} status={status} room={roomLabel(renter, snap.rooms)} bleed="page" />
+        <StatusBlock renter={{ ...renter, nama }} status={status} room={roomLabel(renter, snap.rooms)} bleed="page" lang={lang} />
       </div>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <WeekGrid renter={renter} status={status} history={history} />
-        <PaymentHistory payments={payments} />
+        <WeekGrid renter={renter} status={status} history={history} lang={lang} />
+        <PaymentHistory payments={payments} lang={lang} />
       </div>
     </div>
   );
@@ -79,12 +90,12 @@ async function RenterDetail({ params }: { params: PageProps<"/sb-management/peny
 function OldLink() {
   return (
     <div className="max-w-xl">
-      <h1 className="display text-[2.25rem] text-balance sm:text-[3rem]">Link ini sudah tidak berlaku</h1>
-      <p className="mt-4 text-[1.05rem] text-pretty text-ink-2">
+      <h1 lang="id" className="display text-[2.25rem] text-balance sm:text-[3rem]">Link ini sudah tidak berlaku</h1>
+      <p lang="id" className="mt-4 text-[1.05rem] text-pretty text-ink-2">
         Supaya lebih aman, setiap penyewa sekarang punya link pribadi yang baru. Kirim kata <b className="font-semibold text-ink">status</b> ke WhatsApp
         Rumah Sabilillah, lalu buka link di balasannya.
       </p>
-      <a href={`https://wa.me/${BOT_NUMBER_DISPLAY.replace(/\D/g, "")}?text=status`} className={`mt-6 w-full sm:w-auto ${buttonCls("primary")}`}>
+      <a href={`https://wa.me/${BOT_NUMBER_DISPLAY.replace(/\D/g, "")}?text=status`} lang="id" className={`mt-6 w-full sm:w-auto ${buttonCls("primary")}`}>
         Minta link baru di WhatsApp
       </a>
       <p lang="en" className="mt-8 border-t border-line pt-5 text-pretty text-muted">

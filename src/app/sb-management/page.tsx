@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Overview } from "@/components/Overview";
+import { T } from "@/components/Lang";
 import { PageTitle, Skeleton } from "@/components/ui";
 import { requireViewer } from "@/lib/auth";
 import { getAllHistoryCached, getSnapshotCached } from "@/lib/db/cached";
@@ -11,7 +12,9 @@ export default function HomePage() {
     <Suspense
       fallback={
         <>
-          <PageTitle>Status sewa</PageTitle>
+          <PageTitle>
+            <T id="Status sewa" en="Rent status" />
+          </PageTitle>
           <Skeleton rows={6} />
         </>
       }

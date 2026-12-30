@@ -3,6 +3,7 @@
  * AsistenInfoGrup tab: also groups the assistant hasn't joined, so it knows
  * who an announcement is for. Pure, for tests.
  */
+import type { Lang } from "../format";
 import { fold } from "./private-logic";
 import { type AsistenGroup, chatTabSafe, type GroupInfo } from "./schema";
 import type { AsistenData } from "./store";
@@ -54,10 +55,19 @@ export function standInChatTab(nama: string): string {
 
 const LIVE = /(?:pesan langsung\s*)?\(?live\)? sejak .*$/i;
 
-/** The two halves of `chat_sampai`: the import's end, and "pesan langsung (live) sejak …". */
-export function chatSpan(text: string): { until: string; live: string } {
+/** The two halves of `chat_sampai`: the import's end, and "pesan langsung (live) sejak …". `lang` "en": as shown on the English website. */
+export function chatSpan(text: string, lang: Lang = "id"): { until: string; live: string } {
   const live = LIVE.exec(text);
-  return { until: (live ? text.slice(0, live.index) : text).replace(/[;,\s]+$/, "").trim(), live: live?.[0].trim() ?? "" };
+  const span = { until: (live ? text.slice(0, live.index) : text).replace(/[;,\s]+$/, "").trim(), live: live?.[0].trim() ?? "" };
+  if (lang === "id") return span;
+  return { until: stampsInEnglish(span.until), live: stampsInEnglish(span.live).replace(/^.*? sejak /i, "live messages since ") };
+}
+
+const MONTH_EN: Record<string, string> = { Mei: "May", Agu: "Aug", Okt: "Oct", Des: "Dec" };
+
+/** "13 Des 2026 14.31 AEDT" inside a text → "13 Dec 2026 14:31 AEDT". */
+function stampsInEnglish(text: string): string {
+  return text.replace(/\b(\d{1,2}) (Mei|Agu|Okt|Des)\b/g, (_, day, month) => `${day} ${MONTH_EN[month]}`).replace(/\b(\d{4} \d{2})\.(\d{2})\b/g, "$1:$2");
 }
 
 /** `chat_sampai` after an import: the live half stays. */

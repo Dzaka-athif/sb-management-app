@@ -3,6 +3,7 @@
  * whose turn it is, and when they are due.
  */
 import { addDays, type DateStr, diffDays, isoWeekday, maxDate, mondayOf, monthKey } from "../dates";
+import type { Lang } from "../format";
 import { awayOn, canonicalName, nameKey } from "./people";
 import type { PiketDraft } from "./plan";
 import type { JadwalPengingat, Pengingat, PiketData, PiketRecord } from "./types";
@@ -136,7 +137,8 @@ const ke = ["", "pertama", "kedua", "ketiga", "keempat"];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "setiap Senin dan Kamis", "setiap 2 minggu, Sabtu", "setiap bulan: Jumat pertama". */
-export function repeatText(p: Pick<Pengingat, "ulang" | "tiap" | "hari">): string {
+export function repeatText(p: Pick<Pengingat, "ulang" | "tiap" | "hari">, lang: Lang = "id"): string {
+  if (lang === "en") return repeatTextEn(p);
   if (p.ulang === "jadwal") return "pada tanggal tertentu";
   if (p.ulang === "minggu" && p.tiap === 1 && new Set(p.hari).size === 7) return "setiap hari";
   if (p.ulang === "minggu") return `setiap ${p.tiap > 1 ? `${p.tiap} minggu, ` : ""}${p.hari.map(cap).join(" dan ")}`;
@@ -147,4 +149,22 @@ export function repeatText(p: Pick<Pengingat, "ulang" | "tiap" | "hari">): strin
     return `${cap(hari)} ${n === "akhir" ? "terakhir" : ke[Number(n)]}`;
   });
   return `setiap bulan: ${days.join(" dan ")}`;
+}
+
+const KE_EN = ["", "first", "second", "third", "fourth"];
+const HARI_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const hariEn = (h: string) => HARI_EN[HARI_KEY.indexOf(h)] ?? h;
+
+/** "every Monday and Thursday", "every 2 weeks, Saturday", "every month: first Friday". */
+function repeatTextEn(p: Pick<Pengingat, "ulang" | "tiap" | "hari">): string {
+  if (p.ulang === "jadwal") return "on set dates";
+  if (p.ulang === "minggu" && p.tiap === 1 && new Set(p.hari).size === 7) return "every day";
+  if (p.ulang === "minggu") return `every ${p.tiap > 1 ? `${p.tiap} weeks, ` : ""}${p.hari.map(hariEn).join(" and ")}`;
+  const days = p.hari.map((h) => {
+    if (h === "akhir") return "last day";
+    if (/^\d+$/.test(h)) return `day ${h}`;
+    const [hari, n] = h.split(" ");
+    return `${n === "akhir" ? "last" : KE_EN[Number(n)]} ${hariEn(hari)}`;
+  });
+  return `every month: ${days.join(" and ")}`;
 }

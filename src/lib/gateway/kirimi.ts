@@ -118,9 +118,10 @@ export function createKirimiGateway(cfg: KirimiConfig): Gateway {
           reachable: true,
           number: phone.replace(/\D/g, "") || undefined,
           detail: `Kirimi: ${cfg.deviceId}${phone ? ` (${phone})` : ""}, ${connected ? "terhubung" : `status ${state || "?"}`}`,
+          detailEn: `Kirimi: ${cfg.deviceId}${phone ? ` (${phone})` : ""}, ${connected ? "connected" : `status ${state || "?"}`}`,
         };
       } catch (err) {
-        return { connected: false, reachable: false, detail: `Kirimi tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}` };
+        return { connected: false, reachable: false, detail: `Kirimi tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}`, detailEn: `Kirimi can't be reached: ${err instanceof Error ? err.message : String(err)}` };
       }
     },
     async listGroups(): Promise<GatewayGroup[]> {

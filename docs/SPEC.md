@@ -42,13 +42,13 @@ v1 delivers:
    - lets the admin record cash payments with a short command and sends the renter a receipt;
    - sends polite, automatic reminders when a renter is late — so the reminder comes from "the system", not from a younger person.
 2. **Google Sheets as the database**, including an auto-generated weekly grid the admin already knows.
-3. **A website** (Bahasa Indonesia) where each renter sees their own status from a private link, plus an admin area with everyone's.
+3. **A website** (Indonesian and English) where each renter sees their own status from a private link, plus an admin area with everyone's.
 
 ### Language
-All bot messages and all website UI are in **Bahasa Indonesia**. (This spec is in English for development.)
+v1 was all in **Bahasa Indonesia**. Since then, a renter with `bahasa = en` gets their WhatsApp messages in English (2026-11-12, §14), and the whole website can be read in Indonesian or English (2026-12-29, §7.4). Messages to the admins and groups stay Indonesian. (This spec is in English for development.)
 
 ### Out of scope for v1
-- English UI / multi-language
+- English UI / multi-language (added later, see Language above)
 - Online payment (card, PayID integration) — renters still transfer or pay cash
 - Bond / deposit, utilities, one-off charges
 - Rate history (see §4.6)
@@ -236,7 +236,7 @@ Example message (template, Indonesian):
 
 ---
 
-## 7. Website (Bahasa Indonesia)
+## 7. Website
 
 Hosted on **Vercel**, custom domain from **Namecheap** (subdomain TBD, Q4 — e.g. `sewa.<domain>`).
 
@@ -255,6 +255,7 @@ Until 2026-12-14 both were public, with full names. Now the overview needs the a
   - Status block (same as the bot's `status` reply)
   - Weekly grid: each Monday–Sunday week coloured paid / partly paid / unpaid / free
   - Payment history (date, amount, method)
+  - **Language** (2026-12-29): opens in the renter's own language (`bahasa`) until the visitor picks one in the header (§7.4)
 - The bot's `status` reply includes this renter's personal link.
 
 ### 7.2 Admin pages (password login)
@@ -267,6 +268,20 @@ Until 2026-12-14 both were public, with full names. Now the overview needs the a
 
 ### 7.3 Design
 Mobile-first (most people will open it from WhatsApp on a phone), large readable text for older users, simple colours.
+
+### 7.4 Language (2026-12-29)
+Every page, public, admin and demo, is in Indonesian and English, with one switch in the header ("ID | EN" on a phone, "Indonesia | English" on wider screens).
+
+- **Which language a page opens in** (`src/lib/i18n/server.ts`), first match wins:
+  1. what this visitor picked with the switch, kept in a cookie on that device for a year (`sb_bahasa`);
+  2. signed in as admin or with a view-only link: Indonesian;
+  3. a renter's own page: that renter's `bahasa` (Penyewa column, set in the admin form or by sending `language` to the bot);
+  4. Indonesian.
+- **The switch never changes `bahasa`.** The renter page has no login, and `bahasa` also decides that renter's WhatsApp messages.
+- **Texts** are written where they are used, in both languages: `t("Simpan", "Save")` or `<T id="Simpan" en="Save" />` (`src/lib/i18n/shared.ts`, `src/components/Lang.tsx`). The renter page's own words are together in `src/lib/renter-page-text.ts`. No translation library is used. `src/lib/i18n/untranslated.test.ts` fails when a page has Indonesian text without its English.
+- **Stays Indonesian in both:** WhatsApp messages and announcement texts shown on a page, what people typed or saved in the Sheet (notes, group names), Sheet tab and column names, and the words to type to the bot. These are marked `lang="id"` so screen readers and browsers read them right.
+- **Arabic words stay as the community writes them,** also in English: masjid, Jumatan, khotbah, khotib, muadzin, kafaroh, infaq, jamaah, amanah. Not mosque, Friday prayer, sermon or khutbah, khatib, muezzin or kafarah. Day names are ordinary English ("Friday duty").
+- English terms follow the bot's English messages: arrears, old arrears, receipt, transfer proof, committee. Dates are written "29 Dec 2026".
 
 ---
 
@@ -390,7 +405,7 @@ Decisions made during the build (change them here if the owner disagrees):
 - **"Lunas s/d" before the first payment** is the Sunday before `mulai_tagih` (go-live renters, and new renters' free days), unless opening debt is unpaid or that Sunday is before the move-in date (added 2026-11-12).
 - **Old debt (`utang_lama`, shown as "Tunggakan lama") is tracked apart from rent** (added 2026-11-12): a per-renter amount (Penyewa column `utang_lama`) paid by payments marked `untuk = utang_lama` (Pembayaran column `untuk`, default `sewa`). Old-debt payments never count towards rent, the old debt never makes a renter late, and it has no reminders. It shows on the renter page, in status replies, on the admin list and in the Rekap tab. For a transfer screenshot from a renter with old debt, the AI suggests how much goes to the old debt (from the caption and the transfer reference) and stores it as `utang:<amount>` in `catatan`; approving applies it, splitting the payment into a rent payment and an old-debt payment when needed. The admin can change the split on the website queue, move an approved payment between rent and old debt on the renter page, or record cash with `cash <nama> <jumlah> utang`.
 - **Wording for old arrears** (2026-11-12): shown as "Tunggakan lama". When a renter has it, current arrears are labelled "Tunggakan baru", the renter page headline shows the old arrears when nothing new is overdue (plus a "Total belum dibayar" row when both exist), and the badge reads an amber "Tunggakan lama" instead of "Lunas".
-- **English messages** (2026-11-12): Penyewa column `bahasa` (`id` default, `en`). Renters with `en` get every WhatsApp message in English (status, reminders, receipts, frequency, help, rejection), with "Brother/Sister" from the sapaan and English dates; the bot also understands English commands (help, yes, cancel, frequency weekly/fortnightly/monthly). Unknown numbers get both languages. Admin messages and the website stay Indonesian.
+- **English messages** (2026-11-12): Penyewa column `bahasa` (`id` default, `en`). Renters with `en` get every WhatsApp message in English (status, reminders, receipts, frequency, help, rejection), with "Brother/Sister" from the sapaan and English dates; the bot also understands English commands (help, yes, cancel, frequency weekly/fortnightly/monthly). Unknown numbers get both languages. Admin messages stay Indonesian. For the website see §7.4.
 - **Notify-only numbers** (2026-11-12): `PAYMENT_NOTIFY_PHONES` (comma-separated) get a short "💰 Pembayaran diterima" message once a payment is confirmed (approved screenshot or cash report, cash recorded by the admin, or a payment entered on the website), falling back to the `info_pembayaran` template outside the 24-hour window. They get no approval buttons and no admin commands except the read-only `status` / `status <nama>` / `bantuan` (2026-11-14; the owner can try this view with `mode admin2`, back with `mode admin`); only `ADMIN_PHONES` confirm payments. Any other message gets a short explanation. The 24-hour window is checked from LogWA (the number's last incoming message) before sending: Meta accepts a free-form text outside the window and only fails it later (131047 in the status webhook), so waiting for a send error is not enough. When a status webhook reports `failed` for a message to a non-admin number, the admins get one alert per message. Payments by a test renter (name contains "uji coba") are not announced to them.
 - **Names on staff numbers** (2026-11-12): `ADMIN_PHONES` and `PAYMENT_NOTIFY_PHONES` entries may carry a name, e.g. `Athif:61400000023` or `61400000021 (Pak Harun)`. Names show on the Pengaturan page and label those numbers' threads in the WA log; matching uses only the digits.
 
@@ -513,7 +528,7 @@ The same controls are on `/announcements`. Admin WhatsApp commands: `piket` (sho
   - Group messages are logged and ignored.
 - **Cron.** `/api/cron/reminders?via=gateway` and `/api/cron/piket?via=gateway` run the same jobs through the gateway. They are **not** in `vercel.json`. Switch one transport off before scheduling the other, or renters get reminded twice. Reminders are deduplicated per renter per day either way.
 - **Piket group.** When `PIKET_GROUP_ID` (`…@g.us`) is set and a gateway is available, an approved announcement is posted straight into the group, and the "teruskan ke grup" reminders disappear. In test mode it goes to `ADMIN_PHONES` instead. This works from v1 approvals too once `FONNTE_TOKEN` is set.
-- **Console.** Admin → WhatsApp (was `/sb-management-v2/gateway`) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send, a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
+- **Console.** Admin → WhatsApp (was `/sb-management-v2/gateway`) shows gateway status and the webhook URL. It has a message simulator (always the demo gateway, so it can be tried without a number), the demo outbox, a test send (messages to a number are saved in `LogWA` with `jenis = manual`, since 2026-12-29; sends to a group are not), a group list (to find `PIKET_GROUP_ID`) and "run reminders via gateway".
 
 **Env.** `FONNTE_TOKEN`, `GATEWAY_WEBHOOK_SECRET`, `PIKET_GROUP_ID`. All optional; empty means demo.
 
@@ -815,4 +830,4 @@ The assistant reads PDFs the way it reads pictures (`media.ts`), in a private ch
 - **It all runs in the visitor's browser.** `src/lib/demo/` makes the data relative to today and holds what the buttons do; `DemoProvider` keeps it in memory, so a reload or "Start over" resets it. No Server Action, sheet, WhatsApp or AI call.
 - **The assistant's answers are scripted** (seven questions, answered from the demo's roster), and the page says so.
 - **Names are invented**, including the roster. `demo.test.ts` follows every import of the demo and fails if one reaches server code, secrets, a Server Action or a name from the real roster. Keep sample values in shared files invented too, since the demo sends that code to visitors.
-- **Language:** the screens stay in Indonesian; the index and a note on each page are in English.
+- **Language:** the screens follow the switch in the header, like the rest of the site (§7.4); the index, the note on each page and the panel of sent messages are always in English, for portfolio visitors. The messages themselves stay Indonesian.

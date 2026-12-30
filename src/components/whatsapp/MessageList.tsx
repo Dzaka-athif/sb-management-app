@@ -1,3 +1,4 @@
+import { T } from "@/components/Lang";
 import { messageCatalog, type CatalogEntry, type CatalogSection } from "@/lib/whatsapp/catalog";
 
 /** One section's automated messages as a ruled sheet; each row opens to an example. */
@@ -13,15 +14,18 @@ export function MessageList({ section }: { section: CatalogSection }) {
 }
 
 function MessageRow({ entry }: { entry: CatalogEntry }) {
+  const [to, toEn] = entry.to;
   const langs = entry.versions.map((v) => v.lang);
   return (
     <li>
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 px-4 py-3.5 hover:bg-well/60 sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <span className="block font-semibold text-ink">{entry.label}</span>
+            <span className="block font-semibold text-ink">
+              <T id={entry.label[0]} en={entry.label[1]} />
+            </span>
             <span className="mt-0.5 block text-[0.95rem] text-muted">
-              Ke {entry.to.charAt(0).toLowerCase() + entry.to.slice(1)} · {entry.when}
+              <T id={`Ke ${to.charAt(0).toLowerCase() + to.slice(1)} · ${entry.when[0]}`} en={`To ${toEn} · ${entry.when[1]}`} />
             </span>
           </span>
           <span className="mt-0.5 flex shrink-0 items-center gap-2">
@@ -41,7 +45,7 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
               {entry.versions.length > 1 ? (
                 <figcaption className="mb-1.5 text-sm font-semibold text-ink-2">{v.lang === "en" ? "English" : "Bahasa Indonesia"}</figcaption>
               ) : null}
-              <div className="rounded-md border border-line bg-surface px-3.5 py-3 text-[0.95rem] leading-relaxed whitespace-pre-line text-ink">
+              <div lang={v.lang} className="rounded-md border border-line bg-surface px-3.5 py-3 text-[0.95rem] leading-relaxed whitespace-pre-line text-ink">
                 {v.segments.map((s, i) =>
                   s.value ? (
                     <span key={i} className="font-semibold text-ink underline decoration-ink/40 decoration-dashed underline-offset-4">
@@ -54,9 +58,11 @@ function MessageRow({ entry }: { entry: CatalogEntry }) {
               </div>
               {entry.buttons.length ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
-                  <span>Tombol:</span>
+                  <span>
+                    <T id="Tombol" en="Buttons" />:
+                  </span>
                   {entry.buttons.map((b) => (
-                    <span key={b} className="rounded-[4px] bg-surface px-2 py-0.5 font-semibold text-ink ring-1 ring-line-strong ring-inset">
+                    <span key={b} lang="id" className="rounded-[4px] bg-surface px-2 py-0.5 font-semibold text-ink ring-1 ring-line-strong ring-inset">
                       {b}
                     </span>
                   ))}

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "./Lang";
 import { buttonCls } from "./ui";
 
 /** Copies `text` to the clipboard (e.g. an announcement to paste into a WhatsApp group). */
-export function CopyButton({ text, label = "Salin teks" }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -20,7 +22,7 @@ export function CopyButton({ text, label = "Salin teks" }: { text: string; label
         }
       }}
     >
-      {copied ? "✓ Tersalin" : label}
+      {copied ? t("✓ Tersalin", "✓ Copied") : (label ?? t("Salin teks", "Copy text"))}
     </button>
   );
 }

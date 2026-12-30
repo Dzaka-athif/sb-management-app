@@ -1,6 +1,7 @@
 import { DemoKafaroh } from "@/app/demo/_parts/Piket";
+import { demoTitle } from "@/lib/demo/title";
 
-export const metadata = { title: "Kafaroh" };
+export const generateMetadata = () => demoTitle("Kafaroh", "Kafaroh");
 
 export default function Page() {
   return <DemoKafaroh />;

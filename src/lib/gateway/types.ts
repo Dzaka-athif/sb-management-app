@@ -17,6 +17,8 @@ export interface GatewayStatus {
   connected: boolean;
   /** e.g. "Fonnte: 61412345678, paket Reguler, kuota 78" or "Mode demo". */
   detail: string;
+  /** The same in English, for the website. */
+  detailEn?: string;
   /** False when the provider's own server didn't answer properly (an outage, not a logged-out number). */
   reachable?: boolean;
   /** The linked number, international digits, when the provider says. */

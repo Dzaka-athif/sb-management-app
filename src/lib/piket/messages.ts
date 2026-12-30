@@ -3,7 +3,8 @@
  * announcements go to the owner to forward; the private messages use the
  * templates in `./templates.ts`.
  */
-import { type DateStr, isoWeekday } from "../dates";
+import type { DateStr } from "../dates";
+import { type Lang, monthNameLong, weekdayName } from "../format";
 import { fillTeks, TEKS_BAWAAN, TEKS_LAIN, TEKS_LAIN_PRIBADI, TEKS_INGATKAN_PRIBADI } from "./teks";
 
 export const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -21,22 +22,22 @@ export function dmy(d: DateStr): string {
 }
 
 /** "20 November 2026" (withYear) or "20 November" */
-export function tanggalPanjang(d: DateStr, withYear = true): string {
+export function tanggalPanjang(d: DateStr, withYear = true, lang: Lang = "id"): string {
   const { y, m, day } = parts(d);
-  return `${day} ${BULAN[m - 1]}${withYear ? ` ${y}` : ""}`;
+  return `${day} ${monthNameLong(m - 1, lang)}${withYear ? ` ${y}` : ""}`;
 }
 
 export const HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
 /** "Jumat, 20 November 2026" */
-export function hariTanggal(d: DateStr): string {
-  return `${HARI[isoWeekday(d)]}, ${tanggalPanjang(d)}`;
+export function hariTanggal(d: DateStr, lang: Lang = "id"): string {
+  return `${weekdayName(d, lang)}, ${tanggalPanjang(d, true, lang)}`;
 }
 
 /** "November 2026" for a "YYYY-MM" month. */
-export function bulanTahun(month: string): string {
+export function bulanTahun(month: string, lang: Lang = "id"): string {
   const [y, m] = month.split("-").map(Number);
-  return `${BULAN[m - 1]} ${y}`;
+  return `${monthNameLong(m - 1, lang)} ${y}`;
 }
 
 /** Weekend label as in the announcement: "14/15-11-2026", or "31-10/01-11-2026" across months. */
@@ -49,11 +50,11 @@ export function weekendDmy(saturday: DateStr, sunday: DateStr): string {
 }
 
 /** Weekend label for private messages: "21/22 November 2026" or "31 Oktober/1 November 2026". */
-export function weekendPanjang(saturday: DateStr, sunday: DateStr): string {
+export function weekendPanjang(saturday: DateStr, sunday: DateStr, lang: Lang = "id"): string {
   const a = parts(saturday);
   const b = parts(sunday);
-  if (a.m === b.m) return `${a.day}/${b.day} ${BULAN[a.m - 1]} ${a.y}`;
-  return `${a.day} ${BULAN[a.m - 1]}/${b.day} ${BULAN[b.m - 1]} ${b.y}`;
+  if (a.m === b.m) return `${a.day}/${b.day} ${monthNameLong(a.m - 1, lang)} ${a.y}`;
+  return `${a.day} ${monthNameLong(a.m - 1, lang)}/${b.day} ${monthNameLong(b.m - 1, lang)} ${b.y}`;
 }
 
 export function temaLine(tema: string, jilidHalaman: string): string {

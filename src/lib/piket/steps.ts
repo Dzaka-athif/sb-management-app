@@ -2,6 +2,7 @@
  * Which steps of a workflow are on (pure). The built-in kinds start with every
  * step on, except sending without a check; a pengingat made in chat lists the ones it uses.
  */
+import type { Lang } from "../format";
 import type { BuiltinKind, Langkah, Pengingat, PiketData, PiketRecord } from "./types";
 
 export const LANGKAH_LABEL: Record<Langkah, string> = {
@@ -14,6 +15,21 @@ export const LANGKAH_LABEL: Record<Langkah, string> = {
   cek: "tanya Sudah/Belum ke petugas",
   kafaroh: "catat dan ingatkan kafaroh",
 };
+
+const LANGKAH_LABEL_EN: Record<Langkah, string> = {
+  otomatis: "schedule and draft made automatically",
+  persetujuan: "waits for an admin to check it before sending",
+  ingat_admin: "reminds the admin once if the draft isn't checked",
+  pesan_pribadi: "private messages to people on duty",
+  pesan_khotib: "private messages to the khotib and muadzin",
+  grup: "announcement for the group",
+  cek: "asks people on duty Done / Not done",
+  kafaroh: "records and reminds about kafaroh",
+};
+
+export function langkahLabel(l: Langkah, lang: Lang): string {
+  return (lang === "en" ? LANGKAH_LABEL_EN : LANGKAH_LABEL)[l];
+}
 
 /** Steps each kind has. The rest don't apply to it. */
 export const LANGKAH_OF: Record<BuiltinKind | "lain", readonly Langkah[]> = {
@@ -28,6 +44,16 @@ export const KIND_NAME: Record<BuiltinKind, string> = {
   bersih: "Piket bersih masjid",
   khotbah: "Jadwal khotbah bulanan",
 };
+
+const KIND_NAME_EN: Record<BuiltinKind, string> = {
+  jumat: "Friday duty",
+  bersih: "Masjid cleaning",
+  khotbah: "Monthly khotbah schedule",
+};
+
+export function kindName(k: BuiltinKind, lang: Lang): string {
+  return (lang === "en" ? KIND_NAME_EN : KIND_NAME)[k];
+}
 
 export function pengingatOf(data: PiketData, rec: Pick<PiketRecord, "pengingat">): Pengingat | undefined {
   return data.pengingat.find((p) => p.id === rec.pengingat);

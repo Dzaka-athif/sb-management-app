@@ -10,8 +10,8 @@ export function Door({
   tag,
 }: {
   href: string;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   /** The section's live state: the figure that matters, then a quiet note. Brings its own top margin for the phone layout. */
   status: ReactNode;
   /** A quiet mark after the description. */

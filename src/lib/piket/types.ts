@@ -200,6 +200,8 @@ export interface PiketWarning {
   tab: string;
   row: number;
   message: string;
+  /** The same in English, for the settings page. */
+  en: string;
 }
 
 export interface PiketData {

@@ -79,9 +79,10 @@ export function createFonnteGateway(token: string): Gateway {
           reachable: true,
           number,
           detail: `Fonnte: ${d.device ?? "?"} (${connected ? "terhubung" : "terputus"}), paket ${d.package ?? "?"}, kuota ${d.quota ?? "?"}, aktif s.d. ${d.expired ?? "?"}`,
+          detailEn: `Fonnte: ${d.device ?? "?"} (${connected ? "connected" : "disconnected"}), package ${d.package ?? "?"}, quota ${d.quota ?? "?"}, active until ${d.expired ?? "?"}`,
         };
       } catch (err) {
-        return { connected: false, reachable: false, detail: `Fonnte tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}` };
+        return { connected: false, reachable: false, detail: `Fonnte tidak bisa dihubungi: ${err instanceof Error ? err.message : String(err)}`, detailEn: `Fonnte can't be reached: ${err instanceof Error ? err.message : String(err)}` };
       }
     },
     async listGroups(): Promise<GatewayGroup[]> {

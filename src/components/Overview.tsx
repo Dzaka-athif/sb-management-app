@@ -1,8 +1,8 @@
 import type { DateStr } from "@/lib/dates";
-import { monthName } from "@/lib/format";
 import type { HistoryWeek, Snapshot } from "@/lib/types";
 import { buildOverview } from "@/lib/view";
 import { OverviewBoard } from "./OverviewBoard";
+import { T } from "./Lang";
 import { DateLine, PageTitle } from "./ui";
 
 /** The renter list with its totals. Shown by the site and by the public demo; `hrefOf` gives each renter's page. */
@@ -15,14 +15,14 @@ export function Overview({ snap, history, today, hrefOf }: { snap: Snapshot; his
   return (
     <>
       <PageTitle
-        sub={<DateLine date={today}>Ketuk angka untuk rinciannya</DateLine>}
+        sub={<DateLine date={today}><T id="Ketuk angka untuk rinciannya" en="Tap a figure for the details" /></DateLine>}
       >
-        Status sewa
+        <T id="Status sewa" en="Rent status" />
       </PageTitle>
       <OverviewBoard
         rows={rows.map((r) => ({ ...r, href: hrefOf(r.id) }))}
         monthPayments={monthPayments.map((p) => ({ ...p, href: hrefOf(p.penyewaId) }))}
-        monthLabel={`${monthName(Number(today.slice(5, 7)) - 1)} ${today.slice(0, 4)}`}
+        month={today.slice(0, 7)}
         totals={{
           overdue: all.totalOverdue,
           oldDebt,

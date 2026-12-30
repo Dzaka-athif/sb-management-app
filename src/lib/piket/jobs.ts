@@ -1,6 +1,8 @@
 import "server-only";
 import { addDays, type DateStr, monthKey, nowIso, sydneyHour, todaySydney } from "../dates";
 import { env } from "../env";
+import type { Lang } from "../format";
+import { translator } from "../i18n/shared";
 import { samePhone } from "../phone";
 import { insideWindow, sendButtons, sendList, sendTemplate, sendText, type ListRow, type SendResult } from "../whatsapp/client";
 import {
@@ -96,12 +98,22 @@ async function sendOwnText(data: PiketData, typed: string, text: string, uji = d
   return { nama: label, ok: r.ok, error: r.error };
 }
 
-function deliverySummary(list: Delivery[]): string {
+/** This file's own reasons in English; what a provider answered stays as it is. */
+const ERROR_EN: Record<string, string> = {
+  gagal: "failed",
+  "belum ada nomor": "no number yet",
+  "ADMIN_PHONES kosong": "ADMIN_PHONES is empty",
+  "di luar jendela 24 jam WhatsApp": "outside WhatsApp's 24-hour window",
+};
+const errorText = (error: string, lang: Lang) => (lang === "en" && ERROR_EN[error]) || error;
+
+function deliverySummary(list: Delivery[], lang: Lang = "id"): string {
+  const t = translator(lang);
   const ok = list.filter((d) => d.ok).map((d) => d.nama);
   const bad = list.filter((d) => !d.ok);
   return [
-    ok.length ? `✅ Terkirim ke: ${ok.join(", ")}` : "",
-    bad.length ? `⚠️ Tidak terkirim: ${bad.map((d) => `${d.nama} (${d.error ?? "gagal"})`).join(", ")}` : "",
+    ok.length ? `✅ ${t("Terkirim ke", "Sent to")}: ${ok.join(", ")}` : "",
+    bad.length ? `⚠️ ${t("Tidak terkirim", "Not sent")}: ${bad.map((d) => `${d.nama} (${errorText(d.error ?? "gagal", lang)})`).join(", ")}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -236,11 +248,11 @@ function formatTime(iso: string): string {
 }
 
 /** The owner marks someone unavailable (`unmark` to undo). Returns the updated week. */
-export async function setUnavailable(recId: string, name: string, unavailable: boolean): Promise<{ ok: boolean; message: string; rec?: PiketRecord; data?: PiketData }> {
+export async function setUnavailable(recId: string, name: string, unavailable: boolean, lang: Lang = "id"): Promise<{ ok: boolean; message: string; rec?: PiketRecord; data?: PiketData }> {
   const data = await readPiket();
   const rec = data.records.find((r) => r.id === recId);
-  if (!rec) return { ok: false, message: "Jadwal tidak ditemukan." };
-  const change = unavailableChange(data, rec, name, unavailable);
+  if (!rec) return { ok: false, message: translator(lang)("Jadwal tidak ditemukan.", "Schedule not found.") };
+  const change = unavailableChange(data, rec, name, unavailable, lang);
   if (!change.ok) return change;
   const { patch, message } = change;
   await updateRecord(rec.id, patch);
@@ -249,12 +261,16 @@ export async function setUnavailable(recId: string, name: string, unavailable: b
   return { ok: true, message, rec: updated, data };
 }
 
-/** The owner approves: record who's on duty, then send every private message. */
-export async function approveRecord(recId: string): Promise<{ ok: boolean; message: string; /** The announcement still has to be forwarded to the group by hand. */ forward?: boolean }> {
+/** The owner approves: record who's on duty, then send every private message. `lang` is only for the result shown to them. */
+export async function approveRecord(recId: string, lang: Lang = "id"): Promise<{ ok: boolean; message: string; /** The announcement still has to be forwarded to the group by hand. */ forward?: boolean }> {
   const data = await readPiket();
   const rec = data.records.find((r) => r.id === recId);
-  if (!rec) return { ok: false, message: "Jadwal tidak ditemukan." };
-  if (rec.status !== "menunggu") return { ok: false, message: `Pesan ${recordLabel(rec, data)} ${rec.status === "batal" ? "dibatalkan" : "sudah dikirim"}${rec.dikirim_pada ? ` (${formatTime(rec.dikirim_pada)})` : ""}.` };
+  if (!rec) return { ok: false, message: translator(lang)("Jadwal tidak ditemukan.", "Schedule not found.") };
+  if (rec.status !== "menunggu") return { ok: false, message: translator(lang)(
+        `Pesan ${recordLabel(rec, data)} ${rec.status === "batal" ? "dibatalkan" : "sudah dikirim"}${rec.dikirim_pada ? ` (${formatTime(rec.dikirim_pada)})` : ""}.`,
+        `The messages for ${recordLabel(rec, data, "en")} ${rec.status === "batal" ? "were cancelled" : "have already been sent"}${rec.dikirim_pada ? ` (${formatTime(rec.dikirim_pada)})` : ""}.`,
+      ),
+    };
 
   // Mark it sent first, so a double tap can't send everything twice.
   const sentAt = nowIso();
@@ -360,14 +376,25 @@ export async function approveRecord(recId: string): Promise<{ ok: boolean; messa
   const toGroup = stepOn(data, rec, "grup");
   const group = toGroup
     ? await postAnnouncementToGroup(announcementFor(data, rec), inTest(data, rec), groupIdOf(targetGroup(data, rec))).catch((err) => ({
-        line: `Pengumuman ke grup gagal: ${err instanceof Error ? err.message : String(err)}`,
+        line: [
+          `Pengumuman ke grup gagal: ${err instanceof Error ? err.message : String(err)}`,
+          `The announcement to the group failed: ${err instanceof Error ? err.message : String(err)}`,
+        ] as const,
         posted: false,
       }))
-    : { line: "", posted: false };
-  const people = deliverySummary(deliveries) || (rec.jenis !== "lain" && sendsPrivately(data, rec) ? "Tidak ada penerima." : "");
-  const summary = [people, group.line].filter(Boolean).join("\n");
-  await updateRecord(rec.id, { catatan: summary.replace(/\n/g, " · ").slice(0, 900) });
-  return { ok: true, message: [`${deliveries.length || group.posted ? "Pesan" : "Pengumuman"} ${recordLabel(rec, data)} ${deliveries.length || group.posted ? "dikirim" : "sudah dicek"}.`, summary].filter(Boolean).join("\n"), forward: toGroup && !group.posted };
+    : { line: null, posted: false };
+  const summaryIn = (l: Lang) => {
+    const t = translator(l);
+    const people = deliverySummary(deliveries, l) || (rec.jenis !== "lain" && sendsPrivately(data, rec) ? t("Tidak ada penerima.", "Nobody to send to.") : "");
+    return [people, group.line ? t(...group.line) : ""].filter(Boolean).join("\n");
+  };
+  await updateRecord(rec.id, { catatan: summaryIn("id").replace(/\n/g, " · ").slice(0, 900) });
+  const wentOut = deliveries.length > 0 || group.posted;
+  const head = translator(lang)(
+    `${wentOut ? "Pesan" : "Pengumuman"} ${recordLabel(rec, data)} ${wentOut ? "dikirim" : "sudah dicek"}.`,
+    wentOut ? `Messages for ${recordLabel(rec, data, "en")} sent.` : `Announcement for ${recordLabel(rec, data, "en")} checked.`,
+  );
+  return { ok: true, message: [head, summaryIn(lang)].filter(Boolean).join("\n"), forward: toGroup && !group.posted };
 }
 
 /** Tell the admins about a draft, or send it at once when it doesn't wait for a check. Returns a line for the job's summary. */

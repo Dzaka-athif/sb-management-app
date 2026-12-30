@@ -32,7 +32,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 ## Capabilities and Constraints
 
 - Next.js App Router on Vercel; Google Sheets as the database; WhatsApp Cloud API; Claude reads transfer screenshots.
-- Interface language is Bahasa Indonesia; renter messages can be English per renter. Money in AUD ($).
+- The whole website is in Indonesian (default) and English, with a switch in the header (SPEC §7.4); a renter's WhatsApp messages follow that renter's own language. Money in AUD ($).
 - Routes: landing page `/` (one button per section); Rumah Sabilillah under `/sb-management`: overview `/sb-management` (admin login or a personal view-only link), a renter's own page `/sb-management/penyewa/<code>` (private link, no login), admin `/sb-management/admin` (Beranda), `/catat` (record payment), `/penyewa` (+ `/baru`, `/[id]`), `/kamar`, `/log`, `/pengaturan`; old `/penyewa/…` and `/admin/…` URLs redirect (approved templates link to them). Pengingat (admin only; piket, khotbah and reminders, called "Piket & Pengumuman" until 2026-12-28) under `/announcements` (+ `/riwayat`, `/kafaroh`, `/pengaturan`). Public demo with made-up data under `/demo` (SPEC §18). `/login`.
 - Terms in use: Penyewa (renter), Kamar (room), Lunas (paid), Belum dibayar (unpaid), Sebagian (partial), Terlambat (late), Tunggakan (arrears), Tunggakan lama (old debt), Cicilan (instalment), Kuitansi (receipt), Pengingat (reminder), Pengurus (committee), Keluar (moved out).
 
@@ -49,7 +49,7 @@ A community-run, WhatsApp-first rent ledger: renters pay by bank transfer or cas
 ## Product Principles
 
 1. The one number that matters first: paid up to when, and what is owed, readable in one glance on a phone.
-2. Plain words for older readers: large type, Indonesian labels they already use, nothing that needs explaining.
+2. Plain words for older readers: large type, labels they already use, nothing that needs explaining.
 3. Accountability without shame: overdue amounts are clear but never punitive in tone; this is a community amanah, not a collections agency.
 4. Every admin action is safe and reversible where possible, and says what it will send to whom.
 5. WhatsApp is the front door; the website must make sense to someone who just tapped a link.

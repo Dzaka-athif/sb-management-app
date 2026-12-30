@@ -1,12 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FormActionFn } from "@/components/ActionForm";
+import { useLang } from "@/components/Lang";
 import { type DateStr, nowIso } from "@/lib/dates";
 import { ask, demoAsisten, type DemoAsisten, type QuestionId, removeNote } from "@/lib/demo/asisten";
 import { approveWeek, demoPiket, draftKhotbah, draftWeek, markUnavailable, payKafaroh, type PiketChange, setAttendance } from "@/lib/demo/piket";
 import { approvePayment, type ChatLine, DEMO_CHAT_RENTER, demoRent, type DemoRent, recordPayment, rejectPayment, type RentChange, renterSays, sendReminder } from "@/lib/demo/rent";
+import type { Lang } from "@/lib/format";
+import { translator } from "@/lib/i18n/shared";
 import type { PiketData } from "@/lib/piket/types";
 import { SentPanel } from "./SentPanel";
 
@@ -36,6 +39,8 @@ const amount = (fd: FormData, name: string) => (text(fd, name) ? Number(text(fd,
 /** The demo's data in memory, and the buttons that change it. Nothing here talks to a server. */
 function createDemo(today: DateStr) {
   let state = fresh(today, 0);
+  /** For what the buttons answer; the provider keeps it on the visitor's language. */
+  let lang: Lang = "id";
   const listeners = new Set<() => void>();
   const update = (patch: Partial<DemoState>) => {
     state = { ...state, ...patch };
@@ -63,20 +68,23 @@ function createDemo(today: DateStr) {
     };
   const forgetNote: FormActionFn = async (_prev, fd) => {
     update({ asisten: removeNote(state.asisten, text(fd, "id")) });
-    return { ok: true, message: "Catatan dihapus." };
+    return { ok: true, message: translator(lang)("Catatan dihapus.", "Note deleted.") };
   };
 
   return {
     today,
     get: () => state,
+    setLang: (next: Lang) => {
+      lang = next;
+    },
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => void listeners.delete(l);
     },
     rentActions: {
-      approve: rent((d, fd) => approvePayment(d, text(fd, "id"), today, nowIso(), amount(fd, "jumlah"), amount(fd, "utang"))),
-      reject: rent((d, fd) => rejectPayment(d, text(fd, "id"))),
-      remind: rent((d, fd) => sendReminder(d, text(fd, "id"), today)),
+      approve: rent((d, fd) => approvePayment(d, text(fd, "id"), today, nowIso(), amount(fd, "jumlah"), amount(fd, "utang"), lang)),
+      reject: rent((d, fd) => rejectPayment(d, text(fd, "id"), lang)),
+      remind: rent((d, fd) => sendReminder(d, text(fd, "id"), today, lang)),
       record: rent((d, fd) =>
         recordPayment(
           d,
@@ -91,16 +99,17 @@ function createDemo(today: DateStr) {
           },
           today,
           nowIso(),
+          lang,
         ),
       ),
     },
     piketActions: {
-      approve: piket((d, fd) => approveWeek(d, text(fd, "id"), nowIso())),
-      mark: piket((d, fd) => markUnavailable(d, text(fd, "id"), text(fd, "nama"), text(fd, "unavailable") !== "0")),
-      attendance: piket((d, fd) => setAttendance(d, text(fd, "id"))),
-      draft: piket((d, fd) => draftWeek(d, text(fd, "jenis"), text(fd, "tanggal"), nowIso())),
-      khotbah: piket((d, fd) => draftKhotbah(d, text(fd, "bulan"), nowIso())),
-      kafaroh: piket((d, fd) => payKafaroh(d, text(fd, "id"), today)),
+      approve: piket((d, fd) => approveWeek(d, text(fd, "id"), nowIso(), lang)),
+      mark: piket((d, fd) => markUnavailable(d, text(fd, "id"), text(fd, "nama"), text(fd, "unavailable") !== "0", lang)),
+      attendance: piket((d, fd) => setAttendance(d, text(fd, "id"), lang)),
+      draft: piket((d, fd) => draftWeek(d, text(fd, "jenis"), text(fd, "tanggal"), nowIso(), lang)),
+      khotbah: piket((d, fd) => draftKhotbah(d, text(fd, "bulan"), nowIso(), lang)),
+      kafaroh: piket((d, fd) => payKafaroh(d, text(fd, "id"), today, lang)),
     },
     forgetNote,
     askAsisten: (q: QuestionId) => update({ asisten: ask(state.asisten, q, state.piket, today, nowIso()) }),
@@ -116,7 +125,7 @@ type DemoStore = ReturnType<typeof createDemo>;
 const DemoContext = createContext<DemoStore | null>(null);
 
 /** The demo as it is now, and what its buttons do. */
-export function useDemo(): DemoState & Omit<DemoStore, "get" | "subscribe"> {
+export function useDemo(): DemoState & Omit<DemoStore, "get" | "subscribe" | "setLang"> {
   const demo = useContext(DemoContext);
   if (!demo) throw new Error("useDemo outside DemoProvider");
   return { ...demo, ...useSyncExternalStore(demo.subscribe, demo.get, demo.get) };
@@ -128,6 +137,8 @@ export function useDemo(): DemoState & Omit<DemoStore, "get" | "subscribe"> {
  */
 export function DemoProvider({ today, children }: { today: DateStr; children: ReactNode }) {
   const [demo] = useState(() => createDemo(today));
+  const lang = useLang();
+  useEffect(() => demo.setLang(lang), [demo, lang]);
   return (
     <DemoContext value={demo}>
       <Stage>{children}</Stage>

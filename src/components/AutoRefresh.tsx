@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, useTransition } from "react";
+import { useT } from "./Lang";
 import { buttonCls } from "./ui";
 
 function readSaved(key: string): boolean | null {
@@ -39,6 +40,7 @@ function save(key: string, on: boolean) {
  */
 export function SyncControls({ seconds = 60, storageKey }: { seconds?: number; storageKey: string }) {
   const router = useRouter();
+  const t = useT();
   // On by default; the server render always shows "on".
   const auto = useSyncExternalStore(subscribe, () => readSaved(storageKey) ?? true, () => true);
   const [pending, startTransition] = useTransition();
@@ -60,7 +62,7 @@ export function SyncControls({ seconds = 60, storageKey }: { seconds?: number; s
           onChange={(e) => save(storageKey, e.target.checked)}
           className="size-4 accent-ink"
         />
-        Perbarui otomatis tiap menit
+        {t("Perbarui otomatis tiap menit", "Update automatically every minute")}
       </label>
       <button
         type="button"
@@ -68,7 +70,7 @@ export function SyncControls({ seconds = 60, storageKey }: { seconds?: number; s
         disabled={pending}
         className={`${buttonCls("secondary")} !h-9 !px-3 text-sm`}
       >
-        {pending ? "Memperbarui…" : "Perbarui sekarang"}
+        {pending ? t("Memperbarui…", "Updating…") : t("Perbarui sekarang", "Update now")}
       </button>
     </div>
   );

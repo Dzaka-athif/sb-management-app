@@ -1,18 +1,22 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { T } from "@/components/Lang";
 import { Card, PageTitle, Panel, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { formatNamedPhone } from "@/lib/phone";
 import { regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
 
-export const metadata = { title: "Pengaturan" };
+export const generateMetadata = () => pageTitle("Pengaturan", "Settings");
 
 export default function SettingsPage() {
   return (
     <>
-      <PageTitle sub="Status integrasi dan tindakan perawatan.">Pengaturan</PageTitle>
+      <PageTitle sub={<T id="Status integrasi dan tindakan perawatan." en="Integration status and maintenance." />}>
+        <T id="Pengaturan" en="Settings" />
+      </PageTitle>
       <Suspense fallback={<Skeleton rows={3} />}>
         <Settings />
       </Suspense>
@@ -31,7 +35,7 @@ function Row({ label, ok, detail }: { label: string; ok: boolean; detail?: strin
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm ${ok ? "bg-ok-soft text-ok-ink" : "bg-out-soft text-out-ink"}`}
       >
         <span className={`size-2 rounded-full ${ok ? "bg-ok-block" : "bg-out-block"}`} aria-hidden="true" />
-        {ok ? "Siap" : "Belum"}
+        {ok ? <T id="Siap" en="Ready" /> : <T id="Belum" en="Not set" />}
       </span>
     </li>
   );
@@ -50,6 +54,7 @@ function ToolCard({ title, text, children }: { title: string; text: string; chil
 async function Settings() {
   await requireAdmin();
   await connection();
+  const t = await getT();
   // Same conditions as the rows below; the list folds away when everything is ready.
   const checks = [
     !env.demoMode,
@@ -68,13 +73,18 @@ async function Settings() {
         <details open={!allReady} className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
             <span>
-              <h2 className="display text-[1.45rem]">Integrasi</h2>
+              <h2 className="display text-[1.45rem]">{t("Integrasi", "Integrations")}</h2>
               <p className="mt-0.5 text-[0.95rem] text-muted">
-                {allReady ? `Semua ${checks.length} siap. Diatur lewat environment variable di Vercel.` : "Diatur lewat environment variable di Vercel."}
+                {allReady
+                  ? t(
+                      `Semua ${checks.length} siap. Diatur lewat environment variable di Vercel.`,
+                      `All ${checks.length} ready. Set with environment variables in Vercel.`,
+                    )
+                  : t("Diatur lewat environment variable di Vercel.", "Set with environment variables in Vercel.")}
               </p>
             </span>
             <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
-              {allReady ? null : <span className="rounded-md bg-out-soft px-2.5 py-1 text-out-ink">{checks.filter((c) => !c).length} belum</span>}
+              {allReady ? null : <span className="rounded-md bg-out-soft px-2.5 py-1 text-out-ink">{t(`${checks.filter((c) => !c).length} belum`, `${checks.filter((c) => !c).length} not set`)}</span>}
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="size-4 transition-transform group-open:rotate-180">
                 <path fillRule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
               </svg>
@@ -84,54 +94,72 @@ async function Settings() {
           <Row
             label="Google Sheet"
             ok={!env.demoMode}
-            detail={env.demoMode ? "Mode demo (file lokal). Isi GOOGLE_SHEET_ID dan GOOGLE_SERVICE_ACCOUNT_JSON." : `Sheet ${env.sheetId}`}
+            detail={env.demoMode ? t("Mode demo (file lokal). Isi GOOGLE_SHEET_ID dan GOOGLE_SERVICE_ACCOUNT_JSON.", "Demo mode (local file). Set GOOGLE_SHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON.") : `Sheet ${env.sheetId}`}
           />
           <Row
-            label="Bot WhatsApp (Kirimi)"
+            label={t("Bot WhatsApp (Kirimi)", "WhatsApp bot (Kirimi)")}
             ok={env.kirimiEnabled}
-            detail={env.kirimiEnabled ? `Perangkat ${env.kirimiDeviceId}. Status dan pesan di halaman WhatsApp.` : "KIRIMI_USER_CODE, KIRIMI_SECRET, KIRIMI_DEVICE_ID"}
+            detail={env.kirimiEnabled ? t(`Perangkat ${env.kirimiDeviceId}. Status dan pesan di halaman WhatsApp.`, `Device ${env.kirimiDeviceId}. Status and messages are on the WhatsApp page.`) : "KIRIMI_USER_CODE, KIRIMI_SECRET, KIRIMI_DEVICE_ID"}
           />
           <Row
-            label="Nomor admin"
+            label={t("Nomor admin", "Admin numbers")}
             ok={env.adminPhones.length > 0}
             detail={env.adminContacts.length ? env.adminContacts.map(formatNamedPhone).join(", ") : "ADMIN_PHONES"}
           />
           <Row
-            label="Info pembayaran (tanpa persetujuan)"
+            label={t("Info pembayaran (tanpa persetujuan)", "Payment notices (no approval)")}
             ok={env.paymentNotifyPhones.length > 0}
             detail={
               env.paymentNotifyPhones.length
                 ? env.paymentNotifyContacts.map(formatNamedPhone).join(", ")
-                : "PAYMENT_NOTIFY_PHONES (opsional)"
+                : t("PAYMENT_NOTIFY_PHONES (opsional)", "PAYMENT_NOTIFY_PHONES (optional)")
             }
           />
-          <Row label="Pembaca bukti (Claude)" ok={!!env.anthropicApiKey} detail="ANTHROPIC_API_KEY" />
-          <Row label="Penyimpanan bukti (Vercel Blob)" ok={!!env.blobToken} detail="BLOB_READ_WRITE_TOKEN (tanpa ini: file lokal)" />
-          <Row label="Jadwal pengingat" ok={!!env.cronSecret} detail="CRON_SECRET" />
-          <Row label="Alamat website" ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
+          <Row label={t("Pembaca bukti (Claude)", "Transfer proof reader (Claude)")} ok={!!env.anthropicApiKey} detail="ANTHROPIC_API_KEY" />
+          <Row label={t("Penyimpanan bukti (Vercel Blob)", "Transfer proof storage (Vercel Blob)")} ok={!!env.blobToken} detail={t("BLOB_READ_WRITE_TOKEN (tanpa ini: file lokal)", "BLOB_READ_WRITE_TOKEN (without it: local files)")} />
+          <Row label={t("Jadwal pengingat", "Reminder schedule")} ok={!!env.cronSecret} detail="CRON_SECRET" />
+          <Row label={t("Alamat website", "Website address")} ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
         </details>
       </Panel>
 
       <section>
-        <h2 className="mb-3 display text-[1.45rem]">Perawatan</h2>
+        <h2 className="mb-3 display text-[1.45rem]">{t("Perawatan", "Maintenance")}</h2>
         <div className="grid gap-4 md:grid-cols-3">
-          <ToolCard title="Siapkan Google Sheet" text="Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.">
-            <ActionForm action={setupSchemaAction} submitLabel="Siapkan tab Sheet" pendingLabel="Menyiapkan…" variant="secondary" />
-          </ToolCard>
-          <ToolCard title="Rekap Mingguan" text="Dibuat ulang otomatis setiap ada perubahan. Tombol ini memaksa pembaruan.">
-            <ActionForm action={regenerateRekapAction} submitLabel="Perbarui Rekap" pendingLabel="Memperbarui…" variant="secondary" />
+          <ToolCard
+            title={t("Siapkan Google Sheet", "Set up the Google Sheet")}
+            text={t(
+              "Membuat tab yang belum ada dan menulis judul kolom. Aman dijalankan berulang kali.",
+              "Creates missing tabs and writes the column headings. Safe to run again.",
+            )}
+          >
+            <ActionForm action={setupSchemaAction} submitLabel={t("Siapkan tab Sheet", "Set up Sheet tabs")} pendingLabel={t("Menyiapkan…", "Setting up…")} variant="secondary" />
           </ToolCard>
           <ToolCard
-            title="Kirim pengingat sekarang"
-            text="Biasanya otomatis pukul 09:00. Pengingat tidak terkirim dua kali di hari yang sama."
+            title={t("Rekap Mingguan", "Weekly summary")}
+            text={t(
+              "Dibuat ulang otomatis setiap ada perubahan. Tombol ini memaksa pembaruan.",
+              "The Rekap Mingguan tab is rebuilt after every change. This button forces an update.",
+            )}
+          >
+            <ActionForm action={regenerateRekapAction} submitLabel={t("Perbarui Rekap", "Update summary")} pendingLabel={t("Memperbarui…", "Updating…")} variant="secondary" />
+          </ToolCard>
+          <ToolCard
+            title={t("Kirim pengingat sekarang", "Send reminders now")}
+            text={t(
+              "Biasanya otomatis pukul 09:00. Pengingat tidak terkirim dua kali di hari yang sama.",
+              "Normally automatic at 9:00 am. No reminder is sent twice on the same day.",
+            )}
           >
             <ActionForm
               action={runRemindersAction}
-              submitLabel="Jalankan pengingat"
-              pendingLabel="Mengirim…"
+              submitLabel={t("Jalankan pengingat", "Run reminders")}
+              pendingLabel={t("Mengirim…", "Sending…")}
               variant="secondary"
-              confirmText="Kirim pengingat ke penyewa yang terlambat sesuai jadwal hari ini?"
+              confirmText={t(
+                "Kirim pengingat ke penyewa yang terlambat sesuai jadwal hari ini?",
+                "Send reminders to overdue renters on today's schedule?",
+              )}
             />
           </ToolCard>
         </div>

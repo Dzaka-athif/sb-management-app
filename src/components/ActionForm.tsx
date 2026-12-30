@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
+import { T, useT } from "./Lang";
 import { buttonCls } from "./ui";
 
 export interface ActionState {
@@ -24,7 +25,7 @@ export function ActionForm({
   action,
   children,
   submitLabel,
-  pendingLabel = "Menyimpan…",
+  pendingLabel,
   variant = "primary",
   confirmText,
   className = "",
@@ -35,8 +36,9 @@ export function ActionForm({
 }: {
   action: FormActionFn;
   children?: ReactNode;
-  submitLabel: string;
-  pendingLabel?: string;
+  submitLabel: ReactNode;
+  /** Default "Menyimpan…". */
+  pendingLabel?: ReactNode;
   variant?: "primary" | "danger" | "secondary";
   confirmText?: string;
   className?: string;
@@ -48,6 +50,7 @@ export function ActionForm({
   /** Lets a submit button elsewhere on the page (form="…") send this form. */
   id?: string;
 }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState(action, { ok: true, message: "" });
   const message = state.message ? (
     <p
@@ -59,7 +62,7 @@ export function ActionForm({
   ) : null;
   const button = (
     <button type="submit" disabled={pending} className={buttonCls(variant)}>
-      {pending ? pendingLabel : submitLabel}
+      {pending ? (pendingLabel ?? t("Menyimpan…", "Saving…")) : submitLabel}
     </button>
   );
 
@@ -110,7 +113,7 @@ export function Field({
   optional = false,
   className = "",
 }: {
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   children: ReactNode;
   optional?: boolean;
@@ -120,7 +123,7 @@ export function Field({
     <label className={`block ${className}`}>
       <span className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className="font-medium text-ink">{label}</span>
-        {optional ? <span className="text-sm text-muted">opsional</span> : null}
+        {optional ? <span className="text-sm text-muted"><T id="opsional" en="optional" /></span> : null}
       </span>
       {children}
       {hint ? <span className="mt-1.5 block text-sm leading-snug text-muted">{hint}</span> : null}
@@ -134,7 +137,7 @@ export function FieldGroup({
   description,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
 }) {
@@ -160,7 +163,7 @@ export function RowField({
   optional = false,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   optional?: boolean;
   children: ReactNode;
@@ -170,7 +173,7 @@ export function RowField({
       <span>
         <span className="block font-medium text-ink">
           {label}
-          {optional ? <span className="ml-2 text-sm font-normal text-muted">opsional</span> : null}
+          {optional ? <span className="ml-2 text-sm font-normal text-muted"><T id="opsional" en="optional" /></span> : null}
         </span>
         {hint ? <span className="mt-0.5 block text-sm leading-snug text-muted">{hint}</span> : null}
       </span>
@@ -180,7 +183,7 @@ export function RowField({
 }
 
 /** A titled run of RowFields, separated from the next section by a rule. */
-export function RowSection({ title, children }: { title: string; children: ReactNode }) {
+export function RowSection({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t border-line pt-6 first:border-t-0 first:pt-0 [&+section]:mt-6">
       <h3 className="mb-4 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
