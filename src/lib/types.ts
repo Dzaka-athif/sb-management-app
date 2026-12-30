@@ -85,6 +85,31 @@ export interface Payment {
   untuk: PaymentPurpose;
 }
 
+/** Cash the admin passed on (e.g. to Keuangan Staff), one row per transfer. */
+export interface CashHandover {
+  id: string;
+  tanggal: DateStr;
+  jumlah: number;
+  penerima: string;
+  /** What it was made up of: ids of cash payments (or TunaiLain rows) and the amount taken from each. */
+  rincian: { id: string; jumlah: number }[];
+  catatan: string;
+  dibuat_pada: string;
+  /** Set when undone: the row stays as history, its cash counts as held again. */
+  dibatalkan_pada: string;
+}
+
+/** Cash received outside the app's payments (e.g. before go-live). Only tracked as cash, never counted as rent. */
+export interface OtherCash {
+  id: string;
+  penyewa_id: string;
+  tanggal: DateStr;
+  jumlah: number;
+  catatan: string;
+  dibuat_pada: string;
+  dibatalkan_pada: string;
+}
+
 export interface ReminderLog {
   id: string;
   penyewa_id: string;

@@ -5,6 +5,7 @@ import { logout } from "@/app/login/actions";
 const NAV = [
   { href: "/sb-management/admin", label: <T id="Beranda" en="Home" /> },
   { href: "/sb-management/admin/catat", label: <T id="Catat bayar" en="Record payment" /> },
+  { href: "/sb-management/admin/tunai", label: <T id="Tunai" en="Cash" /> },
   { href: "/sb-management/admin/penyewa", label: <T id="Penyewa" en="Renters" /> },
   { href: "/sb-management/admin/kamar", label: <T id="Kamar" en="Rooms" /> },
   { href: "/sb-management/admin/log", label: "Log" },

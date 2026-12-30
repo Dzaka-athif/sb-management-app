@@ -126,6 +126,8 @@ export function buildDemoSeed(): Record<string, Cell[][]> {
     [TABS.logPengingat]: [],
     [TABS.logWa]: [],
     [TABS.sesi]: [],
+    [TABS.setoran]: [],
+    [TABS.tunaiLain]: [],
     [TABS.riwayat]: history.map((h) => recordToRow(TABS.riwayat, h)),
   } satisfies Record<keyof typeof COLUMNS, Cell[][]>;
 }

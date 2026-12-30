@@ -4,7 +4,9 @@ import { env, isAdminPhone } from "../env";
 import { normalizePhone, samePhone } from "../phone";
 import type {
   BotSession,
+  CashHandover,
   HistoryWeek,
+  OtherCash,
   Payment,
   ReminderLog,
   Renter,
@@ -20,6 +22,8 @@ import {
   type Cell,
   type DataTab,
   TABS,
+  formatCashParts,
+  parseCash,
   parseCore,
   parseHistory,
   parseReminderLogs,
@@ -125,6 +129,26 @@ export async function addPayment(
 }
 export async function updatePayment(id: string, patch: Partial<Payment>) {
   return updateByKey(TABS.pembayaran, id, patch);
+}
+
+// ---------- Cash held and transferred (spec §7.5) ----------
+export async function readCash() {
+  const b = await getBackend();
+  const raw = await b.readTabs([TABS.setoran, TABS.tunaiLain]);
+  return parseCash({ handovers: raw[TABS.setoran], other: raw[TABS.tunaiLain] }, todaySydney());
+}
+/** One row per transfer, so it is saved whole or not at all. */
+export async function addCashHandover(h: Omit<CashHandover, "id" | "dibuat_pada" | "dibatalkan_pada">) {
+  await insert(TABS.setoran, { ...h, rincian: formatCashParts(h.rincian), id: newId("T"), dibuat_pada: nowIso() });
+}
+export async function cancelCashHandover(id: string) {
+  return updateByKey(TABS.setoran, id, { dibatalkan_pada: nowIso() });
+}
+export async function addOtherCash(o: Omit<OtherCash, "id" | "dibuat_pada" | "dibatalkan_pada">) {
+  await insert(TABS.tunaiLain, { ...o, id: newId("TL"), dibuat_pada: nowIso() });
+}
+export async function cancelOtherCash(id: string) {
+  return updateByKey(TABS.tunaiLain, id, { dibatalkan_pada: nowIso() });
 }
 
 // ---------- Old-sheet history (RiwayatSewa) ----------

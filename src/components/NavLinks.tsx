@@ -215,6 +215,18 @@ function TabNavActive(props: TabNavProps) {
   return <TabNavLinks {...props} pathname={usePathname()} />;
 }
 
+/**
+ * Bring the current tab to the middle of its row. Moves only the row, never the page, and being
+ * one fixed function it runs when the current tab changes, not each time a form refreshes the page.
+ */
+function centreTab(el: HTMLElement | null) {
+  const row = el?.closest("div");
+  if (!el || !row) return;
+  const tab = el.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  row.scrollLeft += tab.left + tab.width / 2 - (box.left + box.width / 2);
+}
+
 function TabNavLinks({
   items,
   label,
@@ -236,7 +248,7 @@ function TabNavLinks({
                 <Link
                   href={n.href}
                   aria-current={active ? "page" : undefined}
-                  ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
+                  ref={active ? centreTab : undefined}
                   className={`block rounded-md px-3.5 py-2 text-[0.92rem] font-medium whitespace-nowrap transition-colors ${
                     active ? "bg-ink text-on-ink" : "border border-line bg-surface text-ink-2 hover:border-line-strong active:bg-well"
                   }`}

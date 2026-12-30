@@ -263,6 +263,7 @@ Until 2026-12-14 both were public, with full names. Now the overview needs the a
 - **Penyewa (renters):** add / edit / move out. Fields in §8.
 - **Kamar (rooms):** add / edit, house, rate
 - **Catat pembayaran (record payment):** manual entry (cash or transfer) — same as the WhatsApp `cash` command
+- **Tunai (cash):** cash not transferred yet, and the transfer history (§7.5)
 - **Log:** reminders sent, messages received
 - Login: one admin password (env var), signed cookie session.
 
@@ -283,6 +284,16 @@ Every page, public, admin and demo, is in Indonesian and English, with one switc
 - **Arabic words stay as the community writes them,** also in English: masjid, Jumatan, khotbah, khotib, muadzin, kafaroh, infaq, jamaah, amanah. Not mosque, Friday prayer, sermon or khutbah, khatib, muezzin or kafarah. Day names are ordinary English ("Friday duty").
 - English terms follow the bot's English messages: arrears, old arrears, receipt, transfer proof, committee. Dates are written "29 Dec 2026".
 
+### 7.5 Cash held and transferred (2026-12-30)
+Renters hand cash to the admin, who passes it on to Keuangan Staff. The **Tunai** page (`/sb-management/admin/tunai`) shows how much is still held, per renter and payment, and keeps the history of transfers.
+
+- **Held** = approved payments with `metode` = tunai (rent or old arrears), plus `TunaiLain`, minus what was marked as transferred (`src/lib/cash.ts`). Nothing has to be entered for a normal cash payment.
+- **Marking a transfer:** all held cash starts ticked; untick what isn't included, set the date and recipient, save. The app only notes it; it moves no money and sends no message. The amounts are read from the Sheet again on saving, and it refuses if they differ from what the page showed, or if a row in `SetoranTunai` or `TunaiLain` can't be read (that cash could be marked twice). A refused form keeps what was typed and ticked.
+- **A payment corrected, split or cancelled after its transfer** leaves only the difference as held (negative when too much was transferred), because each transfer keeps the amount it took from each payment.
+- **Reminder on Beranda:** while any cash is held, "Perlu tindakan" shows the amount, the number of payments and the oldest date, with a link to the page. Unreadable `SetoranTunai` and `TunaiLain` rows are listed with the other Sheet warnings there.
+- **Undo** keeps the transfer in the history, marked as undone, and its cash counts as held again.
+- **Cash from outside the app** (e.g. received before go-live) is added by hand on the same page, also for renters who moved out. It is never counted as rent.
+
 ---
 
 ## 8. Google Sheet structure (database)
@@ -297,6 +308,8 @@ One spreadsheet, accessed through a Google **service account** (the sheet is sha
 | `LogPengingat` | reminder log | app only |
 | `LogWA` | every private WhatsApp message in and out, delivery ticks, errors | app only |
 | `SesiBot` | short-lived bot conversation state (e.g. waiting for "YA") | app only |
+| `SetoranTunai` | one row per cash transfer (§7.5) | app only |
+| `TunaiLain` | cash received outside the app (§7.5) | app only |
 | `Rekap Mingguan` | human-friendly weekly grid, **regenerated** by the app after every change | app only (manual edits get overwritten) |
 
 ### `Kamar`
@@ -307,6 +320,12 @@ One spreadsheet, accessed through a Google **service account** (the sheet is sha
 
 ### `Pembayaran`
 `id` · `penyewa_id` · `tanggal_bayar` · `jumlah` · `metode` (transfer/tunai) · `status` (menunggu/disetujui/ditolak) · `bukti_url` · `ai_jumlah` · `ai_tanggal` · `ai_keyakinan` (AI confidence) · `sumber` (wa/web) · `dibuat_pada` · `disetujui_pada` · `catatan`
+
+### `SetoranTunai`
+`id` · `tanggal` · `jumlah` · `penerima` · `rincian` (`<payment id>=<amount>`, separated by `;`) · `catatan` · `dibuat_pada` · `dibatalkan_pada` (set when undone)
+
+### `TunaiLain`
+`id` · `penyewa_id` · `tanggal` · `jumlah` · `catatan` · `dibuat_pada` · `dibatalkan_pada` (set when removed)
 
 ### `Rekap Mingguan`
 Rows = renters (grouped by house), columns = weeks (Monday dates), cells = amount paid that week, coloured green / yellow / red / grey (free or not yet started). Final layout will follow the admin's current sheet (screenshot pending, Q5).

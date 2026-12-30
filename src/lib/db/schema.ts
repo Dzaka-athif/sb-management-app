@@ -10,7 +10,9 @@ import {
   HOUSES,
   PAYMENT_PURPOSES,
   type BotSession,
+  type CashHandover,
   type HistoryWeek,
+  type OtherCash,
   type Payment,
   type ReminderLog,
   type Renter,
@@ -29,6 +31,8 @@ export const TABS = {
   sesi: "SesiBot",
   rekap: "Rekap Mingguan",
   riwayat: "RiwayatSewa",
+  setoran: "SetoranTunai",
+  tunaiLain: "TunaiLain",
 } as const;
 
 export const COLUMNS = {
@@ -73,6 +77,8 @@ export const COLUMNS = {
   [TABS.logWa]: ["id", "wa_message_id", "arah", "no_wa", "jenis", "isi", "status", "catatan", "dibuat_pada", "status_wa", "status_wa_pada", "wa_diterima", "wa_dibaca"],
   [TABS.sesi]: ["no_wa", "state", "kedaluwarsa"],
   [TABS.riwayat]: ["penyewa_id", "minggu", "tarif", "dibayar", "status", "tanggal_bayar", "catatan"],
+  [TABS.setoran]: ["id", "tanggal", "jumlah", "penerima", "rincian", "catatan", "dibuat_pada", "dibatalkan_pada"],
+  [TABS.tunaiLain]: ["id", "penyewa_id", "tanggal", "jumlah", "catatan", "dibuat_pada", "dibatalkan_pada"],
 } as const;
 
 export type DataTab = keyof typeof COLUMNS;
@@ -318,4 +324,52 @@ export function parseHistory(rows: Cell[][], today: DateStr): HistoryWeek[] {
     catatan: str,
   });
   return parseRows<HistoryWeek>(TABS.riwayat, rows, schema as z.ZodType<HistoryWeek>, []);
+}
+
+/** "B-1=120; B-2=400": what a cash transfer was made up of, readable in the Sheet. */
+export function formatCashParts(parts: CashHandover["rincian"]): string {
+  return parts.map((p) => `${p.id}=${p.jumlah}`).join("; ");
+}
+
+/** Cash transfers and cash from outside the app. Skipped rows are reported, as they would change the total. */
+export function parseCash(raw: { handovers: Cell[][]; other: Cell[][] }, today: DateStr) {
+  const warnings: SheetWarning[] = [];
+  const handover = z.object({
+    id: reqStr("id"),
+    tanggal: dateField("tanggal", today),
+    jumlah: moneyField("jumlah"),
+    penerima: str,
+    rincian: str.transform((s, ctx) =>
+      s
+        .split(";")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => {
+          const at = x.lastIndexOf("=");
+          const jumlah = parseMoney(x.slice(at + 1));
+          if (at < 1 || jumlah === null) {
+            ctx.addIssue({ code: "custom", message: `rincian tidak valid: "${x}"` });
+            return z.NEVER;
+          }
+          return { id: x.slice(0, at).trim(), jumlah };
+        }),
+    ),
+    catatan: str,
+    dibuat_pada: str,
+    dibatalkan_pada: str,
+  });
+  const other = z.object({
+    id: reqStr("id"),
+    penyewa_id: str,
+    tanggal: dateField("tanggal", today),
+    jumlah: moneyField("jumlah"),
+    catatan: str,
+    dibuat_pada: str,
+    dibatalkan_pada: str,
+  });
+  return {
+    handovers: parseRows<CashHandover>(TABS.setoran, raw.handovers, handover as unknown as z.ZodType<CashHandover>, warnings),
+    other: parseRows<OtherCash>(TABS.tunaiLain, raw.other, other as unknown as z.ZodType<OtherCash>, warnings),
+    warnings,
+  };
 }

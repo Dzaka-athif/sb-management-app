@@ -5,7 +5,8 @@ import { AdminQueue, AttentionRow } from "@/components/AdminQueue";
 import { T } from "@/components/Lang";
 import { buttonCls, Notice, PageTitle, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { readSnapshot, readWaLogs } from "@/lib/db/store";
+import { cashHeld } from "@/lib/cash";
+import { readCash, readSnapshot, readWaLogs } from "@/lib/db/store";
 import { addDays, todaySydney } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { getT, pageTitle } from "@/lib/i18n/server";
@@ -45,9 +46,13 @@ async function Queue() {
   await connection();
   const t = await getT();
   // Admin pages read fresh data (no cache) so the queue is always current.
-  const snap = await readSnapshot();
+  const [snap, wa, cash] = await Promise.all([
+    readSnapshot(),
+    readWaLogs().catch(() => []),
+    readCash().catch(() => null), // the queue still opens without it
+  ]);
   const today = todaySydney();
-  const wa = await readWaLogs().catch(() => []);
+  const held = cash ? cashHeld(snap.payments, cash.other, cash.handovers) : null;
   // dibuat_pada is an ISO timestamp, so comparing with a date string works.
   const weekAgo = addDays(today, -7);
   const failedSends = wa.filter((l) => l.arah === "keluar" && l.status === "error" && l.dibuat_pada >= weekAgo).length;
@@ -63,9 +68,10 @@ async function Queue() {
         </Notice>
       ) : null}
       <AdminQueue
-        snap={snap}
+        snap={cash ? { ...snap, warnings: [...snap.warnings, ...cash.warnings] } : snap}
         today={today}
         failedSends={failedSends}
+        cash={held && held.total > 0 ? { total: held.total, count: held.items.length, oldest: held.items[0].date } : undefined}
         renterHref={(id) => `/sb-management/admin/penyewa/${id}`}
         proof={(p, renter) => <ProofPicture payment={p} renter={renter} />}
         attention={

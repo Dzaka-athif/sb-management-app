@@ -22,6 +22,7 @@ export function AdminQueue({
   snap,
   today,
   failedSends = 0,
+  cash,
   renterHref,
   proof,
   attention,
@@ -31,6 +32,8 @@ export function AdminQueue({
   today: DateStr;
   /** WhatsApp messages that failed in the last 7 days. */
   failedSends?: number;
+  /** Cash still held (spec §7.5); left out when there is none. */
+  cash?: { total: number; count: number; oldest: DateStr };
   renterHref: (id: string) => string;
   /** The picture of a waiting payment's transfer proof. */
   proof: (p: Payment, renter: Renter | undefined) => ReactNode;
@@ -53,7 +56,7 @@ export function AdminQueue({
     .sort((a, b) => b.tanggal_bayar.localeCompare(a.tanggal_bayar) || b.dibuat_pada.localeCompare(a.dibuat_pada))
     .slice(0, 8);
   const renterName = new Map(snap.renters.map((r) => [r.id, r]));
-  const todo = late.length + (pending.length ? 1 : 0) + (failedSends ? 1 : 0);
+  const todo = late.length + (pending.length ? 1 : 0) + (failedSends ? 1 : 0) + (cash ? 1 : 0);
 
   return (
     <div className="space-y-10">
@@ -80,7 +83,7 @@ export function AdminQueue({
       ) : null}
 
       <section>
-        <SheetHead title={<T id="Perlu tindakan" en="Needs action" />} aside={late.length || pending.length ? <T id={`${todo} hal`} en={`${todo} item${todo === 1 ? "" : "s"}`} /> : undefined} />
+        <SheetHead title={<T id="Perlu tindakan" en="Needs action" />} aside={todo ? <T id={`${todo} hal`} en={`${todo} item${todo === 1 ? "" : "s"}`} /> : undefined} />
         <ul className="divide-y divide-line">
           {pending.length ? (
             <AttentionRow
@@ -92,6 +95,24 @@ export function AdminQueue({
               <a href="#antrian" className={buttonCls("secondary")}>
                 <T id="Lihat" en="View" />
               </a>
+            </AttentionRow>
+          ) : null}
+          {/* Above the late renters, so a long list never hides it. */}
+          {cash ? (
+            <AttentionRow
+              tone="wait"
+              title={<T id="Tunai belum ditransfer" en="Cash not transferred yet" />}
+              figure={formatMoney(cash.total)}
+              text={
+                <T
+                  id={`${cash.count} pembayaran · sejak ${formatDate(cash.oldest)}`}
+                  en={`${cash.count} payment${cash.count === 1 ? "" : "s"} · since ${formatDate(cash.oldest, "en")}`}
+                />
+              }
+            >
+              <Link href="/sb-management/admin/tunai" className={buttonCls("secondary")}>
+                <T id="Lihat" en="View" />
+              </Link>
             </AttentionRow>
           ) : null}
           {late.map(({ r, s }) => (
@@ -141,7 +162,7 @@ export function AdminQueue({
             </AttentionRow>
           ) : null}
           {attention}
-          {!pending.length && !late.length && !failedSends ? (
+          {!todo ? (
             <li className="py-5 text-ink-2">
               <T id="Alhamdulillah, tidak ada yang perlu ditindaklanjuti." en="Alhamdulillah, nothing needs doing." />
             </li>

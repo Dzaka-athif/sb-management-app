@@ -4,12 +4,18 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { frequencyChangeEffectiveDate, immediateFrequencyChange, oldDebtStatus } from "@/lib/billing/engine";
+import { cashHeld, sumMoney } from "@/lib/cash";
 import { invalidateFromAction } from "@/lib/db/cached";
 import { parseMoney } from "@/lib/db/schema";
 import {
+  addCashHandover,
+  addOtherCash,
   addRenter,
   addRoom,
+  cancelCashHandover,
+  cancelOtherCash,
   ensureSchema,
+  readCash,
   readSnapshot,
   updatePayment,
   updateRenter,
@@ -100,6 +106,8 @@ const FIELD_EN: Record<string, string> = {
   penyewa_id: "Renter",
   jumlah: "Amount",
   tanggal_bayar: "Payment date",
+  tanggal: "Date",
+  penerima: "Transferred to",
   metode: "Method",
   untuk: "For",
   rumah: "House",
@@ -593,6 +601,97 @@ export async function runRemindersAction(): Promise<ActionState> {
         ),
       ].join("\n"),
     );
+  } catch (err) {
+    return fail(errorMessage(err, t));
+  }
+}
+
+// ---------------- Cash held and transferred (spec §7.5) ----------------
+
+const handoverSchema = (t: Translate) => z.object({
+  tanggal: date(t).refine((d) => d <= todaySydney(), t("Tanggal belum lewat", "This date is in the future")),
+  penerima: z.string().min(1, t("Isi penerimanya", "Say who it went to")),
+  catatan: z.string().optional().default(""),
+  total: z.string(),
+});
+
+/** Mark the ticked cash as transferred. Amounts come from the Sheet, not the form. */
+export async function recordCashHandoverAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const t = await getT();
+  const parsed = handoverSchema(t).safeParse(fd(formData));
+  if (!parsed.success) return fail(firstIssue(parsed.error, t));
+  const v = parsed.data;
+  const ids = new Set(formData.getAll("item").map(String));
+  if (!ids.size) return fail(t("Centang minimal satu pembayaran", "Tick at least one payment"));
+  try {
+    const [snap, cash] = await Promise.all([readSnapshot(), readCash()]);
+    // An unreadable row may be a transfer, so its cash could be marked twice.
+    if (cash.warnings.length) return fail(t("Ada baris Sheet yang tidak terbaca. Perbaiki dulu di Google Sheet.", "Some Sheet rows can't be read. Fix them in the Google Sheet first."));
+    const picked = cashHeld(snap.payments, cash.other, cash.handovers).items.filter((x) => ids.has(x.id));
+    const total = sumMoney(picked.map((x) => x.remaining));
+    // Transferred already in another tab, or a payment changed since the page was opened.
+    if (picked.length !== ids.size || total !== Number(v.total)) {
+      return fail(t("Datanya berubah sejak halaman ini dibuka. Muat ulang halaman, lalu periksa lagi.", "The data changed since this page was opened. Reload the page and check again."));
+    }
+    if (total <= 0) return fail(t("Jumlahnya harus lebih dari $0", "The total must be more than $0"));
+    await addCashHandover({
+      tanggal: v.tanggal,
+      jumlah: total,
+      penerima: v.penerima,
+      rincian: picked.map((x) => ({ id: x.id, jumlah: x.remaining })),
+      catatan: v.catatan,
+    });
+    invalidateFromAction();
+    return done(t(`Tercatat: ${formatMoney(total)} ditransfer ke ${v.penerima}.`, `Recorded: ${formatMoney(total)} transferred to ${v.penerima}.`));
+  } catch (err) {
+    return fail(errorMessage(err, t));
+  }
+}
+
+/** Undo a transfer marked by mistake: it stays in the history, its cash counts as held again. */
+export async function cancelCashHandoverAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const t = await getT();
+  try {
+    const ok = await cancelCashHandover(String(formData.get("id") ?? ""));
+    invalidateFromAction();
+    return ok ? done(t("Dibatalkan.", "Undone.")) : fail(t("Transfer tidak ditemukan", "Transfer not found"));
+  } catch (err) {
+    return fail(errorMessage(err, t));
+  }
+}
+
+const otherCashSchema = (t: Translate) => z.object({
+  penyewa_id: z.string().min(1, t("Pilih penyewa", "Choose a renter")),
+  jumlah: money(t).refine((n) => n > 0, t("Jumlah harus lebih dari 0", "The amount must be more than 0")),
+  tanggal: date(t),
+  catatan: z.string().optional().default(""),
+});
+
+/** Note cash received outside the app (e.g. before go-live). Never counts as rent. */
+export async function addOtherCashAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const t = await getT();
+  const parsed = otherCashSchema(t).safeParse(fd(formData));
+  if (!parsed.success) return fail(firstIssue(parsed.error, t));
+  try {
+    const v = parsed.data;
+    await addOtherCash({ penyewa_id: v.penyewa_id, jumlah: v.jumlah, tanggal: v.tanggal, catatan: v.catatan });
+    invalidateFromAction();
+    return done(t(`Ditambahkan: ${formatMoney(v.jumlah)}, ${formatDate(v.tanggal)}.`, `Added: ${formatMoney(v.jumlah)}, ${formatDate(v.tanggal, "en")}.`));
+  } catch (err) {
+    return fail(errorMessage(err, t));
+  }
+}
+
+export async function removeOtherCashAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const t = await getT();
+  try {
+    const ok = await cancelOtherCash(String(formData.get("id") ?? ""));
+    invalidateFromAction();
+    return ok ? done(t("Dihapus dari daftar.", "Removed from the list.")) : fail(t("Catatan tidak ditemukan", "Entry not found"));
   } catch (err) {
     return fail(errorMessage(err, t));
   }

@@ -30,6 +30,8 @@ export function ActionForm({
   confirmText,
   className = "",
   resetOnSuccess = false,
+  keepOnError = false,
+  resultOnly = false,
   layout = "inline",
   secondary,
   id,
@@ -43,6 +45,10 @@ export function ActionForm({
   confirmText?: string;
   className?: string;
   resetOnSuccess?: boolean;
+  /** React clears a form after its action, also when the action refused it. This keeps what was typed or ticked. */
+  keepOnError?: boolean;
+  /** Nothing left to send: show only the last result. Keep the form mounted with this, or its success message goes with it. */
+  resultOnly?: boolean;
   /** "button": only hidden inputs as children, so the button sits flush (e.g. in a row of buttons). */
   layout?: "inline" | "footer" | "button" | "row";
   /** Extra control shown left of the submit button in the footer (e.g. a cancel link). */
@@ -66,12 +72,17 @@ export function ActionForm({
     </button>
   );
 
+  if (resultOnly) return message;
+
   return (
     <form
       id={id}
       action={formAction}
       className={className}
       key={resetOnSuccess && state.ok && state.message ? state.message : undefined}
+      onReset={(e) => {
+        if (keepOnError && !state.ok) e.preventDefault();
+      }}
       onSubmit={(e) => {
         if (confirmText && !window.confirm(confirmText)) e.preventDefault();
       }}
