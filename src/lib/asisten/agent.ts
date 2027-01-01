@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { ASISTEN_MODEL } from "../ai/models";
 import type { DateStr } from "../dates";
 import { env } from "../env";
 import { tanggalPanjang } from "../piket/messages";
@@ -18,7 +19,6 @@ import { type Draft, draftPreview } from "./private-logic";
  * `./tools.ts`, the group's recent messages and its notes as context.
  */
 
-const MODEL = "claude-opus-5-5";
 /**
  * The webhook functions may run 300 s (their `maxDuration`): the whole answer, every tool round included, gets
  * 200 s, leaving room for the Sheet writes and the send. Searching a year of chat takes a minute or more.
@@ -197,7 +197,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   const signal = AbortSignal.timeout(DEADLINE_MS);
   const runner = client.beta.messages.toolRunner(
     {
-      model: MODEL,
+      model: ASISTEN_MODEL,
       // A year of khotbah in one tool call is some 5,000 tokens, thinking comes on top.
       max_tokens: 16_000,
       output_config: { effort: "medium" },

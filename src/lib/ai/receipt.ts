@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { RECEIPT_MODEL } from "./models";
 import { z } from "zod";
 import { isDateStr, type DateStr } from "../dates";
 import { env } from "../env";
@@ -28,8 +29,6 @@ export interface SplitContext {
   rentOverdue: number;
   nextRent: number;
 }
-
-const MODEL = "claude-haiku-5-5";
 
 // Schema sent to the model (structured outputs). Kept free of numeric
 // constraints; ranges are validated after parsing.
@@ -98,7 +97,7 @@ export async function readReceipt(
   try {
     client ??= new Anthropic({ apiKey: env.anthropicApiKey, maxRetries: 2, timeout: 60_000 });
     const response = await client.messages.parse({
-      model: MODEL,
+      model: RECEIPT_MODEL,
       max_tokens: 2000,
       output_config: { effort: "low", format: zodOutputFormat(OutputSchema) },
       messages: [
