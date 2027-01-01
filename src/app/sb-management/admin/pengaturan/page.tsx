@@ -7,7 +7,8 @@ import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { getT, pageTitle } from "@/lib/i18n/server";
 import { formatNamedPhone } from "@/lib/phone";
-import { checkKeysAction, regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
+import { regenerateRekapAction, runRemindersAction, setupSchemaAction } from "../actions";
+import { KeyCheck } from "./KeyCheck";
 
 export const generateMetadata = () => pageTitle("Pengaturan", "Settings");
 
@@ -121,15 +122,7 @@ async function Settings() {
           <Row label={t("Alamat website", "Website address")} ok={!env.publicBaseUrl.includes("localhost")} detail={env.publicBaseUrl} />
         </ul>
         </details>
-        <div className="border-t border-line px-4 py-4 sm:px-6">
-          <p className="mb-3 text-[0.95rem] text-muted">
-            {t(
-              "\"Siap\" berarti sudah diisi. Tes ini mencoba setiap kunci ke layanannya, untuk tahu apakah masih diterima.",
-              "\"Ready\" means it is filled in. This test tries each key with its service, to see if it is still accepted.",
-            )}
-          </p>
-          <ActionForm action={checkKeysAction} submitLabel={t("Tes semua kunci", "Test all keys")} pendingLabel={t("Mengetes…", "Testing…")} variant="secondary" />
-        </div>
+        <KeyCheck />
       </Panel>
 
       <section>

@@ -25,7 +25,7 @@ import { isDateStr, nextMondayOnOrAfter, todaySydney } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import type { Translate } from "@/lib/i18n/shared";
-import { checkKeys } from "@/lib/key-check";
+import { checkKeys, type KeyResult } from "@/lib/key-check";
 import { approvePayment, recordApprovedPayment, rejectPayment, resendPaymentNotices, sendPaymentInfo, setPaymentPurpose } from "@/lib/payments";
 import { env } from "@/lib/env";
 import { normalizePhone } from "@/lib/phone";
@@ -546,21 +546,9 @@ export async function setupSchemaAction(): Promise<ActionState> {
 }
 
 /** Pengaturan: does each service still accept its key? Nothing is saved or sent to anyone. */
-export async function checkKeysAction(): Promise<ActionState> {
+export async function checkKeysAction(): Promise<KeyResult[]> {
   await requireAdmin();
-  const t = await getT();
-  const results = await checkKeys();
-  const word = {
-    ok: t("berfungsi", "working"),
-    bad: t("TIDAK berfungsi", "NOT working"),
-    unsure: t("belum bisa dipastikan", "couldn't be checked"),
-    off: t("belum diisi", "not set"),
-  };
-  const mark = { ok: "✓", bad: "✗", unsure: "?", off: "–" };
-  return {
-    ok: results.every((r) => r.state === "ok" || r.state === "off"),
-    message: results.map((r) => `${mark[r.state]} ${r.name}: ${word[r.state]}${r.note ? `. ${t(...r.note)}` : ""}`).join("\n"),
-  };
+  return checkKeys();
 }
 
 export async function createTemplatesAction(): Promise<ActionState> {

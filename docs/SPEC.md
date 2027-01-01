@@ -265,7 +265,7 @@ Until 2026-12-14 both were public, with full names. Now the overview needs the a
 - **Catat pembayaran (record payment):** manual entry (cash or transfer) — same as the WhatsApp `cash` command
 - **Tunai (cash):** cash not transferred yet, and the transfer history (§7.5)
 - **Log:** reminders sent, messages received
-- **Pengaturan (settings):** which environment variables are filled in, and **Tes semua kunci** (2027-01-01, `src/lib/key-check.ts`): one small real request each to Claude, Google Sheets, Kirimi, Fonnte, Meta and Vercel Blob, because a filled-in key can be expired. It tells "not working" (refused, no credit) from "couldn't be checked" (the service is down). The Claude test sends a very short message, so it also notices an account without credit. A key changed in Vercel only counts after a redeploy.
+- **Pengaturan (settings):** which environment variables are filled in, and **Tes semua kunci** (2027-01-01, `src/lib/key-check.ts`): one small real request each to Claude, Google Sheets, Kirimi, Fonnte, Meta and Vercel Blob, because a filled-in key can be expired. Each service gets its own row, and only a failed one is red. It tells "not working" (refused, no credit) from "couldn't be checked" (the service is down). The Claude test sends a very short message, so it also notices an account without credit. A key changed in Vercel only counts after a redeploy.
 - Login: one admin password (env var), signed cookie session.
 
 ### 7.3 Design
